@@ -76,7 +76,7 @@ class EnkeltplassDeltakerConsumerTest {
         importertFraArenaRepository = importertFraArenaRepository,
         deltakerEndringRepository = mockk(),
         vedtakRepository = mockk(),
-        vedtakService = mockk(),
+        deltakerProgresjonService = mockk(),
         distribuerEndringService = mockk(),
         endringFraArrangorRepository = mockk(),
         deltakerOppslagService = DeltakerOppslagService(

@@ -55,6 +55,7 @@ import no.nav.amt.deltaker.repository.VedtakRepository
 import no.nav.amt.deltaker.service.DeltakerEndringBeregner
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerOppslagService
+import no.nav.amt.deltaker.service.DeltakerProgresjonService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DeltakerStatusLagringService
 import no.nav.amt.deltaker.service.DistribuerEndringService
@@ -320,12 +321,22 @@ abstract class IntegrationTestBase {
         DeltakerStatusLagringService()
     }
 
+    protected open val deltakerProgresjonService: DeltakerProgresjonService by lazy {
+        DeltakerProgresjonService(
+            deltakerRepository = deltakerRepository,
+            deltakerOppslagService = deltakerOppslagService,
+            deltakerStatusLagringService = deltakerStatusLagringService,
+            deltakerProducerService = deltakerProducerService,
+            vedtakService = vedtakService,
+            distribuerEndringService = distribuerEndringService,
+        )
+    }
+
     protected open val deltakerService: DeltakerService by lazy {
         DeltakerService(
             deltakerRepository = deltakerRepository,
             vedtakRepository = vedtakRepository,
             deltakerProducerService = deltakerProducerService,
-            vedtakService = vedtakService,
             endringFraTiltakskoordinatorRepository = endringFraTiltakskoordinatorRepository,
             deltakerEndringRepository = deltakerEndringRepository,
             distribuerEndringService = distribuerEndringService,
@@ -333,6 +344,7 @@ abstract class IntegrationTestBase {
             endringFraArrangorRepository = endringFraArrangorRepository,
             deltakerOppslagService = deltakerOppslagService,
             deltakerStatusLagringService = deltakerStatusLagringService,
+            deltakerProgresjonService = deltakerProgresjonService,
             importertFraArenaRepository = importertFraArenaRepository,
         )
     }

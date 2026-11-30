@@ -1,7 +1,5 @@
 package no.nav.amt.deltaker.service
 
-import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
-import no.nav.amt.deltaker.job.DeltakerProgresjonHandler
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
@@ -13,7 +11,6 @@ import no.nav.amt.deltaker.tiltaksarrangor.endring.EndringFraArrangorRepository
 import no.nav.amt.deltaker.tiltaksarrangor.forslag.ForslagRepository
 import no.nav.amt.deltaker.utils.DeltakerUtils.nyDeltakerStatus
 import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
-import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.utils.database.Database
 import org.slf4j.LoggerFactory
@@ -26,7 +23,6 @@ class DeltakerService(
     private val deltakerEndringRepository: DeltakerEndringRepository,
     private val deltakerProducerService: DeltakerProducerService,
     private val vedtakRepository: VedtakRepository,
-    private val vedtakService: VedtakService,
     private val distribuerEndringService: DistribuerEndringService,
     private val endringFraArrangorRepository: EndringFraArrangorRepository,
     private val forslagRepository: ForslagRepository,
@@ -34,6 +30,7 @@ class DeltakerService(
     private val endringFraTiltakskoordinatorRepository: EndringFraTiltakskoordinatorRepository,
     private val deltakerOppslagService: DeltakerOppslagService,
     private val deltakerStatusLagringService: DeltakerStatusLagringService,
+    private val deltakerProgresjonService: DeltakerProgresjonService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -180,71 +177,10 @@ class DeltakerService(
         distribuerEndringService.hendelseForSistBesokt(deltaker, sistBesokt)
     }
 
-    fun oppdaterDeltakerStatuser() {
-        val deltakereSomSkalHaAvsluttendeStatus = deltakerRepository
-            .getDeltakereHvorSluttdatoHarPassert()
-            .plus(deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste())
-            .distinct()
+    fun oppdaterDeltakerStatuser(): Unit = deltakerProgresjonService.oppdaterDeltakerStatuser()
 
-        Database.transaction {
-            // avsluttDeltakere burde ha mer finkornede transaksjoner
-            avsluttDeltakere(deltakereSomSkalHaAvsluttendeStatus)
-        }
-
-        val deltakereMedStatusDeltar = deltakerRepository.skalHaStatusDeltar().distinct()
-
-        var antallOppdatert = 0
-        deltakereMedStatusDeltar.forEach { deltaker ->
-            runCatching {
-                Database.transaction {
-                    val nyStatus = nyDeltakerStatus(DeltakerStatus.Type.DELTAR)
-
-                    // kun status er endret, skipper upsert av deltaker
-                    val gjeldendeStatus = lagreDeltakerStatus(
-                        deltakerId = deltaker.id,
-                        nyDeltakerStatus = nyStatus,
-                        erDeltakerSluttdatoEndret = true,
-                    )
-
-                    deltakerProducerService.produce(deltaker.copy(status = gjeldendeStatus))
-                }
-            }.onSuccess {
-                antallOppdatert++
-            }.onFailure { e ->
-                log.error("Feil ved oppdatering av deltaker ${deltaker.id} til DELTAR", e)
-            }
-        }
-
-        log.info("Endret status til DELTAR for $antallOppdatert av ${deltakereMedStatusDeltar.size}")
-    }
-
-    fun avsluttDeltakere(deltakereSomSkalAvsluttes: List<Deltaker>) {
-        DeltakerProgresjonHandler
-            .getAvsluttendeStatusUtfall(deltakereSomSkalAvsluttes)
-            .map { oppdaterVedtakForAvbruttUtkast(it) }
-            .forEach { deltaker ->
-                val nyStatus = deltaker.status.copy(gyldigFra = LocalDateTime.now())
-                deltakerRepository.upsert(deltaker.copy(sistEndret = LocalDateTime.now()))
-                lagreDeltakerStatus(
-                    deltakerId = deltaker.id,
-                    nyDeltakerStatus = nyStatus,
-                    erDeltakerSluttdatoEndret = true,
-                )
-
-                // henter oppdatert deltaker fra db før publisering på Kafka
-                val deltakerFromDb = getOrThrow(deltaker.id)
-                deltakerProducerService.produce(deltakerFromDb)
-            }
-    }
-
-    private fun oppdaterVedtakForAvbruttUtkast(deltaker: Deltaker) = if (deltaker.status.type == DeltakerStatus.Type.AVBRUTT_UTKAST) {
-        val vedtak = vedtakService.avbrytVedtakVedAvsluttetDeltakerliste(deltaker)
-
-        distribuerEndringService.hendelseFraSystem(deltaker) { HendelseType.AvbrytUtkast(it) }
-        deltaker.copy(vedtaksinformasjon = vedtak.tilVedtaksInformasjon())
-    } else {
-        deltaker
-    }
+    fun avsluttDeltakere(deltakereSomSkalAvsluttes: List<Deltaker>): Unit =
+        deltakerProgresjonService.avsluttDeltakere(deltakereSomSkalAvsluttes)
 
     companion object {
         fun validerIkkeFeilregistrert(deltaker: Deltaker) = require(deltaker.status.type != DeltakerStatus.Type.FEILREGISTRERT) {
