@@ -54,6 +54,7 @@ import no.nav.amt.deltaker.repository.TiltakskoordinatorViewRepository
 import no.nav.amt.deltaker.repository.VedtakRepository
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerService
+import no.nav.amt.deltaker.service.DeltakerSletteService
 import no.nav.amt.deltaker.service.DistribuerEndringService
 import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.service.VeilederEndringService
@@ -306,16 +307,19 @@ abstract class IntegrationTestBase {
     protected open val deltakerService: DeltakerService by lazy {
         DeltakerService(
             deltakerRepository = deltakerRepository,
-            vedtakRepository = vedtakRepository,
             deltakerProducerService = deltakerProducerService,
             vedtakService = vedtakService,
-            endringFraTiltakskoordinatorRepository = endringFraTiltakskoordinatorRepository,
-            deltakerEndringRepository = deltakerEndringRepository,
             distribuerEndringService = distribuerEndringService,
-            forslagRepository = forslagRepository,
-            endringFraArrangorRepository = endringFraArrangorRepository,
             arrangorService = arrangorService,
-            importertFraArenaRepository = importertFraArenaRepository,
+            deltakerSletteService = DeltakerSletteService(
+                deltakerRepository = deltakerRepository,
+                importertFraArenaRepository = importertFraArenaRepository,
+                vedtakRepository = vedtakRepository,
+                deltakerEndringRepository = deltakerEndringRepository,
+                forslagRepository = forslagRepository,
+                endringFraArrangorRepository = endringFraArrangorRepository,
+                endringFraTiltakskoordinatorRepository = endringFraTiltakskoordinatorRepository,
+            ),
         )
     }
     protected open val tiltakskoordinatorService: TiltakskoordinatorService by lazy {
