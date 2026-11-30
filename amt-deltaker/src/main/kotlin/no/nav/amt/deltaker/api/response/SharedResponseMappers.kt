@@ -2,8 +2,6 @@ package no.nav.amt.deltaker.api.response
 
 import no.nav.amt.deltaker.model.Gjennomforing
 import no.nav.amt.deltaker.model.Vedtaksinformasjon
-import no.nav.amt.deltaker.tiltaksarrangor.forslag.ForslagRepository
-import no.nav.amt.deltaker.tiltaksarrangor.vurdering.VurderingRepository
 import no.nav.amt.felles.visningsnavn.ARRANGOR_MANGLER
 import no.nav.amt.felles.visningsnavn.TiltakVisningsnavn
 import no.nav.amt.internapi.deltaker.response.ArrangorResponse
@@ -20,7 +18,6 @@ import no.nav.amt.lib.models.person.NavBruker
 import no.nav.amt.lib.models.person.NavEnhet
 import no.nav.amt.lib.utils.GenericCache
 import no.nav.amt.lib.utils.toTitleCase
-import java.util.UUID
 
 /**
  * Felles, rene mapper-funksjoner som brukes av både [DeltakerResponseBuilder] og [TiltakskoordinatorResponseBuilder].
@@ -113,19 +110,9 @@ internal object SharedResponseMappers {
         sistEndretAvEnhet = navEnheter.getOrThrow(vedtaksinformasjon.sistEndretAvEnhet).navn,
     )
 
-    fun hentEndringsforslagVenterPaSvar(
-        // TODO: fjerne avhengighet til repository?
-        forslagRepository: ForslagRepository,
-        deltakerId: UUID,
-    ): List<Forslag> = forslagRepository
-        .getForDeltaker(deltakerId)
+    fun hentEndringsforslagVenterPaSvar(forslag: List<Forslag>): List<Forslag> = forslag
         .filter { it.status is Forslag.Status.VenterPaSvar }
 
-    fun hentSisteVurdering(
-        // TODO: fjerne avhengighet til repository?
-        vurderingRepository: VurderingRepository,
-        deltakerId: UUID,
-    ): Vurdering? = vurderingRepository
-        .getForDeltaker(deltakerId)
+    fun hentSisteVurdering(vurderinger: List<Vurdering>): Vurdering? = vurderinger
         .maxByOrNull { it.gyldigFra }
 }

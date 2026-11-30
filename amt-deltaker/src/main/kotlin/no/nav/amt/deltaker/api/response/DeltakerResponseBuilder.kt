@@ -42,15 +42,13 @@ class DeltakerResponseBuilder(
         includePrisinfo: Boolean = true,
     ): DeltakerResponse {
         val endringsforslagForDeltaker = SharedResponseMappers.hentEndringsforslagVenterPaSvar(
-            forslagRepository = forslagRepository,
-            deltakerId = deltaker.id,
+            forslag = forslagRepository.getForDeltaker(deltaker.id),
         )
 
         val navAnsatte = navAnsattService.hentNavAnsatteForDeltaker(deltaker)
         val navEnheter = navEnhetService.hentNavEnheterForDeltaker(deltaker)
         val sisteVurdering = SharedResponseMappers.hentSisteVurdering(
-            vurderingRepository = vurderingRepository,
-            deltakerId = deltaker.id,
+            vurderinger = vurderingRepository.getForDeltaker(deltaker.id),
         )
 
         val historikk = deltakerHistorikkService.getForDeltaker(
