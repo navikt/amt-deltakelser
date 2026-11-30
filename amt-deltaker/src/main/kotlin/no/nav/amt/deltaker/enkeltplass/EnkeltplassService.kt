@@ -1,35 +1,26 @@
 package no.nav.amt.deltaker.enkeltplass
 
-import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navansatt.NavAnsattService
 import no.nav.amt.deltaker.navenhet.NavEnhetService
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.GjennomforingRepository
-import no.nav.amt.deltaker.repository.OpplaringKategoriseringRepoAdapter
-import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
-import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
 import no.nav.amt.deltaker.utils.DeltakerUtils.nyDeltakerStatus
 import no.nav.amt.deltaker.veileder.InnsokService
 import no.nav.amt.internapi.enkeltplass.EnkeltplassPameldingDecoratedRequest
 import no.nav.amt.internapi.enkeltplass.OppdaterEnkeltplassKladdRequest
-import no.nav.amt.internapi.enkeltplass.OpplaringKategoriseringResponse
 import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.lib.ktor.clients.kodeverk.OpplaringKategoriseringClient
 import no.nav.amt.lib.models.deltaker.Arrangor
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Innhold
-import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 import no.nav.amt.lib.models.deltakerliste.GjennomforingType
-import no.nav.amt.lib.models.deltakerliste.SertifiseringValg
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
-import no.nav.amt.lib.models.person.NavAnsatt
-import no.nav.amt.lib.models.person.NavEnhet
 import no.nav.amt.lib.utils.database.Database
 import java.time.LocalDate
 import java.util.UUID
@@ -41,7 +32,7 @@ class EnkeltplassService(
     private val enkeltplassKladdService: EnkeltplassKladdService,
     private val navEnhetService: NavEnhetService,
     private val navAnsattService: NavAnsattService,
-    private val vedtakService: VedtakService,
+    private val enkeltplassLagringService: EnkeltplassLagringService,
     private val arrangorService: ArrangorService,
     private val opplaringKategoriseringClient: OpplaringKategoriseringClient,
     private val deltakerProducerService: DeltakerProducerService,
@@ -107,7 +98,7 @@ class EnkeltplassService(
             },
             afterUpdate = { oppdatertDeltaker ->
                 // Gjør det mulig for Utkast-siden å vise riktig endringstidspunkt
-                val oppdatertDeltakerMedVedtak = lagreVedtakIkkeFattet(
+                val oppdatertDeltakerMedVedtak = enkeltplassLagringService.lagreVedtakIkkeFattet(
                     deltaker = oppdatertDeltaker,
                     endretAv = navAnsatt,
                     endretAvEnhet = navEnhet,
@@ -190,7 +181,7 @@ class EnkeltplassService(
                 ),
             )
 
-            lagreKategoriseringOgPrisinfo(
+            enkeltplassLagringService.lagreKategoriseringOgPrisinfo(
                 gjennomforingId = deltaker.gjennomforing.id,
                 kodeverkValg = oppdaterKladdRequest.kodeverkValg,
                 sertifiseringValg = oppdaterKladdRequest.sertifiseringValg,
@@ -257,7 +248,7 @@ class EnkeltplassService(
                 ),
             )
 
-            lagreKategoriseringOgPrisinfo(
+            enkeltplassLagringService.lagreKategoriseringOgPrisinfo(
                 gjennomforingId = gjennomforing.id,
                 kodeverkValg = request.kodeverkValg,
                 sertifiseringValg = request.sertifiseringValg,
@@ -266,7 +257,7 @@ class EnkeltplassService(
             )
 
             val oppdatertDeltaker = deltakerService.getOrThrow(deltakerId)
-            val deltakerMedVedtak = lagreVedtakIkkeFattet(
+            val deltakerMedVedtak = enkeltplassLagringService.lagreVedtakIkkeFattet(
                 deltaker = oppdatertDeltaker,
                 endretAv = navAnsatt,
                 endretAvEnhet = navEnhet,
@@ -307,22 +298,6 @@ class EnkeltplassService(
         }
     }
 
-    private fun lagreVedtakIkkeFattet(
-        deltaker: Deltaker,
-        endretAv: NavAnsatt,
-        endretAvEnhet: NavEnhet,
-    ): Deltaker {
-        val vedtak = vedtakService.opprettEllerOppdaterVedtak(
-            fattetAvNav = false,
-            endretAv = endretAv,
-            endretAvEnhet = endretAvEnhet,
-            deltaker = deltaker.toDeltakerVedVedtak(),
-            fattetDato = null,
-        )
-
-        return deltaker.copy(vedtaksinformasjon = vedtak.tilVedtaksInformasjon())
-    }
-
     private suspend fun hentArrangorHvisEndret(
         organisasjonsnummer: String,
         eksisterendeArrangor: Arrangor?,
@@ -330,32 +305,6 @@ class EnkeltplassService(
         eksisterendeArrangor
     } else {
         arrangorService.hentArrangor(organisasjonsnummer)
-    }
-
-    internal fun lagreKategoriseringOgPrisinfo(
-        gjennomforingId: UUID,
-        kodeverkValg: Set<UUID>?,
-        sertifiseringValg: Set<SertifiseringValg>?,
-        prisinformasjon: PrisinformasjonDto?,
-        kategoriseringForTiltak: OpplaringKategoriseringResponse,
-    ) {
-        prisinformasjon?.let {
-            PrisinfoRepoAdapter.lagrePrisinfoForKladdOgUtkast(
-                gjennomforingId = gjennomforingId,
-                prisinformasjon = it,
-            )
-        }
-
-        val opplaringKategoriseringValg = kategoriseringForTiltak.toOpplaringKategoriseringValg(
-            kategoriseringValg = kodeverkValg ?: emptySet(),
-            sertifiseringValg = sertifiseringValg ?: emptySet(),
-        )
-
-        OpplaringKategoriseringRepoAdapter.lagreOpplaringKategoriseringValg(
-            gjennomforingId = gjennomforingId,
-            valgteVerdier = kodeverkValg?.let { opplaringKategoriseringValg.valgteKategoriseringer },
-            valgteSertifiseringer = sertifiseringValg?.let { opplaringKategoriseringValg.valgteSertifiseringer },
-        )
     }
 
     companion object {

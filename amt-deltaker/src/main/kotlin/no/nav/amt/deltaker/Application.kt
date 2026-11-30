@@ -32,6 +32,7 @@ import no.nav.amt.deltaker.auth.TilgangskontrollService
 import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClient
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassKladdService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassLagringService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassDeltakerConsumer
@@ -407,6 +408,10 @@ fun Application.module() {
         gjennomforingRepository = gjennomforingRepository,
     )
 
+    val enkeltplassLagringService = EnkeltplassLagringService(
+        vedtakService = vedtakService,
+    )
+
     val enkeltplassService = EnkeltplassService(
         deltakerRepository = deltakerRepository,
         deltakerService = deltakerService,
@@ -420,7 +425,7 @@ fun Application.module() {
         ),
         navEnhetService = navEnhetService,
         navAnsattService = navAnsattService,
-        vedtakService = vedtakService,
+        enkeltplassLagringService = enkeltplassLagringService,
         arrangorService = arrangorService,
         opplaringKategoriseringClient = opplaringKategoriseringClient,
         deltakerProducerService = deltakerProducerService,

@@ -28,6 +28,7 @@ import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClie
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerCacheRepository
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassKladdService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassLagringService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
@@ -333,6 +334,12 @@ abstract class IntegrationTestBase {
         )
     }
 
+    protected open val enkeltplassLagringService: EnkeltplassLagringService by lazy {
+        EnkeltplassLagringService(
+            vedtakService = vedtakService,
+        )
+    }
+
     protected open val enkeltplassService: EnkeltplassService by lazy {
         EnkeltplassService(
             deltakerRepository = deltakerRepository,
@@ -347,7 +354,7 @@ abstract class IntegrationTestBase {
             ),
             navEnhetService = navEnhetService,
             navAnsattService = navAnsattService,
-            vedtakService = vedtakService,
+            enkeltplassLagringService = enkeltplassLagringService,
             arrangorService = arrangorService,
             opplaringKategoriseringClient = opplaringKategoriseringClient,
             deltakerProducerService = deltakerProducerService,
