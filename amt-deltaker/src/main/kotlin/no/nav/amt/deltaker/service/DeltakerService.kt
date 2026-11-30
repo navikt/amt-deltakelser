@@ -9,7 +9,6 @@ import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.DeltakerStatusRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.VedtakRepository
-import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
 import no.nav.amt.deltaker.tiltaksarrangor.endring.EndringFraArrangorRepository
 import no.nav.amt.deltaker.tiltaksarrangor.forslag.ForslagRepository
 import no.nav.amt.deltaker.utils.DeltakerUtils.nyDeltakerStatus
@@ -34,7 +33,7 @@ class DeltakerService(
     private val forslagRepository: ForslagRepository,
     private val importertFraArenaRepository: ImportertFraArenaRepository,
     private val endringFraTiltakskoordinatorRepository: EndringFraTiltakskoordinatorRepository,
-    private val arrangorService: ArrangorService,
+    private val deltakerOppslagService: DeltakerOppslagService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -43,38 +42,13 @@ class DeltakerService(
         visning av deltakere i alle flater.
         Brukes i tilfeller hvor det er en forventning at deltakeren skal finnes
      */
-    fun getOrThrow(deltakerId: UUID): Deltaker {
-        val deltaker = deltakerRepository.get(deltakerId)
-            ?: throw NoSuchElementException("Fant ikke deltaker med id $deltakerId")
-
-        val arrangor = arrangorService.getFunksjonellArrangorForGjennomforing(
-            gjennomforing = deltaker.gjennomforing,
-        )
-
-        return deltaker.copy(
-            gjennomforing = deltaker.gjennomforing.copy(
-                arrangor = arrangor?.let { deltaker.gjennomforing.arrangor?.copy(navn = arrangor.navn) ?: arrangor },
-            ),
-        )
-    }
+    fun getOrThrow(deltakerId: UUID): Deltaker = deltakerOppslagService.getOrThrow(deltakerId)
 
     /*
            Henter deltakere med arrangør som er riktig for brev, varsel og
            visning av deltakere i alle flater.
      */
-    fun getFlereForPerson(personIdent: String): List<Deltaker> {
-        val deltakere = deltakerRepository.getFlereForPerson(personIdent)
-        return deltakere.map { deltaker ->
-            val arrangor = arrangorService.getFunksjonellArrangorForGjennomforing(
-                gjennomforing = deltaker.gjennomforing,
-            )
-            deltaker.copy(
-                gjennomforing = deltaker.gjennomforing.copy(
-                    arrangor = arrangor?.let { deltaker.gjennomforing.arrangor?.copy(navn = arrangor.navn) ?: arrangor },
-                ),
-            )
-        }
-    }
+    fun getFlereForPerson(personIdent: String): List<Deltaker> = deltakerOppslagService.getFlereForPerson(personIdent)
 
     fun transactionalDeltakerUpsert(
         deltaker: Deltaker,
