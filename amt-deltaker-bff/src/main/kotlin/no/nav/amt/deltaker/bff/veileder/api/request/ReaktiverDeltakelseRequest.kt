@@ -14,5 +14,8 @@ data class ReaktiverDeltakelseRequest(
         validerBegrunnelse(begrunnelse)
         validerAktivGjennomforing(deltaker.gjennomforing)
         validerDeltakerKanEndres(this, deltaker)
+        require(!deltaker.gjennomforing.erEnkeltplass) {
+            "Det er ikke tillatt å reaktivere enkeltplass deltaker ${deltaker.id}."
+        }
     }
 }
