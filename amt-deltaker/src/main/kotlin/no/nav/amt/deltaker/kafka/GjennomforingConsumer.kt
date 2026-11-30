@@ -5,6 +5,7 @@ import no.nav.amt.deltaker.model.Gjennomforing
 import no.nav.amt.deltaker.model.toModel
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.GjennomforingRepository
+import no.nav.amt.deltaker.service.DeltakerProgresjonService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
@@ -30,6 +31,7 @@ class GjennomforingConsumer(
     private val tiltakRepository: TiltakRepository,
     private val arrangorService: ArrangorService,
     private val deltakerService: DeltakerService,
+    private val deltakerProgresjonService: DeltakerProgresjonService,
     private val deltakerProducerService: DeltakerProducerService,
     private val kladdService: KladdService,
     private val amtGjennomforingProducer: AmtGjennomforingProducer,
@@ -199,7 +201,7 @@ class GjennomforingConsumer(
             .getDeltakereForAvsluttetDeltakerliste(gjennomforing.id)
             .map { it.copy(gjennomforing = gjennomforing) }
 
-        deltakerService.avsluttDeltakere(deltakerePaAvbruttDeltakerliste)
+        deltakerProgresjonService.avsluttDeltakere(deltakerePaAvbruttDeltakerliste)
     }
 
     internal fun avgrensSluttdatoerTil(gjennomforing: Gjennomforing) {

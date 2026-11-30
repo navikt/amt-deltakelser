@@ -344,7 +344,6 @@ abstract class IntegrationTestBase {
             endringFraArrangorRepository = endringFraArrangorRepository,
             deltakerOppslagService = deltakerOppslagService,
             deltakerStatusLagringService = deltakerStatusLagringService,
-            deltakerProgresjonService = deltakerProgresjonService,
             importertFraArenaRepository = importertFraArenaRepository,
         )
     }
@@ -409,6 +408,7 @@ abstract class IntegrationTestBase {
             tiltakRepository = tiltakRepository,
             arrangorService = arrangorService,
             deltakerService = deltakerService,
+            deltakerProgresjonService = deltakerProgresjonService,
             unleashToggle = unleashToggle,
             deltakerProducerService = deltakerProducerService,
             kladdService = kladdService,

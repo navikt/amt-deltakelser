@@ -5,7 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import no.nav.amt.deltaker.service.DeltakerService
+import no.nav.amt.deltaker.service.DeltakerProgresjonService
 import no.nav.amt.lib.ktor.routing.isReadyKey
 import no.nav.amt.lib.utils.leaderelection.LeaderElectionClient
 import org.slf4j.Logger
@@ -18,7 +18,7 @@ import kotlin.concurrent.fixedRateTimer
 class StatusUpdateJob(
     private val leaderElection: LeaderElectionClient,
     private val attributes: Attributes,
-    private val deltakerService: DeltakerService,
+    private val deltakerProgresjonService: DeltakerProgresjonService,
 ) {
     private val log: Logger = LoggerFactory.getLogger(javaClass)
     private val job = Job()
@@ -33,7 +33,7 @@ class StatusUpdateJob(
             if (leaderElection.isLeader() && attributes.getOrNull(isReadyKey) == true) {
                 try {
                     log.info("Kjører jobb for å oppdatere deltakerstatuser")
-                    deltakerService.oppdaterDeltakerStatuser()
+                    deltakerProgresjonService.oppdaterDeltakerStatuser()
                     log.info("Ferdig med å oppdatere deltakerstatuser")
                 } catch (e: Exception) {
                     log.error("Noe gikk galt ved oppdatering av deltakerstatus", e)
