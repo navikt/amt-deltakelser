@@ -55,6 +55,7 @@ import no.nav.amt.deltaker.repository.VedtakRepository
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
+import no.nav.amt.deltaker.service.HendelseFactory
 import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.service.VeilederEndringService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
@@ -200,7 +201,7 @@ abstract class IntegrationTestBase {
             navAnsattService = navAnsattService,
             navEnhetRepository = navEnhetRepository,
             navEnhetService = navEnhetService,
-            deltakerHistorikkService = deltakerHistorikkService,
+            hendelseFactory = HendelseFactory(deltakerHistorikkService),
             vurderingService = vurderingService,
             unleashToggle = unleashToggle,
         )
