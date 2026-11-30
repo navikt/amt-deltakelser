@@ -26,13 +26,7 @@ object GjennomforingPrisinformasjon {
     }
 
     /**
-     * Henter gjeldende prisinfo for deltakelse.
-     *
-     * ENDRING uten GJELDENDE betyr at prisinfo ikke er godkjent ennå.
-     *
-     * For KLADD og UTKAST_TIL_PAMELDING er ENDRING den aktive prisinformasjonen forslaget
-     * (siden disse vises flatt på deltakelsen og godkjennes i tiltaksadministrasjon sammen med deltakelsen i sin helhet).
-     * For andre deltakelsesstatuser skal endringen være GJELDENDE.
+     * Henter prisinfo og velger aktiv pris og pris til godkjenning for deltakelsen.
      *
      * @param gjennomforingId Deltakerliste-ID
      * @param deltakerStatus Deltakerens status
@@ -43,6 +37,23 @@ object GjennomforingPrisinformasjon {
     ): PrisinformasjonData? {
         val prisinfoMap = PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
 
+        return velgPrisinfo(prisinfoMap, deltakerStatus)
+    }
+
+    /**
+     * Velger aktiv pris og pris til godkjenning uten databaseoppslag.
+     *
+     * Uten GJELDENDE brukes ENDRING som aktiv pris for KLADD, UTKAST_TIL_PAMELDING
+     * og SOKT_INN. For andre statuser vises ENDRING som pris til godkjenning.
+     *
+     * @param prisinfoMap prisinfo fordelt på rolle
+     * @param deltakerStatus deltakerens status
+     * @return valgt prisinformasjon, eller `null` hvis ingen relevant prisinfo finnes
+     */
+    internal fun velgPrisinfo(
+        prisinfoMap: Map<PrisinfoDbo.Rolle, PrisinformasjonDto>,
+        deltakerStatus: DeltakerStatus.Type? = null,
+    ): PrisinformasjonData? {
         if (prisinfoMap.isEmpty()) return null
 
         val gjeldendePrisinfo = prisinfoMap[PrisinfoDbo.Rolle.GJELDENDE]
