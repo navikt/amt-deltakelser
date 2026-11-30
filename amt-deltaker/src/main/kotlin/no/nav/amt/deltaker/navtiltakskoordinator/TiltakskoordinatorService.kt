@@ -1,38 +1,48 @@
 package no.nav.amt.deltaker.navtiltakskoordinator
 
 import no.nav.amt.deltaker.api.tiltakskoordinator.DeltakerOppdateringResult
-import no.nav.amt.deltaker.kafka.DeltakerProducerService
-import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navansatt.NavAnsattService
 import no.nav.amt.deltaker.navenhet.NavEnhetService
 import no.nav.amt.deltaker.repository.DeltakerRepository
-import no.nav.amt.deltaker.service.DeltakerService
-import no.nav.amt.deltaker.service.DistribuerEndringService
-import no.nav.amt.deltaker.service.VedtakService
-import no.nav.amt.deltaker.utils.DeltakerUtils.sjekkEndringUtfall
 import no.nav.amt.deltaker.veileder.DeltakerLaaseService
-import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakstype
-import no.nav.amt.lib.models.person.NavAnsatt
-import no.nav.amt.lib.models.person.NavEnhet
 import no.nav.amt.lib.models.tiltakskoordinator.EndringFraTiltakskoordinator
 import org.slf4j.LoggerFactory
-import java.time.LocalDateTime
 import java.util.UUID
 
+/**
+ * Koordinerer batchendringer fra tiltakskoordinator.
+ *
+ * Håndterer felles oppslag, batchvalidering og låsesjekk. Behandlingen av hver deltaker
+ * delegeres til [TiltakskoordinatorEndringService].
+ *
+ * @param deltakerRepository henter deltakerne som skal endres
+ * @param navAnsattService henter eller oppretter Nav-ansatt som utfører endringen
+ * @param navEnhetService henter eller oppretter den ansattes Nav-enhet
+ * @param deltakerLaaseService finner hvilke deltakere som er låst for endringer
+ * @param tiltakskoordinatorEndringService behandler og lagrer endringen for én deltaker
+ */
 class TiltakskoordinatorService(
     private val deltakerRepository: DeltakerRepository,
-    private val deltakerService: DeltakerService,
-    private val endringFraTiltakskoordinatorRepository: EndringFraTiltakskoordinatorRepository,
     private val navAnsattService: NavAnsattService,
     private val navEnhetService: NavEnhetService,
-    private val deltakerProducerService: DeltakerProducerService,
-    private val distribuerEndringService: DistribuerEndringService,
-    private val vedtakService: VedtakService,
     private val deltakerLaaseService: DeltakerLaaseService,
+    private val tiltakskoordinatorEndringService: TiltakskoordinatorEndringService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
+    /**
+     * Gir én deltaker avslag ved å bruke batchbehandlingen i [oppdaterDeltakere].
+     *
+     * Hvis behandlingen returnerer et feilresultat for deltakeren, kastes feilen fra resultatet.
+     * Metoden returnerer derfor bare ved vellykket behandling.
+     *
+     * @param gjennomforingId ID-en til gjennomføringen deltakeren skal tilhøre
+     * @param deltakerId ID-en til deltakeren som skal få avslag
+     * @param avslag avslaget med årsak og eventuell begrunnelse
+     * @param endretAv Nav-identen til den ansatte som utfører endringen
+     * @return vellykket oppdateringsresultat for deltakeren
+     */
     suspend fun giAvslag(
         gjennomforingId: UUID,
         deltakerId: UUID,
@@ -53,6 +63,22 @@ class TiltakskoordinatorService(
         }
     }
 
+    /**
+     * Behandler samme endring for deltakerne på én gjennomføring.
+     *
+     * Hver deltakerendring lagres i en egen transaksjon. Låste deltakere og feil returnert fra
+     * [TiltakskoordinatorEndringService] gir feilresultater uten å stoppe de øvrige deltakerne.
+     * Batchen kan derfor gi delvis suksess.
+     *
+     * Exceptions som kastes direkte fra oppslag, batchvalidering eller deltakerbehandling,
+     * fanges ikke her og avbryter kallet.
+     *
+     * @param gjennomforingId ID-en til gjennomføringen deltakerne skal tilhøre
+     * @param deltakerIder ID-ene til deltakerne som ønskes endret
+     * @param endringsType endringen som skal utføres for hver deltaker
+     * @param endretAvIdent Nav-identen til den ansatte som utfører endringen
+     * @return ett oppdateringsresultat per hentet deltaker, med eventuell feil
+     */
     suspend fun oppdaterDeltakere(
         gjennomforingId: UUID,
         deltakerIder: Set<UUID>,
@@ -99,7 +125,12 @@ class TiltakskoordinatorService(
                     exception = IllegalStateException("Deltaker ${deltaker.id} er låst for endringer"),
                 )
             }
-            val oppdateringResult = upsertSingleDeltaker(deltaker, endringsType, endretAv, endretAvEnhet)
+            val oppdateringResult = tiltakskoordinatorEndringService.oppdaterDeltaker(
+                deltaker = deltaker,
+                endringsType = endringsType,
+                endretAv = endretAv,
+                endretAvEnhet = endretAvEnhet,
+            )
 
             if (!oppdateringResult.isSuccess) {
                 log.error(
@@ -110,59 +141,5 @@ class TiltakskoordinatorService(
 
             oppdateringResult
         }
-    }
-
-    private fun upsertSingleDeltaker(
-        deltaker: Deltaker,
-        endringsType: EndringFraTiltakskoordinator.Endring,
-        endretAv: NavAnsatt,
-        endretAvEnhet: NavEnhet,
-    ): DeltakerOppdateringResult {
-        val endring = EndringFraTiltakskoordinator(
-            id = UUID.randomUUID(),
-            deltakerId = deltaker.id,
-            endring = endringsType,
-            endretAv = endretAv.id,
-            endretAvEnhet = endretAvEnhet.id,
-            endret = LocalDateTime.now(),
-        )
-
-        val deltakerToUpdate = sjekkEndringUtfall(deltaker, endring.endring).getOrElse { error ->
-            return DeltakerOppdateringResult(deltaker.id, false, error)
-        }
-
-        val oppdatertDeltaker = deltakerService
-            .transactionalDeltakerUpsert(
-                deltaker = deltakerToUpdate,
-                erDeltakerSluttdatoEndret = (deltaker.sluttdato != deltakerToUpdate.sluttdato),
-                afterDeltakerUpsert = { deltaker ->
-                    endringFraTiltakskoordinatorRepository.insert(listOf(endring))
-                    if (endringsType is EndringFraTiltakskoordinator.TildelPlass && deltaker.kilde == Kilde.KOMET) {
-                        vedtakService.navFattVedtak(deltaker, endretAv, endretAvEnhet)
-                    }
-
-                    deltakerProducerService.produce(deltaker)
-                    distribuerEndringService.produserHendelseFraTiltaksansvarlig(
-                        deltaker = deltaker,
-                        navAnsatt = endretAv,
-                        navEnhet = endretAvEnhet,
-                        endringsType = endringsType,
-                    )
-
-                    deltaker
-                },
-            ).getOrElse { throwable ->
-                return DeltakerOppdateringResult(
-                    deltakerId = deltaker.id,
-                    isSuccess = false,
-                    exception = throwable,
-                )
-            }
-
-        return DeltakerOppdateringResult(
-            deltakerId = oppdatertDeltaker.id,
-            isSuccess = true,
-            exception = null,
-        )
     }
 }
