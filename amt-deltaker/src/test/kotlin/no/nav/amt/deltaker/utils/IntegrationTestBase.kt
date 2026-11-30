@@ -27,6 +27,7 @@ import no.nav.amt.deltaker.auth.TilgangskontrollService
 import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClient
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerCacheRepository
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassKladdService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
@@ -337,8 +338,13 @@ abstract class IntegrationTestBase {
             deltakerRepository = deltakerRepository,
             deltakerService = deltakerService,
             gjennomforingRepository = gjennomforingRepository,
-            navBrukerService = navBrukerService,
-            tiltakRepository = tiltakRepository,
+            enkeltplassKladdService = EnkeltplassKladdService(
+                deltakerRepository = deltakerRepository,
+                deltakerService = deltakerService,
+                gjennomforingRepository = gjennomforingRepository,
+                navBrukerService = navBrukerService,
+                tiltakRepository = tiltakRepository,
+            ),
             navEnhetService = navEnhetService,
             navAnsattService = navAnsattService,
             vedtakService = vedtakService,

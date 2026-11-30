@@ -1,22 +1,17 @@
 package no.nav.amt.deltaker.enkeltplass
 
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
-import no.nav.amt.deltaker.innbygger.NavBrukerService
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navansatt.NavAnsattService
 import no.nav.amt.deltaker.navenhet.NavEnhetService
 import no.nav.amt.deltaker.repository.DeltakerRepository
-import no.nav.amt.deltaker.repository.DeltakerStatusRepository
 import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.OpplaringKategoriseringRepoAdapter
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
-import no.nav.amt.deltaker.repository.dbo.DeltakerKladdUpsertDbo
-import no.nav.amt.deltaker.repository.dbo.GjennomforingInsertDbo
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
 import no.nav.amt.deltaker.service.VedtakService
-import no.nav.amt.deltaker.tiltak.TiltakRepository
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
 import no.nav.amt.deltaker.utils.DeltakerUtils.nyDeltakerStatus
 import no.nav.amt.deltaker.veileder.InnsokService
@@ -29,12 +24,8 @@ import no.nav.amt.lib.models.deltaker.Arrangor
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Innhold
-import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
-import no.nav.amt.lib.models.deltakerliste.GjennomforingPameldingType
-import no.nav.amt.lib.models.deltakerliste.GjennomforingStatusType
 import no.nav.amt.lib.models.deltakerliste.GjennomforingType
-import no.nav.amt.lib.models.deltakerliste.Oppstartstype
 import no.nav.amt.lib.models.deltakerliste.SertifiseringValg
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.models.person.NavAnsatt
@@ -47,8 +38,7 @@ class EnkeltplassService(
     private val deltakerRepository: DeltakerRepository,
     private val deltakerService: DeltakerService,
     private val gjennomforingRepository: GjennomforingRepository,
-    private val navBrukerService: NavBrukerService,
-    private val tiltakRepository: TiltakRepository,
+    private val enkeltplassKladdService: EnkeltplassKladdService,
     private val navEnhetService: NavEnhetService,
     private val navAnsattService: NavAnsattService,
     private val vedtakService: VedtakService,
@@ -59,55 +49,13 @@ class EnkeltplassService(
     private val distribuerEndringService: DistribuerEndringService,
     private val gjennomforingProducerService: GjennomforingProducerService,
 ) {
+    /**
+     * Delegerer opprettelse eller gjenbruk av enkeltplasskladd til [EnkeltplassKladdService].
+     */
     suspend fun opprettKladd(
         tiltakskode: Tiltakskode,
         personident: String,
-    ): Deltaker {
-        val eksisterendeKladd = deltakerRepository.getKladd(
-            personident = personident,
-            tiltakskode = tiltakskode,
-        )
-
-        eksisterendeKladd
-            ?.takeIf { it.erEnkeltplass }
-            ?.let { return it }
-
-        val navBruker = navBrukerService.get(personident).getOrThrow()
-        val tiltakstype = tiltakRepository.get(tiltakskode)
-            ?: throw NoSuchElementException("Fant ikke tiltakstype ${tiltakskode.name}")
-
-        val gjennomforing = GjennomforingInsertDbo(
-            id = UUID.randomUUID(),
-            type = GjennomforingType.Enkeltplass,
-            tiltakId = tiltakstype.id,
-            navn = tiltakstype.navn,
-            status = GjennomforingStatusType.KLADD,
-            apentForPamelding = false,
-            oppstart = Oppstartstype.ENKELTPLASS,
-            pameldingstype = GjennomforingPameldingType.TRENGER_GODKJENNING,
-        )
-
-        val kladdDbo = DeltakerKladdUpsertDbo(
-            id = UUID.randomUUID(),
-            navBrukerId = navBruker.personId,
-            gjennomforingId = gjennomforing.id,
-            bakgrunnsinformasjon = null,
-            deltakelsesinnhold = Deltakelsesinnhold(tiltakstype.innhold?.ledetekst, emptyList()),
-            kilde = Kilde.KOMET,
-            erManueltDeltMedArrangor = false,
-        )
-
-        Database.transaction {
-            gjennomforingRepository.upsert(gjennomforing)
-            deltakerRepository.upsertKladd(kladdDbo)
-            DeltakerStatusRepository.lagreStatus(
-                deltakerId = kladdDbo.id,
-                deltakerStatus = nyDeltakerStatus(DeltakerStatus.Type.KLADD),
-            )
-        }
-
-        return deltakerService.getOrThrow(kladdDbo.id)
-    }
+    ): Deltaker = enkeltplassKladdService.opprettKladd(tiltakskode, personident)
 
     suspend fun oppdaterKladd(
         deltakerId: UUID,
