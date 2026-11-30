@@ -66,6 +66,7 @@ import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.TiltakskoordinatorViewRepository
 import no.nav.amt.deltaker.repository.VedtakRepository
+import no.nav.amt.deltaker.service.DeltakerEndringBeregner
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
@@ -377,7 +378,10 @@ fun Application.module() {
         deltakerService = deltakerService,
         deltakerRepository = deltakerRepository,
         deltakerEndringService = deltakerEndringService,
-        deltakerHistorikkService = deltakerHistorikkService,
+        deltakerEndringBeregner = DeltakerEndringBeregner(
+            deltakerEndringService = deltakerEndringService,
+            deltakerHistorikkService = deltakerHistorikkService,
+        ),
         navAnsattService = navAnsattService,
         unleashToggle = unleashToggle,
         gjennomforingProducerService = gjennomforingProducerService,
