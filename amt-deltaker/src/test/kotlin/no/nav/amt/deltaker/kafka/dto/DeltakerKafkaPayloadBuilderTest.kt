@@ -24,11 +24,14 @@ import no.nav.amt.deltaker.utils.data.TestData.lagVedtak
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
+import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.Vedtak
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengder
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
+import no.nav.amt.lib.models.kafka.SisteEndring
 import no.nav.amt.lib.models.person.NavAnsatt
 import no.nav.amt.lib.models.person.NavEnhet
+import no.nav.amt.lib.testing.utils.TestData.lagImportertFraArena
 import no.nav.amt.lib.testing.utils.TestData.lagNavAnsatt
 import no.nav.amt.lib.testing.utils.TestData.lagNavBruker
 import no.nav.amt.lib.testing.utils.TestData.lagNavEnhet
@@ -74,6 +77,40 @@ class DeltakerKafkaPayloadBuilderTest {
         every { deltakerHistorikkService.getForDeltaker(deltaker.id) } returns historikk
         every { navAnsattRepository.getOrThrow(veileder.id) } returns veileder
         every { navEnhetRepository.getOrThrow(navEnhet.id) } returns navEnhet
+    }
+
+    @Test
+    fun `buildDeltakerV2Record - endringsmetadata brukes i både toppnivåfelter og sisteEndring`() {
+        // Arrange
+        every { vurderingRepository.getForDeltaker(deltaker.id) } returns emptyList()
+
+        // Act
+        val payload = deltakerKafkaPayloadBuilder.buildDeltakerV2Record(deltaker)
+
+        // Assert
+        payload.sistEndretAv shouldBe vedtak.sistEndretAv
+        payload.sistEndretAvEnhet shouldBe vedtak.sistEndretAvEnhet
+        payload.sisteEndring shouldBe SisteEndring(
+            utfortAvNavAnsattId = vedtak.sistEndretAv,
+            navEnhetId = vedtak.sistEndretAvEnhet,
+            timestamp = deltaker.sistEndret,
+        )
+    }
+
+    @Test
+    fun `buildDeltakerV2Record - Arena-import uten vedtak eller deltakerendring gir null i alle metadatafelter`() {
+        // Arrange
+        every { vurderingRepository.getForDeltaker(deltaker.id) } returns emptyList()
+        historikk.clear()
+        historikk.add(DeltakerHistorikk.ImportertFraArena(lagImportertFraArena(deltakerId = deltaker.id)))
+
+        // Act
+        val payload = deltakerKafkaPayloadBuilder.buildDeltakerV2Record(deltaker.copy(kilde = Kilde.ARENA))
+
+        // Assert
+        payload.sistEndretAv.shouldBeNull()
+        payload.sistEndretAvEnhet.shouldBeNull()
+        payload.sisteEndring.shouldBeNull()
     }
 
     @Test

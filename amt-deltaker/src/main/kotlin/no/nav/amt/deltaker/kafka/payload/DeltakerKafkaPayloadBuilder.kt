@@ -25,17 +25,36 @@ import no.nav.amt.lib.models.kafka.DeltakerlistePayload
 import no.nav.amt.lib.models.kafka.Kontaktinformasjon
 import no.nav.amt.lib.models.kafka.Navn
 import no.nav.amt.lib.models.kafka.Personalia
-import no.nav.amt.lib.models.kafka.SisteEndring
 import no.nav.amt.lib.models.kafka.Tiltak
 import java.time.LocalDate
-import java.util.UUID
 
+/**
+ * Bygger deltakerpayload for V1, ekstern V1 og V2.
+ *
+ * Henter historikk og nødvendige opplysninger om vurderinger, Nav-ansatt og Nav-enhet.
+ * Klassen bygger payloadene, men publiserer dem ikke til Kafka.
+ *
+ * @param navAnsattRepository oppslag av deltakerens Nav-veileder
+ * @param navEnhetRepository oppslag av oppfølgingsenhet og veilederens enhet
+ * @param deltakerHistorikkService henting av historikk for datoer, mengder og endringsmetadata
+ * @param vurderingRepository henting av arrangørvurderinger til V2
+ */
 class DeltakerKafkaPayloadBuilder(
     private val navAnsattRepository: NavAnsattRepository,
     private val navEnhetRepository: NavEnhetRepository,
     private val deltakerHistorikkService: DeltakerHistorikkService,
     private val vurderingRepository: VurderingRepository,
 ) {
+    /**
+     * Bygger intern V1-payload med registreringstidspunkt fra historikken.
+     *
+     * Deltakelsesmengder tas bare med for tiltakstyper som har mengder. Mengdeberegningen
+     * bruker fallback til 100 prosent for endringer uten prosent og avgrenser mot deltakerens datoer.
+     *
+     * @param deltaker deltakeren som skal mappes
+     * @return deltakerens interne V1-payload
+     * @throws IllegalStateException hvis historikken mangler innsøkingstidspunkt
+     */
     fun buildDeltakerV1Record(deltaker: Deltaker): DeltakerV1Dto {
         val deltakerhistorikk = deltakerHistorikkService.getForDeltaker(deltaker.id)
         val innsoktDato = deltakerhistorikk.getInnsoktDato()
@@ -71,6 +90,16 @@ class DeltakerKafkaPayloadBuilder(
         )
     }
 
+    /**
+     * Bygger ekstern V1-payload med registreringstidspunkt fra historikken.
+     *
+     * Henter veileder og eventuell veilederenhet når deltakeren har veileder.
+     * Mengder beregnes for alle tiltakstyper, uten prosentfallback, og avgrenses mot deltakerens datoer.
+     *
+     * @param deltaker deltakeren som skal mappes
+     * @return deltakerens eksterne V1-payload
+     * @throws IllegalStateException hvis historikken mangler innsøkingstidspunkt
+     */
     fun buildDeltakerEksternV1Record(deltaker: Deltaker): DeltakerEksternV1Dto {
         val deltakerhistorikk = deltakerHistorikkService.getForDeltaker(deltaker.id)
         val innsoktDato = deltakerhistorikk.getInnsoktDato()
@@ -122,13 +151,24 @@ class DeltakerKafkaPayloadBuilder(
         )
     }
 
+    /**
+     * Bygger V2-payload med full historikk, arrangørvurderinger og endringsmetadata.
+     *
+     * Henter eventuell oppfølgingsenhet og Nav-veileder. Endringsmetadata bygges av
+     * [DeltakerSisteEndringMapper] og brukes både i toppnivåfeltene og i `sisteEndring`.
+     *
+     * @param deltaker deltakeren som skal mappes
+     * @param forcedUpdate verdi som videresendes uendret i payloadens `forcedUpdate`-felt
+     * @return deltakerens V2-payload
+     * @throws IllegalStateException hvis historikken mangler innsøkingstidspunkt, eller hvis en
+     * deltaker med kilde KOMET verken har vedtak eller innsøking på felles oppstart i historikken
+     */
     fun buildDeltakerV2Record(
         deltaker: Deltaker,
         forcedUpdate: Boolean? = false,
     ): DeltakerKafkaPayload {
         val deltakerhistorikk = deltakerHistorikkService.getForDeltaker(deltaker.id)
         val vurderinger = vurderingRepository.getForDeltaker(deltaker.id)
-        val sisteEndring = deltakerhistorikk.getSisteEndring()
         val innsoktDato = deltakerhistorikk.getInnsoktDato()
             ?: throw IllegalStateException("Kan ikke produsere deltaker ${deltaker.id} som mangler vedtak til topic")
 
@@ -143,6 +183,8 @@ class DeltakerKafkaPayloadBuilder(
                 "Deltaker ${deltaker.id} med kilde ${Kilde.KOMET} må ha minst ett vedtak eller være søkt inn for å produseres til topic",
             )
         }
+
+        val sisteEndring = DeltakerSisteEndringMapper.build(deltakerhistorikk, deltaker.sistEndret)
 
         return DeltakerKafkaPayload(
             id = deltaker.id,
@@ -198,18 +240,12 @@ class DeltakerKafkaPayloadBuilder(
             historikk = deltakerhistorikk,
             vurderingerFraArrangor = vurderinger.toDto(),
             sistEndret = deltaker.sistEndret,
-            sistEndretAv = sisteEndring?.getSistEndretAv(),
-            sistEndretAvEnhet = sisteEndring?.getSistEndretAvEnhet(),
+            sistEndretAv = sisteEndring?.utfortAvNavAnsattId,
+            sistEndretAvEnhet = sisteEndring?.navEnhetId,
             forcedUpdate = forcedUpdate,
             erManueltDeltMedArrangor = deltaker.erManueltDeltMedArrangor,
             oppfolgingsperioder = deltaker.navBruker.oppfolgingsperioder,
-            sisteEndring = sisteEndring?.let {
-                SisteEndring(
-                    utfortAvNavAnsattId = sisteEndring.getSistEndretAv(),
-                    navEnhetId = sisteEndring.getSistEndretAvEnhet(),
-                    timestamp = deltaker.sistEndret,
-                )
-            },
+            sisteEndring = sisteEndring,
         )
     }
 
@@ -244,42 +280,6 @@ class DeltakerKafkaPayloadBuilder(
         },
     )
 
-    private fun DeltakerHistorikk.getSistEndretAv(): UUID = when (this) {
-        is DeltakerHistorikk.Vedtak -> vedtak.sistEndretAv
-
-        is DeltakerHistorikk.Endring -> endring.endretAv
-
-        is DeltakerHistorikk.EndringFraTiltakskoordinator -> endringFraTiltakskoordinator.endretAv
-
-        is DeltakerHistorikk.InnsokPaaFellesOppstart -> data.innsoktAv
-
-        is DeltakerHistorikk.EnkeltplassOkonomiGodkjent -> okonomiGodkjent.sistEndretAvNavAnsattId
-
-        is DeltakerHistorikk.Forslag,
-        is DeltakerHistorikk.EndringFraArrangor,
-        is DeltakerHistorikk.ImportertFraArena,
-        is DeltakerHistorikk.VurderingFraArrangor,
-        -> throw IllegalStateException("Siste endring kan ikke være et forslag eller endring fra arrangør")
-    }
-
-    private fun DeltakerHistorikk.getSistEndretAvEnhet(): UUID? = when (this) {
-        is DeltakerHistorikk.Vedtak -> vedtak.sistEndretAvEnhet
-
-        is DeltakerHistorikk.Endring -> endring.endretAvEnhet
-
-        is DeltakerHistorikk.InnsokPaaFellesOppstart -> data.innsoktAvEnhet
-
-        is DeltakerHistorikk.EnkeltplassOkonomiGodkjent -> okonomiGodkjent.sistEndretAvNavEnhetId
-
-        is DeltakerHistorikk.EndringFraTiltakskoordinator -> null
-
-        is DeltakerHistorikk.Forslag,
-        is DeltakerHistorikk.EndringFraArrangor,
-        is DeltakerHistorikk.ImportertFraArena,
-        is DeltakerHistorikk.VurderingFraArrangor,
-        -> throw IllegalStateException("Siste endring kan ikke være et forslag eller endring fra arrangør")
-    }
-
     private fun List<DeltakerHistorikk>.getForsteVedtakFattet(): LocalDate? {
         getInnsoktDatoFraImportertDeltaker()?.let { return it }
 
@@ -287,10 +287,6 @@ class DeltakerKafkaPayloadBuilder(
         val forsteVedtak = vedtak.minByOrNull { it.opprettet }
 
         return forsteVedtak?.fattet?.toLocalDate()
-    }
-
-    private fun List<DeltakerHistorikk>.getSisteEndring() = this.firstOrNull {
-        it is DeltakerHistorikk.Vedtak || it is DeltakerHistorikk.Endring
     }
 
     private fun getDeltakelsesmengder(
