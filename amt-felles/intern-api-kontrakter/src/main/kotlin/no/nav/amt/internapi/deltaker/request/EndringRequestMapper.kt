@@ -33,8 +33,8 @@ object EndringRequestMapper {
      * @param request requesten som skal konverteres
      * @param tiltakstype tiltakstypen til deltakerens gjennomføring
      * @param opplaringKategoriseringValg gjeldende kategorisering for gjennomføringen
-     * @param vedtakFattet tidspunktet deltakerens vedtak ble fattet, eller `null` hvis det ikke er fattet.
-     * Avgjør om en prisendring vises direkte i historikken eller som sendt til godkjenning.
+     * @param prisinfoStatus påkrevd status for [EndretPrisinfoRequest].
+     * Hvis status mangler, kastes [IllegalArgumentException]; ingen status velges automatisk.
      * @return domeneobjektet som representerer endringen
      * @throws IllegalArgumentException hvis påkrevd kontekst mangler for den aktuelle request-typen
      */

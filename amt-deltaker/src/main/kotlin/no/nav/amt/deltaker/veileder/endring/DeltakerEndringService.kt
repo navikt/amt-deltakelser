@@ -111,9 +111,9 @@ class DeltakerEndringService(
             null
         }
 
-        // Før vedtaket er fattet inngår prisendringen i den opprinnelige godkjenningen av deltakelsen,
-        // Etter at vedtaket er fattet må endringen godkjennes separat.
-        // Arenadeltakelser har ikke f
+        // Før vedtaket er fattet, inngår prisendringen i den opprinnelige godkjenningen av deltakelsen.
+        // Etter at vedtaket er fattet, må endringen godkjennes separat.
+        // Arena-deltakelser har ikke fattet vedtak, men skal behandles likt som de med fattet vedtak.
         val prisinfoStatus = if (deltaker.vedtaksinformasjon?.fattet != null || deltaker.kilde == Kilde.ARENA) {
             Status.SENDT_TIL_GODKJENNING
         } else {
