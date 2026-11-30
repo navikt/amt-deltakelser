@@ -12,10 +12,6 @@ import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.Vurdering
-import no.nav.amt.lib.models.deltaker.deltakelsesmengde.Deltakelsesmengde
-import no.nav.amt.lib.models.deltaker.deltakelsesmengde.Deltakelsesmengde.Companion.EMPTY_DELTAKELSESPROSENT
-import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengder
-import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengderMedFallback
 import no.nav.amt.lib.models.deltaker.extensions.getInnsoktDato
 import no.nav.amt.lib.models.deltaker.extensions.getInnsoktDatoFraImportertDeltaker
 import no.nav.amt.lib.models.kafka.DeltakerKafkaPayload
@@ -63,10 +59,10 @@ class DeltakerKafkaPayloadBuilder(
             endretDato = maxOf(deltaker.status.opprettet, deltaker.sistEndret),
             kilde = deltaker.kilde,
             innhold = deltaker.deltakelsesinnhold?.let(DeltakelsesinnholdKafkaMapper::buildV1),
-            deltakelsesmengder = getDeltakelsesmengder(
+            deltakelsesmengder = DeltakelsesmengderKafkaMapper.buildV1(
                 deltaker = deltaker,
                 historikk = deltakerhistorikk,
-            ).toDeltakelsesmengdeV1Dto(),
+            ),
         )
     }
 
@@ -111,11 +107,10 @@ class DeltakerKafkaPayloadBuilder(
             endretTidspunkt = maxOf(deltaker.status.opprettet, deltaker.sistEndret),
             kilde = deltaker.kilde,
             innhold = deltaker.deltakelsesinnhold?.let(DeltakelsesinnholdKafkaMapper::buildEksternV1),
-            deltakelsesmengder = getDeltakelsesmengder(
+            deltakelsesmengder = DeltakelsesmengderKafkaMapper.buildEksternV1(
                 deltaker = deltaker,
                 historikk = deltakerhistorikk,
-                isForDeltakerExternalTopic = true,
-            ).toDeltakelsesmengdeEksternV1Dto(),
+            ),
             deltakelsesprosent = deltaker.deltakelsesprosent,
             dagerPerUke = deltaker.dagerPerUke,
         )
@@ -270,50 +265,5 @@ class DeltakerKafkaPayloadBuilder(
 
     private fun List<DeltakerHistorikk>.getSisteEndring() = this.firstOrNull {
         it is DeltakerHistorikk.Vedtak || it is DeltakerHistorikk.Endring
-    }
-
-    private fun getDeltakelsesmengder(
-        deltaker: Deltaker,
-        historikk: List<DeltakerHistorikk>,
-        isForDeltakerExternalTopic: Boolean = false,
-    ): List<Deltakelsesmengde> {
-        val skalBeregneDeltakelsesmengder = isForDeltakerExternalTopic || deltaker.gjennomforing.tiltakstype.harDeltakelsesmengde
-
-        if (!skalBeregneDeltakelsesmengder) return emptyList()
-
-        val mengder = if (isForDeltakerExternalTopic) {
-            historikk.toDeltakelsesmengder(isForDeltakerExternalTopic = true)
-        } else {
-            historikk.toDeltakelsesmengderMedFallback()
-        }
-
-        return deltaker.startdato
-            ?.let {
-                mengder.periode(
-                    fraOgMed = deltaker.startdato,
-                    tilOgMed = deltaker.sluttdato,
-                )
-            }
-            ?: mengder
-    }
-
-    private fun List<Deltakelsesmengde>.toDeltakelsesmengdeV1Dto(): List<DeltakerV1Dto.DeltakelsesmengdeDto> = this.map {
-        DeltakerV1Dto.DeltakelsesmengdeDto(
-            // toDeltakelsesmengderMedFallback() setter 100 % for endringer uten prosent
-            // og filtrerer bort vedtak/import uten prosent. Derfor er verdien ikke null her.
-            deltakelsesprosent = requireNotNull(it.deltakelsesprosent),
-            dagerPerUke = it.dagerPerUke,
-            gyldigFra = it.gyldigFra,
-            opprettet = it.opprettet,
-        )
-    }
-
-    private fun List<Deltakelsesmengde>.toDeltakelsesmengdeEksternV1Dto(): List<DeltakerEksternV1Dto.DeltakelsesmengdeDto> = this.map {
-        DeltakerEksternV1Dto.DeltakelsesmengdeDto(
-            deltakelsesprosent = it.deltakelsesprosent?.takeIf { prosent -> prosent > EMPTY_DELTAKELSESPROSENT },
-            dagerPerUke = it.dagerPerUke,
-            gyldigFraDato = it.gyldigFra,
-            opprettetTidspunkt = it.opprettet,
-        )
     }
 }
