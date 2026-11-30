@@ -56,6 +56,7 @@ import no.nav.amt.deltaker.service.DeltakerEndringBeregner
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerOppslagService
 import no.nav.amt.deltaker.service.DeltakerService
+import no.nav.amt.deltaker.service.DeltakerStatusLagringService
 import no.nav.amt.deltaker.service.DistribuerEndringService
 import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.service.VeilederEndringService
@@ -315,6 +316,10 @@ abstract class IntegrationTestBase {
         )
     }
 
+    protected open val deltakerStatusLagringService: DeltakerStatusLagringService by lazy {
+        DeltakerStatusLagringService()
+    }
+
     protected open val deltakerService: DeltakerService by lazy {
         DeltakerService(
             deltakerRepository = deltakerRepository,
@@ -327,6 +332,7 @@ abstract class IntegrationTestBase {
             forslagRepository = forslagRepository,
             endringFraArrangorRepository = endringFraArrangorRepository,
             deltakerOppslagService = deltakerOppslagService,
+            deltakerStatusLagringService = deltakerStatusLagringService,
             importertFraArenaRepository = importertFraArenaRepository,
         )
     }

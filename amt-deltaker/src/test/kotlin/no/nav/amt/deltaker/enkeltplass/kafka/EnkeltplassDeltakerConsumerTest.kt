@@ -27,6 +27,7 @@ import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.service.DeltakerOppslagService
 import no.nav.amt.deltaker.service.DeltakerService
+import no.nav.amt.deltaker.service.DeltakerStatusLagringService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltaker
@@ -84,6 +85,7 @@ class EnkeltplassDeltakerConsumerTest {
         ),
         endringFraTiltakskoordinatorRepository = mockk(),
         forslagRepository = mockk(),
+        deltakerStatusLagringService = DeltakerStatusLagringService(),
     )
 
     private val consumer = EnkeltplassDeltakerConsumer(
