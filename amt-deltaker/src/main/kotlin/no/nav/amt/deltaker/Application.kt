@@ -35,7 +35,6 @@ import no.nav.amt.deltaker.enkeltplass.EnkeltplassKladdService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassLagringService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassOppdateringService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassPameldingService
-import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassDeltakerConsumer
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
@@ -442,16 +441,12 @@ fun Application.module() {
         distribuerEndringService = distribuerEndringService,
     )
 
-    val enkeltplassService = EnkeltplassService(
-        enkeltplassKladdService = EnkeltplassKladdService(
-            deltakerRepository = deltakerRepository,
-            deltakerService = deltakerService,
-            gjennomforingRepository = gjennomforingRepository,
-            navBrukerService = navBrukerService,
-            tiltakRepository = tiltakRepository,
-        ),
-        enkeltplassOppdateringService = enkeltplassOppdateringService,
-        enkeltplassPameldingService = enkeltplassPameldingService,
+    val enkeltplassKladdService = EnkeltplassKladdService(
+        deltakerRepository = deltakerRepository,
+        deltakerService = deltakerService,
+        gjennomforingRepository = gjennomforingRepository,
+        navBrukerService = navBrukerService,
+        tiltakRepository = tiltakRepository,
     )
 
     val pameldingService = PameldingService(
@@ -575,7 +570,9 @@ fun Application.module() {
         deltakerResponseBuilder = deltakerResponseBuilder,
         tiltakskoordinatorResponseBuilder = tiltakskoordinatorResponseBuilder,
         kladdService = kladdService,
-        enkeltplassService = enkeltplassService,
+        enkeltplassKladdService = enkeltplassKladdService,
+        enkeltplassOppdateringService = enkeltplassOppdateringService,
+        enkeltplassPameldingService = enkeltplassPameldingService,
         veilederEndringService = veilederEndringService,
         gjennomforingRequestProducer = gjennomforingRequestProducer,
         tiltakskoordinatorService = tiltakskoordinatorService,

@@ -26,7 +26,9 @@ import no.nav.amt.deltaker.api.response.DeltakerResponseBuilder
 import no.nav.amt.deltaker.api.response.TiltakskoordinatorResponseBuilder
 import no.nav.amt.deltaker.api.tiltakskoordinator.registerTiltakskoordinatorApi
 import no.nav.amt.deltaker.auth.TilgangskontrollService
-import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassKladdService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassOppdateringService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassPameldingService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
@@ -67,7 +69,9 @@ fun Application.configureRequestValidation(opprettKladdRequestValidator: Opprett
 fun Application.configureRouting(
     pameldingService: PameldingService,
     kladdService: KladdService,
-    enkeltplassService: EnkeltplassService,
+    enkeltplassKladdService: EnkeltplassKladdService,
+    enkeltplassOppdateringService: EnkeltplassOppdateringService,
+    enkeltplassPameldingService: EnkeltplassPameldingService,
     deltakerService: DeltakerService,
     veilederEndringService: VeilederEndringService,
     tiltakskoordinatorService: TiltakskoordinatorService,
@@ -147,7 +151,9 @@ fun Application.configureRouting(
             forslagRepository = forslagRepository,
         )
         registerEnkeltplassApi(
-            enkeltplassService = enkeltplassService,
+            enkeltplassKladdService = enkeltplassKladdService,
+            enkeltplassOppdateringService = enkeltplassOppdateringService,
+            enkeltplassPameldingService = enkeltplassPameldingService,
             deltakerResponseBuilder = deltakerResponseBuilder,
             gjennomforingProducerService = gjennomforingProducerService,
             navAnsattService = navAnsattService,

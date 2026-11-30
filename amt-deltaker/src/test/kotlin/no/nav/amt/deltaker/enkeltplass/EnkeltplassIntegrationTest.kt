@@ -54,7 +54,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
-class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
+class EnkeltplassIntegrationTest : IntegrationTestWithDbBase() {
     val sistEndretAvNavEnhet = lagNavEnhet()
     val sistEndretAvNavAnsatt = lagNavAnsatt(navEnhetId = sistEndretAvNavEnhet.id)
     val navBrukerInTest: NavBruker = lagNavBruker(
@@ -91,7 +91,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
     inner class OpprettKladdTests {
         @Test
         fun `opprettKladd - returnerer ny deltakerId`() = runTest {
-            val deltaker = enkeltplassService.opprettKladd(
+            val deltaker = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
@@ -130,12 +130,12 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
 
         @Test
         fun `opprettKladd - det finnes allerede kladd på samme enkeltplass tiltakstype - returnerer samme deltakerId`() = runTest {
-            val deltaker = enkeltplassService.opprettKladd(
+            val deltaker = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
 
-            val deltaker2 = enkeltplassService.opprettKladd(
+            val deltaker2 = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
@@ -148,7 +148,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
         @Test
         fun `oppdaterKladd - lagrer kladd`() = runTest {
             // Arrange
-            val deltakerInserted = enkeltplassService.opprettKladd(
+            val deltakerInserted = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
@@ -185,7 +185,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             )
 
             // Act
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = expectedDeltaker.id,
                 oppdaterKladdRequest,
             )
@@ -209,13 +209,13 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
         @Test
         fun `oppdaterKladd- HOYERE_UTDANNING - oppdaterer pris`() = runTest {
             val hoyereUtdanning = prepareHoyereUtdanning()
-            val deltaker = enkeltplassService.opprettKladd(
+            val deltaker = enkeltplassKladdService.opprettKladd(
                 hoyereUtdanning.tiltakskode,
                 navBrukerInTest.personident,
             )
             val oppdatertPris = Anskaffelse(pris = 12000)
 
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = deltaker.id,
                 oppdaterKladdRequest = OppdaterEnkeltplassKladdRequest(
                     beskrivelse = "Oppdatert beskrivelse",
@@ -232,17 +232,17 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
         @Test
         fun `oppdaterUtkast - HOYERE_UTDANNING - oppdaterer pris`() = runTest {
             val hoyereUtdanning = prepareHoyereUtdanning()
-            val deltaker = enkeltplassService.opprettKladd(
+            val deltaker = enkeltplassKladdService.opprettKladd(
                 hoyereUtdanning.tiltakskode,
                 navBrukerInTest.personident,
             )
-            enkeltplassService.delUtkastMedInnbygger(
+            enkeltplassPameldingService.delUtkastMedInnbygger(
                 deltakerId = deltaker.id,
                 decoratedRequest = utkastRequest(Anskaffelse(pris = 10000)),
             )
             val oppdatertPris = Anskaffelse(pris = 12000)
 
-            enkeltplassService.oppdaterUtkast(
+            enkeltplassOppdateringService.oppdaterUtkast(
                 deltakerId = deltaker.id,
                 decoratedRequest = utkastRequest(oppdatertPris),
             )
@@ -275,7 +275,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
 
         @Test
         fun `oppdaterKladd - uten beskrivelse - lagrer tom innhold-liste`() = runTest {
-            val deltakerInserted = enkeltplassService.opprettKladd(
+            val deltakerInserted = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
@@ -288,7 +288,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
                 prisinformasjon = null,
             )
 
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = deltakerInserted.id,
                 oppdaterKladdRequest,
             )
@@ -322,7 +322,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             DeltakerStatusRepository.lagreStatus(deltaker.id, deltaker.status)
 
             shouldThrow<IllegalArgumentException> {
-                enkeltplassService.oppdaterKladd(
+                enkeltplassOppdateringService.oppdaterKladd(
                     deltakerId = deltaker.id,
                     oppdaterKladdRequest = OppdaterEnkeltplassKladdRequest(
                         beskrivelse = null,
@@ -360,13 +360,13 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             val arrangorInTest = lagArrangor(organisasjonsnummer = pameldingRequestInTest.arrangorUnderenhet)
             arrangorRepository.upsert(arrangorInTest)
 
-            val deltakerInTest = enkeltplassService.opprettKladd(
+            val deltakerInTest = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
 
             // Act
-            val oppdatertDeltaker = enkeltplassService.delUtkastMedInnbygger(
+            val oppdatertDeltaker = enkeltplassPameldingService.delUtkastMedInnbygger(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -409,13 +409,13 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             val arrangorInTest = lagArrangor(organisasjonsnummer = pameldingRequestInTest.arrangorUnderenhet)
             arrangorRepository.upsert(arrangorInTest)
 
-            val deltakerInTest = enkeltplassService.opprettKladd(
+            val deltakerInTest = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
 
             // Act
-            enkeltplassService.meldPaaDirekte(
+            enkeltplassPameldingService.meldPaaDirekte(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -499,7 +499,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             val opprinneligVedtak = vedtakRepository.upsert(vedtak)
 
             // Act
-            val oppdatertDeltaker = enkeltplassService.oppdaterUtkast(
+            val oppdatertDeltaker = enkeltplassOppdateringService.oppdaterUtkast(
                 deltakerId = deltaker.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -582,7 +582,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             )
 
             // Act
-            enkeltplassService.oppdaterUtkast(
+            enkeltplassOppdateringService.oppdaterUtkast(
                 deltakerId = deltaker.id,
                 decoratedRequest = requestMedKategorisering,
             )
@@ -613,7 +613,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             val arrangorInTest = lagArrangor()
             arrangorRepository.upsert(arrangorInTest)
 
-            val deltakerInTest = enkeltplassService.opprettKladd(
+            val deltakerInTest = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
@@ -633,7 +633,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             )
 
             // Act
-            val oppdatertDeltaker = enkeltplassService.delUtkastMedInnbygger(
+            val oppdatertDeltaker = enkeltplassPameldingService.delUtkastMedInnbygger(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -670,7 +670,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             val arrangorInTest = lagArrangor()
             arrangorRepository.upsert(arrangorInTest)
 
-            val deltakerInTest = enkeltplassService.opprettKladd(
+            val deltakerInTest = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
@@ -690,7 +690,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             )
 
             // Act
-            enkeltplassService.delUtkastMedInnbygger(
+            enkeltplassPameldingService.delUtkastMedInnbygger(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -706,7 +706,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             val arrangorInTest = lagArrangor()
             arrangorRepository.upsert(arrangorInTest)
 
-            val deltakerInTest = enkeltplassService
+            val deltakerInTest = enkeltplassKladdService
                 .opprettKladd(
                     tiltakInTest.tiltakskode,
                     navBrukerInTest.personident,
@@ -727,7 +727,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             )
 
             // Act
-            enkeltplassService.delUtkastMedInnbygger(
+            enkeltplassPameldingService.delUtkastMedInnbygger(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -764,13 +764,13 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
         @Test
         fun `skal sette status SOKT_INN, fatte vedtak og publisere OpprettEnkeltplass`() = runTest {
             // Arrange
-            val deltakerInTest = enkeltplassService.opprettKladd(
+            val deltakerInTest = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
 
             // Act
-            enkeltplassService.meldPaaDirekte(
+            enkeltplassPameldingService.meldPaaDirekte(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -798,13 +798,13 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
         @Test
         fun `fra kladd - lagrer prisinformasjon fra requesten på innsøket`() = runTest {
             // Arrange
-            val deltakerInTest = enkeltplassService.opprettKladd(
+            val deltakerInTest = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
 
             // Act
-            enkeltplassService.meldPaaDirekte(
+            enkeltplassPameldingService.meldPaaDirekte(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -817,18 +817,18 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
         @Test
         fun `fra utkast med endret pris - lagrer ny pris fra requesten på innsøket`() = runTest {
             // Arrange
-            val deltakerInTest = enkeltplassService.opprettKladd(
+            val deltakerInTest = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
-            enkeltplassService.delUtkastMedInnbygger(
+            enkeltplassPameldingService.delUtkastMedInnbygger(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
             val nyPris = Anskaffelse(5678)
 
             // Act
-            enkeltplassService.meldPaaDirekte(
+            enkeltplassPameldingService.meldPaaDirekte(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest.copy(
                     wrappedRequest = pameldingRequest.copy(prisinformasjon = nyPris),
@@ -843,13 +843,13 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
         @Test
         fun `skal sette status SOKT_INN fra UTKAST_TIL_PAMELDING status`() = runTest {
             // Arrange
-            val deltakerInTest = enkeltplassService.opprettKladd(
+            val deltakerInTest = enkeltplassKladdService.opprettKladd(
                 tiltakInTest.tiltakskode,
                 navBrukerInTest.personident,
             )
 
             // Sett først deltakeren til UTKAST_TIL_PAMELDING
-            enkeltplassService.delUtkastMedInnbygger(
+            enkeltplassPameldingService.delUtkastMedInnbygger(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -874,7 +874,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
 
             // Kall deretter meldPaaDirekte fra status UTKAST_TIL_PAMELDING
             // Act
-            enkeltplassService.meldPaaDirekte(
+            enkeltplassPameldingService.meldPaaDirekte(
                 deltakerId = deltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -897,7 +897,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
         Slett kladd ligger fortsatt i pamelingService, uavhengig av om det er enkeltplass. Splitte opp?
             @Test
             fun `slettKladd - deltaker er KLADD - sletter deltaker og gjennomføring`() = runTest {
-                val deltakerInserted = enkeltplassService.opprettKladd(
+                val deltakerInserted = enkeltplassKladdService.opprettKladd(
                     tiltakskode = Tiltakskode.ARBEIDSMARKEDSOPPLAERING,
                     navBruker.personident,
                 )
@@ -909,7 +909,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
             }
             @Test
             fun `slettKladd - deltaker er KLADD men deltakerliste er syncet med valp - sletter ikke`() = runTest {
-                val deltakerInserted = enkeltplassService.opprettKladd(
+                val deltakerInserted = enkeltplassKladdService.opprettKladd(
                     tiltakskode = Tiltakskode.ARBEIDSMARKEDSOPPLAERING,
                     navBruker.personident,
                 )

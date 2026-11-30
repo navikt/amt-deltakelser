@@ -31,7 +31,6 @@ import no.nav.amt.deltaker.enkeltplass.EnkeltplassKladdService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassLagringService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassOppdateringService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassPameldingService
-import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
 import no.nav.amt.deltaker.innbygger.DistribuerEndringProducer
@@ -374,17 +373,13 @@ abstract class IntegrationTestBase {
         )
     }
 
-    protected open val enkeltplassService: EnkeltplassService by lazy {
-        EnkeltplassService(
-            enkeltplassKladdService = EnkeltplassKladdService(
-                deltakerRepository = deltakerRepository,
-                deltakerService = deltakerService,
-                gjennomforingRepository = gjennomforingRepository,
-                navBrukerService = navBrukerService,
-                tiltakRepository = tiltakRepository,
-            ),
-            enkeltplassOppdateringService = enkeltplassOppdateringService,
-            enkeltplassPameldingService = enkeltplassPameldingService,
+    protected open val enkeltplassKladdService: EnkeltplassKladdService by lazy {
+        EnkeltplassKladdService(
+            deltakerRepository = deltakerRepository,
+            deltakerService = deltakerService,
+            gjennomforingRepository = gjennomforingRepository,
+            navBrukerService = navBrukerService,
+            tiltakRepository = tiltakRepository,
         )
     }
 
@@ -503,7 +498,9 @@ abstract class IntegrationTestBase {
                 configureRouting(
                     pameldingService = pameldingService,
                     kladdService = kladdService,
-                    enkeltplassService = enkeltplassService,
+                    enkeltplassKladdService = enkeltplassKladdService,
+                    enkeltplassOppdateringService = enkeltplassOppdateringService,
+                    enkeltplassPameldingService = enkeltplassPameldingService,
                     deltakerService = deltakerService,
                     deltakerRepository = deltakerRepository,
                     deltakerHistorikkService = deltakerHistorikkService,
