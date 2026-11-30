@@ -1,5 +1,6 @@
 package no.nav.amt.deltaker.kafka.payload
 
+import no.nav.amt.deltaker.extensions.getForsteVedtakFattet
 import no.nav.amt.deltaker.extensions.getStatustekst
 import no.nav.amt.deltaker.extensions.getVisningsnavn
 import no.nav.amt.deltaker.model.Deltaker
@@ -18,7 +19,6 @@ import no.nav.amt.lib.models.deltaker.deltakelsesmengde.Deltakelsesmengde.Compan
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengder
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengderMedFallback
 import no.nav.amt.lib.models.deltaker.extensions.getInnsoktDato
-import no.nav.amt.lib.models.deltaker.extensions.getInnsoktDatoFraImportertDeltaker
 import no.nav.amt.lib.models.kafka.DeltakerKafkaPayload
 import no.nav.amt.lib.models.kafka.DeltakerStatusPayload
 import no.nav.amt.lib.models.kafka.DeltakerlistePayload
@@ -27,7 +27,6 @@ import no.nav.amt.lib.models.kafka.Navn
 import no.nav.amt.lib.models.kafka.Personalia
 import no.nav.amt.lib.models.kafka.SisteEndring
 import no.nav.amt.lib.models.kafka.Tiltak
-import java.time.LocalDate
 import java.util.UUID
 
 class DeltakerKafkaPayloadBuilder(
@@ -278,15 +277,6 @@ class DeltakerKafkaPayloadBuilder(
         is DeltakerHistorikk.ImportertFraArena,
         is DeltakerHistorikk.VurderingFraArrangor,
         -> throw IllegalStateException("Siste endring kan ikke være et forslag eller endring fra arrangør")
-    }
-
-    private fun List<DeltakerHistorikk>.getForsteVedtakFattet(): LocalDate? {
-        getInnsoktDatoFraImportertDeltaker()?.let { return it }
-
-        val vedtak = filterIsInstance<DeltakerHistorikk.Vedtak>().map { it.vedtak }
-        val forsteVedtak = vedtak.minByOrNull { it.opprettet }
-
-        return forsteVedtak?.fattet?.toLocalDate()
     }
 
     private fun List<DeltakerHistorikk>.getSisteEndring() = this.firstOrNull {
