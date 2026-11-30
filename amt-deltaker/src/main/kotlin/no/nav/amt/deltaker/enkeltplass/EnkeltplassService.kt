@@ -9,20 +9,14 @@ import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
-import no.nav.amt.deltaker.utils.DeltakerUtils.nyDeltakerStatus
-import no.nav.amt.deltaker.veileder.InnsokService
 import no.nav.amt.internapi.enkeltplass.EnkeltplassPameldingDecoratedRequest
 import no.nav.amt.internapi.enkeltplass.OppdaterEnkeltplassKladdRequest
 import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.lib.ktor.clients.kodeverk.OpplaringKategoriseringClient
 import no.nav.amt.lib.models.deltaker.Arrangor
-import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
-import no.nav.amt.lib.models.deltaker.Innhold
-import no.nav.amt.lib.models.deltakerliste.GjennomforingType
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.utils.database.Database
-import java.time.LocalDate
 import java.util.UUID
 
 class EnkeltplassService(
@@ -36,9 +30,8 @@ class EnkeltplassService(
     private val arrangorService: ArrangorService,
     private val opplaringKategoriseringClient: OpplaringKategoriseringClient,
     private val deltakerProducerService: DeltakerProducerService,
-    private val innsokService: InnsokService,
     private val distribuerEndringService: DistribuerEndringService,
-    private val gjennomforingProducerService: GjennomforingProducerService,
+    private val enkeltplassPameldingService: EnkeltplassPameldingService,
 ) {
     /**
      * Delegerer opprettelse eller gjenbruk av enkeltplasskladd til [EnkeltplassKladdService].
@@ -113,25 +106,29 @@ class EnkeltplassService(
         )
     }
 
-    /** Oppdaterer utkastet og setter status til [DeltakerStatus.Type.UTKAST_TIL_PAMELDING] for deling med innbygger. */
+    /**
+     * Delegerer deling av utkast med innbygger til [EnkeltplassPameldingService].
+     *
+     * @param deltakerId deltakeren utkastet gjelder
+     * @param decoratedRequest påmeldingsdata og Nav-ansatt og Nav-enhet som utfører endringen
+     * @return den oppdaterte deltakeren med vedtaksinformasjon
+     */
     suspend fun delUtkastMedInnbygger(
         deltakerId: UUID,
         decoratedRequest: EnkeltplassPameldingDecoratedRequest,
-    ): Deltaker = lagreOgPubliser(
-        deltakerId = deltakerId,
-        decoratedRequest = decoratedRequest,
-        nyStatus = DeltakerStatus.Type.UTKAST_TIL_PAMELDING,
-    )
+    ): Deltaker = enkeltplassPameldingService.delUtkastMedInnbygger(deltakerId, decoratedRequest)
 
+    /**
+     * Delegerer direkte påmelding til [EnkeltplassPameldingService].
+     *
+     * @param deltakerId deltakeren som skal meldes på
+     * @param decoratedRequest påmeldingsdata og Nav-ansatt og Nav-enhet som utfører endringen
+     */
     suspend fun meldPaaDirekte(
         deltakerId: UUID,
         decoratedRequest: EnkeltplassPameldingDecoratedRequest,
     ) {
-        lagreOgPubliser(
-            deltakerId = deltakerId,
-            decoratedRequest = decoratedRequest,
-            nyStatus = DeltakerStatus.Type.SOKT_INN,
-        )
+        enkeltplassPameldingService.meldPaaDirekte(deltakerId, decoratedRequest)
     }
 
     private suspend fun oppdaterKladdEllerUtkast(
@@ -194,110 +191,6 @@ class EnkeltplassService(
         }
     }
 
-    /**
-     * Lagrer oppdateringer til deltaker og gjennomføring i én transaksjon,
-     * oppretter/oppdaterer vedtak og publiserer gjennomføringsrequest til Kafka.
-     * OBS: Denne kan ikke brukes for andre endringer på deltakelse i dette formatet
-     * Fordi det må ikke publiseres flere meldinger av TODO
-     *
-     * Brukes av: delUtkastMedInnbygger (kladd->utkast) og meldPaaDirekte (utkast/kladd->søkt inn)
-     */
-    private suspend fun lagreOgPubliser(
-        deltakerId: UUID,
-        decoratedRequest: EnkeltplassPameldingDecoratedRequest,
-        nyStatus: DeltakerStatus.Type,
-    ): Deltaker {
-        val deltaker = deltakerService.getOrThrow(deltakerId)
-        val gjennomforing = deltaker.gjennomforing
-        val request = decoratedRequest.wrappedRequest
-
-        require(gjennomforing.gjennomforingstype == GjennomforingType.Enkeltplass) {
-            "Kan ikke opprette gjennomforing hos Mulighetsrommet for " +
-                "gjennomforingstype ${gjennomforing.gjennomforingstype} for deltaker $deltakerId"
-        }
-        require(deltaker.status.type == DeltakerStatus.Type.KLADD || deltaker.status.type == DeltakerStatus.Type.UTKAST_TIL_PAMELDING) {
-            "Kan ikke opprette gjennomforing hos Mulighetsrommet fordi deltaker $deltakerId i ${deltaker.status.type}"
-        }
-
-        val arrangor = arrangorService.hentArrangor(request.arrangorUnderenhet)
-        val navEnhet = navEnhetService.hentEllerOpprettNavEnhet(decoratedRequest.endretAvEnhet)
-        val navAnsatt = navAnsattService.hentEllerOpprettNavAnsatt(decoratedRequest.endretAv)
-        val kategoriseringForTiltak = opplaringKategoriseringClient.hentOpplaringKategorisering(gjennomforing.tiltakstype.tiltakskode)
-
-        return Database.transaction {
-            gjennomforingRepository.update(
-                EnkeltplassGjennomforingUpdateDbo(
-                    id = gjennomforing.id,
-                    arrangorId = arrangor.id,
-                ),
-            )
-
-            deltakerService.lagreDeltakerStatus(
-                deltakerId = deltaker.id,
-                nyDeltakerStatus = nyDeltakerStatus(type = nyStatus),
-                erDeltakerSluttdatoEndret = deltaker.sluttdato != request.sluttdato,
-            )
-
-            deltakerRepository.updateEnkeltplass(
-                lagDeltakerUpdateDbo(
-                    deltaker = deltaker,
-                    startdato = request.startdato,
-                    sluttdato = request.sluttdato,
-                    beskrivelse = request.beskrivelse,
-                    dagerPerUke = request.dagerPerUke,
-                ),
-            )
-
-            enkeltplassLagringService.lagreKategoriseringOgPrisinfo(
-                gjennomforingId = gjennomforing.id,
-                kodeverkValg = request.kodeverkValg,
-                sertifiseringValg = request.sertifiseringValg,
-                prisinformasjon = request.prisinformasjon,
-                kategoriseringForTiltak = kategoriseringForTiltak,
-            )
-
-            val oppdatertDeltaker = deltakerService.getOrThrow(deltakerId)
-            val deltakerMedVedtak = enkeltplassLagringService.lagreVedtakIkkeFattet(
-                deltaker = oppdatertDeltaker,
-                endretAv = navAnsatt,
-                endretAvEnhet = navEnhet,
-            )
-            if (nyStatus == DeltakerStatus.Type.SOKT_INN) {
-                innsokService.nyttInnsokUtkastGodkjentAvNav(deltakerMedVedtak, deltaker.status)
-            }
-
-            gjennomforingProducerService.produserGjennomforingUpsert(
-                deltaker = deltakerMedVedtak,
-                endretAvNavIdent = decoratedRequest.endretAv,
-                endretAvEnhet = decoratedRequest.endretAvEnhet,
-            )
-
-            distribuerEndringService.produceHendelseForUtkast(
-                deltaker = deltakerMedVedtak,
-                navAnsatt = navAnsatt,
-                enhet = navEnhet,
-            ) { utkastDto ->
-                when {
-                    nyStatus == DeltakerStatus.Type.SOKT_INN -> HendelseType.NavGodkjennUtkast(utkastDto)
-                    deltaker.status.type == DeltakerStatus.Type.KLADD -> HendelseType.OpprettUtkast(utkastDto)
-                    else -> HendelseType.EndreUtkast(utkastDto)
-                }
-            }
-
-            // Vi kan ikke dele deltakelse med eksterne før Valp kjenner til den.
-            // Vi må dog dele internt for å opprette aktivitetskort
-            // GjennomforingConsumer vil håndtere publisering for slike.
-            val skalPubliseresEksternt = deltakerMedVedtak.gjennomforing.erDeltMedValp
-            deltakerProducerService.produce(
-                deltaker = deltakerMedVedtak,
-                publiserTilDeltakerV1 = skalPubliseresEksternt,
-                publiserTilDeltakerEksternV1 = skalPubliseresEksternt,
-                publiserTilDeltakerV2 = true,
-            )
-            deltakerMedVedtak
-        }
-    }
-
     private suspend fun hentArrangorHvisEndret(
         organisasjonsnummer: String,
         eksisterendeArrangor: Arrangor?,
@@ -305,25 +198,5 @@ class EnkeltplassService(
         eksisterendeArrangor
     } else {
         arrangorService.hentArrangor(organisasjonsnummer)
-    }
-
-    companion object {
-        private fun lagDeltakerUpdateDbo(
-            deltaker: Deltaker,
-            startdato: LocalDate?,
-            sluttdato: LocalDate?,
-            beskrivelse: String?,
-            dagerPerUke: Int?,
-        ) = EnkeltplassDeltakerUpdateDbo(
-            id = deltaker.id,
-            startdato = startdato,
-            sluttdato = sluttdato,
-            dagerPerUke = dagerPerUke?.toFloat(),
-            deltakelsesinnhold = Deltakelsesinnhold(
-                ledetekst = deltaker.gjennomforing.tiltakstype.innhold
-                    ?.ledetekst,
-                innhold = beskrivelse?.let { listOf(Innhold.createFritekstInnhold(it)) } ?: emptyList(),
-            ),
-        )
     }
 }
