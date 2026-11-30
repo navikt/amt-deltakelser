@@ -30,6 +30,7 @@ import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.VedtakRepository
 import no.nav.amt.deltaker.service.DeltakerOppslagService
 import no.nav.amt.deltaker.service.DeltakerService
+import no.nav.amt.deltaker.service.DeltakerStatusLagringService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
 import no.nav.amt.deltaker.tiltaksarrangor.endring.EndringFraArrangorRepository
@@ -93,6 +94,7 @@ class EnkeltplassDeltakerConsumerTest {
         ),
         endringFraTiltakskoordinatorRepository = EndringFraTiltakskoordinatorRepository(),
         forslagRepository = ForslagRepository(),
+        deltakerStatusLagringService = DeltakerStatusLagringService(),
     )
 
     private val consumer = EnkeltplassDeltakerConsumer(
