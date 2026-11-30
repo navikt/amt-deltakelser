@@ -165,6 +165,7 @@ class VeilederEndringService(
         endringRequest: EndringRequest,
         eksisterendeDeltaker: Deltaker,
     ): VellykketEndring? {
+        // Skal
         when (endringRequest) {
             is EndretOpplaringKategoriseringRequest -> {
                 val valgErUendret = OpplaringKategoriseringRepoAdapter.erUendretValg(
