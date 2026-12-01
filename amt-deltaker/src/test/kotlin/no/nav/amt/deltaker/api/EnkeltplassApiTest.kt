@@ -21,7 +21,9 @@ import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment
 import no.nav.amt.deltaker.application.plugins.OpprettKladdRequestValidator
-import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassKladdService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassOppdateringService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassPameldingService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.utils.IntegrationTestBase
@@ -54,7 +56,9 @@ import java.time.LocalDate
 import java.util.UUID
 
 class EnkeltplassApiTest : IntegrationTestBase() {
-    override val enkeltplassService = mockk<EnkeltplassService>()
+    override val enkeltplassKladdService = mockk<EnkeltplassKladdService>()
+    override val enkeltplassOppdateringService = mockk<EnkeltplassOppdateringService>()
+    override val enkeltplassPameldingService = mockk<EnkeltplassPameldingService>()
     override val opprettKladdRequestValidator = mockk<OpprettKladdRequestValidator>()
     override val gjennomforingProducerService = mockk<GjennomforingProducerService>()
 
@@ -75,7 +79,7 @@ class EnkeltplassApiTest : IntegrationTestBase() {
 
             coEvery { opprettKladdRequestValidator.validateRequest(any()) } returns ValidationResult.Valid
             coEvery {
-                enkeltplassService.opprettKladd(
+                enkeltplassKladdService.opprettKladd(
                     tiltakskode = any<Tiltakskode>(),
                     personident = any(),
                 )
@@ -122,7 +126,7 @@ class EnkeltplassApiTest : IntegrationTestBase() {
 
             coEvery { opprettKladdRequestValidator.validateRequest(any()) } returns ValidationResult.Valid
             coEvery {
-                enkeltplassService.oppdaterKladd(
+                enkeltplassOppdateringService.oppdaterKladd(
                     deltakerId = deltakerInTest.id,
                     oppdaterKladdRequest = any(),
                 )
@@ -186,7 +190,7 @@ class EnkeltplassApiTest : IntegrationTestBase() {
 
             coEvery { opprettKladdRequestValidator.validateRequest(any()) } returns ValidationResult.Valid
             coEvery {
-                enkeltplassService.oppdaterUtkast(
+                enkeltplassOppdateringService.oppdaterUtkast(
                     deltakerId = deltakerInTest.id,
                     decoratedRequest = any(),
                 )
@@ -278,7 +282,7 @@ class EnkeltplassApiTest : IntegrationTestBase() {
             )
 
             coEvery {
-                enkeltplassService.meldPaaDirekte(
+                enkeltplassPameldingService.meldPaaDirekte(
                     deltakerId = deltakerInTest.id,
                     decoratedRequest = decoratedRequest,
                 )
@@ -296,7 +300,7 @@ class EnkeltplassApiTest : IntegrationTestBase() {
             response.status shouldBe HttpStatusCode.OK
 
             coVerify {
-                enkeltplassService.meldPaaDirekte(
+                enkeltplassPameldingService.meldPaaDirekte(
                     deltakerId = deltakerInTest.id,
                     decoratedRequest = decoratedRequest,
                 )
@@ -340,7 +344,7 @@ class EnkeltplassApiTest : IntegrationTestBase() {
             // Assert
             response.status shouldBe HttpStatusCode.BadRequest
             coVerify(exactly = 0) {
-                enkeltplassService.meldPaaDirekte(
+                enkeltplassPameldingService.meldPaaDirekte(
                     deltakerId = any(),
                     decoratedRequest = any(),
                 )

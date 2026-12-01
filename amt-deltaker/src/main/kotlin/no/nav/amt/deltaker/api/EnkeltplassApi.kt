@@ -8,7 +8,9 @@ import io.ktor.server.routing.Routing
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import no.nav.amt.deltaker.api.response.DeltakerResponseBuilder
-import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassKladdService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassOppdateringService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassPameldingService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.extensions.getDeltakerId
 import no.nav.amt.deltaker.navansatt.NavAnsattService
@@ -22,7 +24,9 @@ import no.nav.amt.internapi.enkeltplass.OpprettKladdEnkeltplassRequest
 import no.nav.amt.lib.utils.database.Database
 
 fun Routing.registerEnkeltplassApi(
-    enkeltplassService: EnkeltplassService,
+    enkeltplassKladdService: EnkeltplassKladdService,
+    enkeltplassOppdateringService: EnkeltplassOppdateringService,
+    enkeltplassPameldingService: EnkeltplassPameldingService,
     deltakerResponseBuilder: DeltakerResponseBuilder,
     gjennomforingProducerService: GjennomforingProducerService,
     distribuerEndringService: DistribuerEndringService,
@@ -34,7 +38,7 @@ fun Routing.registerEnkeltplassApi(
             post("/opprett-kladd") {
                 val opprettKladdRequest = call.receive<OpprettKladdEnkeltplassRequest>()
 
-                val deltaker = enkeltplassService.opprettKladd(
+                val deltaker = enkeltplassKladdService.opprettKladd(
                     tiltakskode = opprettKladdRequest.tiltakskode,
                     personident = opprettKladdRequest.personident,
                 )
@@ -46,7 +50,7 @@ fun Routing.registerEnkeltplassApi(
                 val deltakerId = call.getDeltakerId()
                 val oppdaterKladdRequest = call.receive<OppdaterEnkeltplassKladdRequest>()
 
-                enkeltplassService.oppdaterKladd(
+                enkeltplassOppdateringService.oppdaterKladd(
                     deltakerId = deltakerId,
                     oppdaterKladdRequest = oppdaterKladdRequest.sanitized(),
                 )
@@ -58,7 +62,7 @@ fun Routing.registerEnkeltplassApi(
                 post {
                     val request: EnkeltplassPameldingDecoratedRequest = call.receive()
 
-                    val oppdatertDeltaker = enkeltplassService.oppdaterUtkast(
+                    val oppdatertDeltaker = enkeltplassOppdateringService.oppdaterUtkast(
                         deltakerId = call.getDeltakerId(),
                         decoratedRequest = request,
                     )
@@ -78,7 +82,7 @@ fun Routing.registerEnkeltplassApi(
                 post("/del-med-innbygger") {
                     val request: EnkeltplassPameldingDecoratedRequest = call.receive()
 
-                    val oppdatertDeltaker = enkeltplassService.delUtkastMedInnbygger(
+                    val oppdatertDeltaker = enkeltplassPameldingService.delUtkastMedInnbygger(
                         deltakerId = call.getDeltakerId(),
                         decoratedRequest = request,
                     )
@@ -92,7 +96,7 @@ fun Routing.registerEnkeltplassApi(
                 post("/meld-paa-direkte") {
                     val request: EnkeltplassPameldingDecoratedRequest = call.receive()
 
-                    enkeltplassService.meldPaaDirekte(
+                    enkeltplassPameldingService.meldPaaDirekte(
                         deltakerId = call.getDeltakerId(),
                         decoratedRequest = request,
                     )

@@ -52,7 +52,7 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.util.UUID
 
-class EnkeltplassServiceTest : IntegrationTestBase() {
+class EnkeltplassFlytTest : IntegrationTestBase() {
     override val deltakerService = mockk<DeltakerService>()
     override val vedtakService = mockk<VedtakService>()
     override val navEnhetService = mockk<NavEnhetService>()
@@ -164,7 +164,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
 
             // Act & Assert
             shouldThrow<IllegalArgumentException> {
-                enkeltplassService.oppdaterKladd(
+                enkeltplassOppdateringService.oppdaterKladd(
                     deltakerId = deltaker.id,
                     oppdaterKladdRequest = oppdaterKladdRequest,
                 )
@@ -178,7 +178,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
 
             // Act & Assert
             shouldThrow<IllegalArgumentException> {
-                enkeltplassService.oppdaterKladd(
+                enkeltplassOppdateringService.oppdaterKladd(
                     deltakerId = utkastDeltakerInTest.id,
                     oppdaterKladdRequest = oppdaterKladdRequest,
                 )
@@ -198,7 +198,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
             val request = oppdaterKladdRequest.copy(sertifiseringValg = sertifiseringer)
 
             // Act
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = kladdDeltakerInTest.id,
                 oppdaterKladdRequest = request,
             )
@@ -222,7 +222,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
             val request = oppdaterKladdRequest.copy(sertifiseringValg = emptySet())
 
             // Act
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = kladdDeltakerInTest.id,
                 oppdaterKladdRequest = request,
             )
@@ -246,7 +246,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
             val request = oppdaterKladdRequest.copy(sertifiseringValg = null)
 
             // Act
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = kladdDeltakerInTest.id,
                 oppdaterKladdRequest = request,
             )
@@ -270,7 +270,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
             val request = oppdaterKladdRequest.copy(prisinformasjon = null)
 
             // Act
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = kladdDeltakerInTest.id,
                 oppdaterKladdRequest = request,
             )
@@ -289,7 +289,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
             val request = oppdaterKladdRequest.copy(prisinformasjon = nyPrisinformasjon)
 
             // Act
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = kladdDeltakerInTest.id,
                 oppdaterKladdRequest = request,
             )
@@ -315,7 +315,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
             val request = oppdaterKladdRequest.copy(startdato = startDato, sluttdato = sluttDato)
 
             // Act
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = kladdDeltakerInTest.id,
                 oppdaterKladdRequest = request,
             )
@@ -341,7 +341,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
             every { gjennomforingRepository.update(any()) } just Runs
             every { deltakerRepository.updateEnkeltplass(any()) } just Runs
 
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = deltaker.id,
                 oppdaterKladdRequest = request,
             )
@@ -364,7 +364,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
                 sluttdato = sluttdato,
             )
 
-            enkeltplassService.oppdaterKladd(
+            enkeltplassOppdateringService.oppdaterKladd(
                 deltakerId = kladdDeltakerInTest.id,
                 oppdaterKladdRequest = request,
             )
@@ -379,7 +379,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
 
     @Nested
     inner class DelUtkastMedInnbyggerTests {
-        // Complex tests that require database access are in EnkeltplassServiceIntegrationTest
+        // Complex tests that require database access are in EnkeltplassIntegrationTest
 
         @Test
         fun `skal kaste exception for gjennomføring som ikke er enkeltplass`() = runTest {
@@ -394,7 +394,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
 
             // Act & Assert
             shouldThrow<IllegalArgumentException> {
-                enkeltplassService.delUtkastMedInnbygger(
+                enkeltplassPameldingService.delUtkastMedInnbygger(
                     deltakerId = deltaker.id,
                     decoratedRequest = decoratedRequest,
                 )
@@ -408,7 +408,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
 
             // Act & Assert
             shouldThrow<IllegalArgumentException> {
-                enkeltplassService.delUtkastMedInnbygger(
+                enkeltplassPameldingService.delUtkastMedInnbygger(
                     deltakerId = soktInnDeltakerInTest.id,
                     decoratedRequest = decoratedRequest,
                 )
@@ -442,7 +442,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
             every { vedtakService.opprettEllerOppdaterVedtak(any(), any(), any(), any(), any()) } returns oppdatertVedtak
 
             // Act
-            val oppdatertDeltaker = enkeltplassService.oppdaterUtkast(
+            val oppdatertDeltaker = enkeltplassOppdateringService.oppdaterUtkast(
                 deltakerId = kladdDeltakerInTest.id,
                 decoratedRequest = decoratedRequest,
             )
@@ -472,7 +472,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
 
             // Act & Assert
             shouldThrow<IllegalArgumentException> {
-                enkeltplassService.oppdaterUtkast(deltakerId = deltaker.id, decoratedRequest = decoratedRequest)
+                enkeltplassOppdateringService.oppdaterUtkast(deltakerId = deltaker.id, decoratedRequest = decoratedRequest)
             }
         }
 
@@ -486,7 +486,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
 
             // Act & Assert
             shouldThrow<IllegalArgumentException> {
-                enkeltplassService.oppdaterUtkast(deltakerId = deltaker.id, decoratedRequest = decoratedRequest)
+                enkeltplassOppdateringService.oppdaterUtkast(deltakerId = deltaker.id, decoratedRequest = decoratedRequest)
             }
         }
     }
