@@ -4,16 +4,10 @@ import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.job.DeltakerProgresjonHandler
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
 import no.nav.amt.deltaker.model.Deltaker
-import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.DeltakerStatusRepository
-import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
-import no.nav.amt.deltaker.repository.VedtakRepository
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
-import no.nav.amt.deltaker.tiltaksarrangor.endring.EndringFraArrangorRepository
-import no.nav.amt.deltaker.tiltaksarrangor.forslag.ForslagRepository
 import no.nav.amt.deltaker.utils.DeltakerUtils.nyDeltakerStatus
-import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
 import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.utils.database.Database
@@ -25,15 +19,10 @@ import java.util.UUID
 
 class DeltakerService(
     private val deltakerRepository: DeltakerRepository,
-    private val deltakerEndringRepository: DeltakerEndringRepository,
     private val deltakerProducerService: DeltakerProducerService,
-    private val vedtakRepository: VedtakRepository,
     private val vedtakService: VedtakService,
     private val distribuerEndringService: DistribuerEndringService,
-    private val endringFraArrangorRepository: EndringFraArrangorRepository,
-    private val forslagRepository: ForslagRepository,
-    private val importertFraArenaRepository: ImportertFraArenaRepository,
-    private val endringFraTiltakskoordinatorRepository: EndringFraTiltakskoordinatorRepository,
+    private val deltakerSletteService: DeltakerSletteService,
     private val arrangorService: ArrangorService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -152,15 +141,12 @@ class DeltakerService(
         }
     }
 
+    /**
+     * Delegerer sletting av deltakeren og tilknyttede oppføringer til [DeltakerSletteService].
+     * Kalleren beholder ansvaret for transaksjonsgrensen.
+     */
     fun deleteDeltaker(deltakerId: UUID) {
-        importertFraArenaRepository.deleteForDeltaker(deltakerId)
-        vedtakRepository.deleteForDeltaker(deltakerId)
-        deltakerEndringRepository.deleteForDeltaker(deltakerId)
-        forslagRepository.deleteForDeltaker(deltakerId)
-        endringFraArrangorRepository.deleteForDeltaker(deltakerId)
-        endringFraTiltakskoordinatorRepository.deleteForDeltaker(deltakerId)
-        DeltakerStatusRepository.slettStatus(deltakerId)
-        deltakerRepository.slettDeltaker(deltakerId)
+        deltakerSletteService.slettDeltaker(deltakerId)
     }
 
     fun feilregistrerDeltaker(deltakerId: UUID) {

@@ -26,6 +26,7 @@ import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.service.DeltakerService
+import no.nav.amt.deltaker.service.DeltakerSletteService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltaker
@@ -71,15 +72,18 @@ class EnkeltplassDeltakerConsumerTest {
     private val deltakerService = DeltakerService(
         deltakerRepository = deltakerRepository,
         deltakerProducerService = deltakerProducerService,
-        importertFraArenaRepository = importertFraArenaRepository,
-        deltakerEndringRepository = mockk(),
-        vedtakRepository = mockk(),
         vedtakService = mockk(),
         distribuerEndringService = mockk(),
-        endringFraArrangorRepository = mockk(),
         arrangorService = arrangorService,
-        endringFraTiltakskoordinatorRepository = mockk(),
-        forslagRepository = mockk(),
+        deltakerSletteService = DeltakerSletteService(
+            deltakerRepository = deltakerRepository,
+            importertFraArenaRepository = importertFraArenaRepository,
+            vedtakRepository = mockk(),
+            deltakerEndringRepository = mockk(),
+            forslagRepository = mockk(),
+            endringFraArrangorRepository = mockk(),
+            endringFraTiltakskoordinatorRepository = mockk(),
+        ),
     )
 
     private val consumer = EnkeltplassDeltakerConsumer(
