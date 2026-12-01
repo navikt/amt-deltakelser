@@ -103,6 +103,12 @@ spec:
               "valueDeserializerType": "STRING"
             },
             {
+              "name": "team-mulighetsrommet.enkeltplass-hendelser-v1",
+              "location": "AIVEN",
+              "keyDeserializerType": "STRING",
+              "valueDeserializerType": "STRING"
+            },
+            {
               "name": "amt.deltaker-v2",
               "location": "AIVEN",
               "keyDeserializerType": "STRING",
