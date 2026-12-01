@@ -29,6 +29,7 @@ import no.nav.amt.deltaker.digitalbruker.DigitalBrukerCacheRepository
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassKladdService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassLagringService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassOppdateringService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassPameldingService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
@@ -358,18 +359,11 @@ abstract class IntegrationTestBase {
         )
     }
 
-    protected open val enkeltplassService: EnkeltplassService by lazy {
-        EnkeltplassService(
+    protected open val enkeltplassOppdateringService: EnkeltplassOppdateringService by lazy {
+        EnkeltplassOppdateringService(
             deltakerRepository = deltakerRepository,
             deltakerService = deltakerService,
             gjennomforingRepository = gjennomforingRepository,
-            enkeltplassKladdService = EnkeltplassKladdService(
-                deltakerRepository = deltakerRepository,
-                deltakerService = deltakerService,
-                gjennomforingRepository = gjennomforingRepository,
-                navBrukerService = navBrukerService,
-                tiltakRepository = tiltakRepository,
-            ),
             navEnhetService = navEnhetService,
             navAnsattService = navAnsattService,
             enkeltplassLagringService = enkeltplassLagringService,
@@ -377,6 +371,19 @@ abstract class IntegrationTestBase {
             opplaringKategoriseringClient = opplaringKategoriseringClient,
             deltakerProducerService = deltakerProducerService,
             distribuerEndringService = distribuerEndringService,
+        )
+    }
+
+    protected open val enkeltplassService: EnkeltplassService by lazy {
+        EnkeltplassService(
+            enkeltplassKladdService = EnkeltplassKladdService(
+                deltakerRepository = deltakerRepository,
+                deltakerService = deltakerService,
+                gjennomforingRepository = gjennomforingRepository,
+                navBrukerService = navBrukerService,
+                tiltakRepository = tiltakRepository,
+            ),
+            enkeltplassOppdateringService = enkeltplassOppdateringService,
             enkeltplassPameldingService = enkeltplassPameldingService,
         )
     }
