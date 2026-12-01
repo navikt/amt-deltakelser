@@ -53,18 +53,18 @@ class DeltakerRepository(
 
     /**
      * Verifiserer faktisk endring utifra lokalt lagrede data, og upserter endring i database
-     * @buypassEqualityCheck: Hvis true, sjekkes ikke objekt ekvalitet. Dette fordi vi ønsker å skrive oss bort fra
+     * @param bypassEqualityCheck Hvis true, sjekkes ikke objekt ekvalitet. Dette fordi vi ønsker å skrive oss bort fra
      * å stadig skrive nye felter til databasen(som kreves av sjekken). Det uklart om ekvalitetssjekken er viktig selv etter at vi
      * har innført sjekk på gjeldende oppfølgingsperiode+aktivitetskort id hentes fra dab(for å unngå å opprette dupliserte aktivitetskort).
-     * Det er antagelig tryggere å buypasse sjekken for opplæringstiltak siden disse ikke opprinnelig ble opprettet i arena
+     * Det er antagelig tryggere å omgå sjekken for opplæringstiltak siden disse ikke opprinnelig ble opprettet i arena
      */
     fun upsert(
         deltaker: DeltakerDbo,
         offset: Long,
-        buyPassEqualityCheck: Boolean = false,
+        bypassEqualityCheck: Boolean = false,
     ): RepositoryResult<DeltakerDbo> {
         val oldDeltaker = getDeltakerMedOffset(deltaker.id)
-        if (!skalOppdatere(deltaker, offset, buyPassEqualityCheck, oldDeltaker)) {
+        if (!skalOppdatere(deltaker, offset, bypassEqualityCheck, oldDeltaker)) {
             return RepositoryResult.NoChange()
         }
 
@@ -74,13 +74,13 @@ class DeltakerRepository(
     fun skalOppdatere(
         deltaker: DeltakerDbo,
         offset: Long,
-        buyPassEqualityCheck: Boolean = false,
-    ): Boolean = skalOppdatere(deltaker, offset, buyPassEqualityCheck, getDeltakerMedOffset(deltaker.id))
+        bypassEqualityCheck: Boolean = false,
+    ): Boolean = skalOppdatere(deltaker, offset, bypassEqualityCheck, getDeltakerMedOffset(deltaker.id))
 
     private fun skalOppdatere(
         deltaker: DeltakerDbo,
         offset: Long,
-        buyPassEqualityCheck: Boolean,
+        bypassEqualityCheck: Boolean,
         oldDeltaker: DeltakerMedOffset?,
     ): Boolean {
         // fix for å reversere endring 26.11.2025 hvor gyldigFra ble lagt til
@@ -99,7 +99,7 @@ class DeltakerRepository(
 
         if (deltaker.isEqualTo(oldDeltaker?.deltaker) &&
             !unleashToggle.skalOppdatereUendredeAktivitetskort() &&
-            !buyPassEqualityCheck
+            !bypassEqualityCheck
         ) {
             return false
         }
