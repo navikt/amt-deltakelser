@@ -69,6 +69,7 @@ import no.nav.amt.deltaker.repository.VedtakRepository
 import no.nav.amt.deltaker.service.DeltakerEndringBeregner
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerOppslagService
+import no.nav.amt.deltaker.service.DeltakerProgresjonService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DeltakerStatusLagringService
 import no.nav.amt.deltaker.service.DistribuerEndringService
@@ -337,16 +338,25 @@ fun Application.module() {
 
     val deltakerStatusLagringService = DeltakerStatusLagringService()
 
+    val deltakerProgresjonService = DeltakerProgresjonService(
+        deltakerRepository = deltakerRepository,
+        deltakerOppslagService = deltakerOppslagService,
+        deltakerStatusLagringService = deltakerStatusLagringService,
+        deltakerProducerService = deltakerProducerService,
+        vedtakService = vedtakService,
+        distribuerEndringService = distribuerEndringService,
+    )
+
     val deltakerService = DeltakerService(
         deltakerRepository = deltakerRepository,
         deltakerEndringRepository = deltakerEndringRepository,
         deltakerProducerService = deltakerProducerService,
         vedtakRepository = vedtakRepository,
-        vedtakService = vedtakService,
         distribuerEndringService = distribuerEndringService,
         endringFraArrangorRepository = endringFraArrangorRepository,
         deltakerOppslagService = deltakerOppslagService,
         deltakerStatusLagringService = deltakerStatusLagringService,
+        deltakerProgresjonService = deltakerProgresjonService,
         importertFraArenaRepository = importertFraArenaRepository,
         endringFraTiltakskoordinatorRepository = endringFraTiltakskoordinatorRepository,
         forslagRepository = forslagRepository,
