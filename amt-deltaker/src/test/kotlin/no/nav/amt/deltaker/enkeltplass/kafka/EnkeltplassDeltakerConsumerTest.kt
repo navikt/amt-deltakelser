@@ -25,6 +25,7 @@ import no.nav.amt.deltaker.model.Gjennomforing
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
+import no.nav.amt.deltaker.service.DeltakerOppslagService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
@@ -77,7 +78,10 @@ class EnkeltplassDeltakerConsumerTest {
         vedtakService = mockk(),
         distribuerEndringService = mockk(),
         endringFraArrangorRepository = mockk(),
-        arrangorService = arrangorService,
+        deltakerOppslagService = DeltakerOppslagService(
+            deltakerRepository = deltakerRepository,
+            arrangorService = arrangorService,
+        ),
         endringFraTiltakskoordinatorRepository = mockk(),
         forslagRepository = mockk(),
     )

@@ -68,6 +68,7 @@ import no.nav.amt.deltaker.repository.TiltakskoordinatorViewRepository
 import no.nav.amt.deltaker.repository.VedtakRepository
 import no.nav.amt.deltaker.service.DeltakerEndringBeregner
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
+import no.nav.amt.deltaker.service.DeltakerOppslagService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
 import no.nav.amt.deltaker.service.VedtakService
@@ -328,6 +329,11 @@ fun Application.module() {
 
     val vedtakService = VedtakService(vedtakRepository)
 
+    val deltakerOppslagService = DeltakerOppslagService(
+        deltakerRepository = deltakerRepository,
+        arrangorService = arrangorService,
+    )
+
     val deltakerService = DeltakerService(
         deltakerRepository = deltakerRepository,
         deltakerEndringRepository = deltakerEndringRepository,
@@ -336,7 +342,7 @@ fun Application.module() {
         vedtakService = vedtakService,
         distribuerEndringService = distribuerEndringService,
         endringFraArrangorRepository = endringFraArrangorRepository,
-        arrangorService = arrangorService,
+        deltakerOppslagService = deltakerOppslagService,
         importertFraArenaRepository = importertFraArenaRepository,
         endringFraTiltakskoordinatorRepository = endringFraTiltakskoordinatorRepository,
         forslagRepository = forslagRepository,
