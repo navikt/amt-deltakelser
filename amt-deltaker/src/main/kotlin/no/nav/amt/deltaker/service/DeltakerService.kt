@@ -17,7 +17,6 @@ import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.utils.database.Database
 import org.slf4j.LoggerFactory
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.util.UUID
@@ -34,6 +33,7 @@ class DeltakerService(
     private val importertFraArenaRepository: ImportertFraArenaRepository,
     private val endringFraTiltakskoordinatorRepository: EndringFraTiltakskoordinatorRepository,
     private val deltakerOppslagService: DeltakerOppslagService,
+    private val deltakerStatusLagringService: DeltakerStatusLagringService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -154,36 +154,11 @@ class DeltakerService(
         deltakerId: UUID,
         nyDeltakerStatus: DeltakerStatus,
         erDeltakerSluttdatoEndret: Boolean,
-    ): DeltakerStatus {
-        val eksisterendeStatus = DeltakerStatusRepository.getGjeldendeDeltakerStatus(deltakerId)
-        val statusErUendret = eksisterendeStatus?.harLiktInnholdSom(nyDeltakerStatus) == true
-
-        val gjeldendeStatus = if (statusErUendret) {
-            log.info("Ny deltakerstatus for deltaker $deltakerId er lik eksisterende status, hopper over insert")
-            eksisterendeStatus
-        } else {
-            DeltakerStatusRepository.lagreStatus(deltakerId, nyDeltakerStatus)
-            nyDeltakerStatus
-        }
-
-        val erInnkommendeStatusAktiv = nyDeltakerStatus.gyldigFra.toLocalDate() <= LocalDate.now()
-
-        if (erInnkommendeStatusAktiv) {
-            DeltakerStatusRepository.deaktiverTidligereStatuser(
-                deltakerId = deltakerId,
-                excludeStatusId = gjeldendeStatus.id,
-                erDeltakerSluttdatoEndret = erDeltakerSluttdatoEndret,
-            )
-        } else {
-            // Dette skal aldri skje for Arena-deltakelser
-            DeltakerStatusRepository.slettTidligereFremtidigeStatuser(
-                deltakerId = deltakerId,
-                excludeStatusId = gjeldendeStatus.id,
-            )
-        }
-
-        return gjeldendeStatus
-    }
+    ): DeltakerStatus = deltakerStatusLagringService.lagreDeltakerStatus(
+        deltakerId = deltakerId,
+        nyDeltakerStatus = nyDeltakerStatus,
+        erDeltakerSluttdatoEndret = erDeltakerSluttdatoEndret,
+    )
 
     fun produserDeltakereForPerson(
         personident: String,
