@@ -1,6 +1,5 @@
 package no.nav.amt.deltaker.service
 
-import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.extensions.getForslagId
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navansatt.NavAnsattService
@@ -31,7 +30,7 @@ class VeilederEndringService(
     private val deltakerHistorikkService: DeltakerHistorikkService,
     private val navAnsattService: NavAnsattService,
     private val unleashToggle: CommonUnleashToggle,
-    private val gjennomforingProducerService: GjennomforingProducerService,
+    private val veilederEndringLagringService: VeilederEndringLagringService,
     private val opplaringKategoriseringClient: OpplaringKategoriseringClient,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -43,7 +42,7 @@ class VeilederEndringService(
      * 1. Validerer at deltakeren kan endres ([validerIkkeFeilregistrert], unleash-toggle, aktiv oppfølging)
      * 2. Beregner ny deltakerstate via [beregnUpdateResult] — returnerer tidlig hvis deltakeren er uendret
      * 3. Henter Nav-ansatt og eventuell opplæringskategorisering utenfor db-transaksjonen (suspend-kall)
-     * 4. Persisterer endringen og produserer Kafka-melding via [DeltakerService.upsertAndProduceDeltaker]
+     * 4. Lagrer endringen via [VeilederEndringLagringService] inne i transaksjonen til [DeltakerService.upsertAndProduceDeltaker]
      *
      * @param deltakerId id på deltakeren som skal endres
      * @param endringRequest requesten som beskriver ønsket endring
@@ -86,51 +85,12 @@ class VeilederEndringService(
             erDeltakerSluttdatoEndret = eksisterendeDeltaker.sluttdato != updateResult.deltaker.sluttdato,
             nesteStatus = updateResult.nesteStatus,
             beforeUpsert = { deltaker ->
-
-                // årsaken til when-uttrykket her er at prisendringer må påføres prisinformasjonId
-                val endringsRequestForUpsert = when (endringRequest) {
-                    is EndretOpplaringKategoriseringRequest -> {
-                        gjennomforingProducerService.lagreOgProduserEnkeltplassEndreInnhold(
-                            gjennomforingId = deltaker.gjennomforing.id,
-                            kodeverkValg = endringRequest.kodeverkValg(),
-                            sertifiseringValg = endringRequest.sertifiseringValg,
-                            kategoriseringForTiltak = kategoriseringForTiltak ?: error("Kodeverk mangler"),
-                            endretAvNavIdent = navAnsatt.navIdent,
-                        )
-
-                        endringRequest
-                    }
-
-                    is EndretPrisinfoRequest -> {
-                        val prisinformasjonId = gjennomforingProducerService.lagreOgProduserPrisinfoEndring(
-                            gjennomforingId = deltaker.gjennomforing.id,
-                            prisinfo = endringRequest.prisinfo,
-                            begrunnelse = requireNotNull(endringRequest.begrunnelse) {
-                                "${endringRequest::class.simpleName} krever begrunnelse for deltaker ${deltaker.id}"
-                            },
-                            endretAvNavIdent = endringRequest.endretAv,
-                            deltakerStatus = deltaker.status.type,
-                        )
-
-                        endringRequest.copy(prisinformasjonId = prisinformasjonId)
-                    }
-
-                    is TilbakekaltPrisendringRequest -> {
-                        val prisinformasjonId = gjennomforingProducerService.produserTilbakekallPrisendring(
-                            deltakerId = deltaker.id,
-                            endretAvNavIdent = endringRequest.endretAv,
-                        )
-
-                        endringRequest.copy(prisinformasjonId = prisinformasjonId)
-                    }
-
-                    else -> endringRequest
-                }
-
-                deltakerEndringService.upsertEndring(
-                    endringRequest = endringsRequestForUpsert,
+                veilederEndringLagringService.lagreEndring(
+                    deltaker = deltaker,
+                    endringRequest = endringRequest,
                     endringResultat = updateResult,
-                    endretAvNavAnsatt = navAnsatt,
+                    navAnsatt = navAnsatt,
+                    kategoriseringForTiltak = kategoriseringForTiltak,
                 )
 
                 deltaker

@@ -70,6 +70,7 @@ import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
 import no.nav.amt.deltaker.service.VedtakService
+import no.nav.amt.deltaker.service.VeilederEndringLagringService
 import no.nav.amt.deltaker.service.VeilederEndringService
 import no.nav.amt.deltaker.tiltak.TiltakConsumer
 import no.nav.amt.deltaker.tiltak.TiltakRepository
@@ -380,7 +381,10 @@ fun Application.module() {
         deltakerHistorikkService = deltakerHistorikkService,
         navAnsattService = navAnsattService,
         unleashToggle = unleashToggle,
-        gjennomforingProducerService = gjennomforingProducerService,
+        veilederEndringLagringService = VeilederEndringLagringService(
+            gjennomforingProducerService = gjennomforingProducerService,
+            deltakerEndringService = deltakerEndringService,
+        ),
         opplaringKategoriseringClient = opplaringKategoriseringClient,
     )
 
