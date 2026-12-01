@@ -14,6 +14,8 @@ import no.nav.amt.internapi.deltaker.request.EndringRequest
 import no.nav.amt.internapi.deltaker.request.EndringRequestMapper
 import no.nav.amt.internapi.deltaker.request.TilbakekaltPrisendringRequest
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
+import no.nav.amt.lib.models.deltaker.DeltakerEndring.Endring.EndrePrisinfo.Status
+import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengde
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengder
 import no.nav.amt.lib.models.person.NavAnsatt
@@ -102,19 +104,28 @@ class DeltakerEndringService(
         } else {
             null
         }
-        val prisinfo = if (endringRequest is TilbakekaltPrisendringRequest) {
+        val prisinfoSomSkalTilbakekalles = if (endringRequest is TilbakekaltPrisendringRequest) {
             endringRequest.prisinformasjonId?.let { PrisinfoRepoAdapter.hentPrisinfoById(it) }
                 ?: throw IllegalArgumentException("Fant ingen matchende prisinformasjon: ${endringRequest.prisinformasjonId}")
         } else {
             null
         }
 
+        // Før vedtaket er fattet, inngår prisendringen i den opprinnelige godkjenningen av deltakelsen.
+        // Etter at vedtaket er fattet, må endringen godkjennes separat.
+        // Arena-deltakelser har ikke fattet vedtak, men skal behandles likt som de med fattet vedtak.
+        val prisinfoStatus = if (deltaker.vedtaksinformasjon?.fattet != null || deltaker.kilde == Kilde.ARENA) {
+            Status.SENDT_TIL_GODKJENNING
+        } else {
+            Status.ENDRET_DIREKTE
+        }
+
         return EndringRequestMapper.toEndring(
             request = endringRequest,
             tiltakstype = deltaker.gjennomforing.tiltakstype,
             opplaringKategoriseringValg = opplaringKategoriseringValg,
-            prisinfo = prisinfo,
-            vedtakFattet = deltaker.vedtaksinformasjon?.fattet,
+            prisinfoSomSkalTilbakekalles = prisinfoSomSkalTilbakekalles,
+            prisinfoStatus = prisinfoStatus,
         )
     }
 

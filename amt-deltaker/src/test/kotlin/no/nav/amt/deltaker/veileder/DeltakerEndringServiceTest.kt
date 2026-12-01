@@ -6,6 +6,8 @@ import io.kotest.matchers.result.shouldBeSuccess
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
+import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
+import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
 import no.nav.amt.deltaker.service.DeltakerTestUtils
 import no.nav.amt.deltaker.utils.IntegrationTestWithDbBase
@@ -20,6 +22,7 @@ import no.nav.amt.deltaker.utils.data.TestRepository
 import no.nav.amt.deltaker.veileder.endring.VellykketEndring
 import no.nav.amt.internapi.deltaker.request.BakgrunnsinformasjonRequest
 import no.nav.amt.internapi.deltaker.request.EndretInnholdRequest
+import no.nav.amt.internapi.deltaker.request.EndretPrisinfoRequest
 import no.nav.amt.internapi.deltaker.request.FjernOppstartsdatoRequest
 import no.nav.amt.internapi.deltaker.request.ForlengDeltakelseRequest
 import no.nav.amt.internapi.deltaker.request.IkkeAktuellRequest
@@ -31,11 +34,13 @@ import no.nav.amt.lib.models.arrangor.melding.Forslag
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Innhold
+import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengde
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengder
 import no.nav.amt.lib.testing.utils.TestData
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -315,6 +320,75 @@ class DeltakerEndringServiceTest : IntegrationTestWithDbBase() {
             }.exceptionOrNull()
 
         exception.shouldBeInstanceOf<IllegalArgumentException>().message shouldStartWith "Fant ingen matchende prisinformasjon"
+    }
+
+    @Nested
+    inner class HentEndringFraRequestPrisinfoStatus {
+        private val endretPrisinfoRequest = EndretPrisinfoRequest(
+            endretAv = navAnsattInTest.navIdent,
+            endretAvEnhet = navEnhetInTest.enhetsnummer,
+            prisinfo = PrisinformasjonDto.Anskaffelse(pris = 5000),
+            begrunnelse = "Begrunnelse",
+        )
+
+        private fun hentPrisinfoStatus(deltaker: Deltaker) = deltakerEndringService
+            .hentEndringFraRequest(endretPrisinfoRequest, deltaker)
+            .shouldBeInstanceOf<DeltakerEndring.Endring.EndrePrisinfo>()
+            .status
+
+        @Test
+        fun `komet-deltaker uten vedtak - ENDRET_DIREKTE`() {
+            val deltaker = lagDeltaker(kilde = Kilde.KOMET, vedtaksinformasjon = null)
+
+            hentPrisinfoStatus(deltaker) shouldBe DeltakerEndring.Endring.EndrePrisinfo.Status.ENDRET_DIREKTE
+        }
+
+        @Test
+        fun `komet-deltaker med vedtak som ikke er fattet - ENDRET_DIREKTE`() {
+            val deltaker = lagDeltaker(
+                kilde = Kilde.KOMET,
+                vedtaksinformasjon = lagVedtak(fattet = null).tilVedtaksInformasjon(),
+            )
+
+            hentPrisinfoStatus(deltaker) shouldBe DeltakerEndring.Endring.EndrePrisinfo.Status.ENDRET_DIREKTE
+        }
+
+        @Test
+        fun `komet-deltaker med fattet vedtak - SENDT_TIL_GODKJENNING`() {
+            val deltaker = lagDeltaker(
+                kilde = Kilde.KOMET,
+                vedtaksinformasjon = lagVedtak(fattet = LocalDateTime.now()).tilVedtaksInformasjon(),
+            )
+
+            hentPrisinfoStatus(deltaker) shouldBe DeltakerEndring.Endring.EndrePrisinfo.Status.SENDT_TIL_GODKJENNING
+        }
+
+        @Test
+        fun `arenadeltaker med fattet vedtak - SENDT_TIL_GODKJENNING`() {
+            val deltaker = lagDeltaker(
+                kilde = Kilde.ARENA,
+                vedtaksinformasjon = lagVedtak(fattet = LocalDateTime.now()).tilVedtaksInformasjon(),
+            )
+
+            hentPrisinfoStatus(deltaker) shouldBe DeltakerEndring.Endring.EndrePrisinfo.Status.SENDT_TIL_GODKJENNING
+        }
+
+        @Test
+        fun `arenadeltaker uten vedtak - SENDT_TIL_GODKJENNING`() {
+            val deltaker = lagDeltaker(kilde = Kilde.ARENA, vedtaksinformasjon = null)
+
+            hentPrisinfoStatus(deltaker) shouldBe DeltakerEndring.Endring.EndrePrisinfo.Status.SENDT_TIL_GODKJENNING
+        }
+
+        @Test
+        fun `arenadeltaker med vedtak som ikke er fattet - SENDT_TIL_GODKJENNING`() {
+            val deltaker = lagDeltaker(
+                kilde = Kilde.ARENA,
+                vedtaksinformasjon = lagVedtak(fattet = null).tilVedtaksInformasjon(),
+            )
+
+            hentPrisinfoStatus(deltaker) shouldBe DeltakerEndring.Endring.EndrePrisinfo.Status.SENDT_TIL_GODKJENNING
+        }
     }
 
     @Test

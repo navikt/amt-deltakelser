@@ -16,7 +16,6 @@ import no.nav.amt.lib.testing.utils.TestData.randomEnhetsnummer
 import no.nav.amt.lib.testing.utils.TestData.randomNavIdent
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.util.UUID
 
 class EndringRequestMapperTest {
@@ -155,7 +154,7 @@ class EndringRequestMapperTest {
 
         val endring = EndringRequestMapper.toEndring(
             request = request,
-            prisinfo = prisinfo,
+            prisinfoSomSkalTilbakekalles = prisinfo,
         ) as DeltakerEndring.Endring.EndrePrisinfo
 
         endring.prisinfo shouldBe prisinfo
@@ -176,23 +175,30 @@ class EndringRequestMapperTest {
     }
 
     @Test
-    fun `endret prisinfo - vedtak ikke fattet - mapper til ENDRET_DIREKTE`() {
+    fun `endret prisinfo - status ENDRET_DIREKTE - mapper status`() {
         val endring = EndringRequestMapper.toEndring(
             request = lagEndretPrisinfoRequest(),
-            vedtakFattet = null,
+            prisinfoStatus = DeltakerEndring.Endring.EndrePrisinfo.Status.ENDRET_DIREKTE,
         ) as DeltakerEndring.Endring.EndrePrisinfo
 
         endring.status shouldBe DeltakerEndring.Endring.EndrePrisinfo.Status.ENDRET_DIREKTE
     }
 
     @Test
-    fun `endret prisinfo - vedtak fattet - mapper til SENDT_TIL_GODKJENNING`() {
+    fun `endret prisinfo - status SENDT_TIL_GODKJENNING - mapper status`() {
         val endring = EndringRequestMapper.toEndring(
             request = lagEndretPrisinfoRequest(),
-            vedtakFattet = LocalDateTime.now(),
+            prisinfoStatus = DeltakerEndring.Endring.EndrePrisinfo.Status.SENDT_TIL_GODKJENNING,
         ) as DeltakerEndring.Endring.EndrePrisinfo
 
         endring.status shouldBe DeltakerEndring.Endring.EndrePrisinfo.Status.SENDT_TIL_GODKJENNING
+    }
+
+    @Test
+    fun `endret prisinfo - uten status - kaster IllegalArgumentException`() {
+        shouldThrow<IllegalArgumentException> {
+            EndringRequestMapper.toEndring(request = lagEndretPrisinfoRequest())
+        }
     }
 
     private fun lagEndretPrisinfoRequest() = EndretPrisinfoRequest(
