@@ -12,6 +12,7 @@ import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.utils.buildManagedKafkaConsumer
 import no.nav.amt.lib.kafka.Consumer
 import no.nav.amt.lib.models.deltaker.ImportertFraArena
+import no.nav.amt.lib.utils.database.Database
 import no.nav.amt.lib.utils.objectMapper
 import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import org.slf4j.LoggerFactory
@@ -40,8 +41,15 @@ class EnkeltplassDeltakerConsumer(
         value: String?,
     ) {
         if (value == null) {
-            // arena-acl skal aldri tombstone, sletting av enkeltplassdeltakere håndteres med status=feilregistrert
-            throw IllegalStateException("Tombstone er ikke støttet. Key: $key")
+            log.info("Mottok tombstone for enkeltplassdeltaker med id $key")
+            Database.transaction {
+                deltakerService.deleteDeltaker(key)
+                deltakerProducerService.tombstone(
+                    deltakerId = key,
+                    // Arena leser deltaker-v1 og skal ikke motta tombstone herfra.
+                    publiserTilDeltakerV1 = false,
+                )
+            }
         } else {
             log.info("Konsumerer enkeltplass deltaker med key $key")
             consumeDeltaker(objectMapper.readValue(value))
