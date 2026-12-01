@@ -33,6 +33,7 @@ import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClie
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassKladdService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassLagringService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassPameldingService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassDeltakerConsumer
@@ -412,6 +413,21 @@ fun Application.module() {
         vedtakService = vedtakService,
     )
 
+    val enkeltplassPameldingService = EnkeltplassPameldingService(
+        deltakerRepository = deltakerRepository,
+        deltakerService = deltakerService,
+        gjennomforingRepository = gjennomforingRepository,
+        navEnhetService = navEnhetService,
+        navAnsattService = navAnsattService,
+        enkeltplassLagringService = enkeltplassLagringService,
+        arrangorService = arrangorService,
+        opplaringKategoriseringClient = opplaringKategoriseringClient,
+        deltakerProducerService = deltakerProducerService,
+        innsokService = innsokService,
+        distribuerEndringService = distribuerEndringService,
+        gjennomforingProducerService = gjennomforingProducerService,
+    )
+
     val enkeltplassService = EnkeltplassService(
         deltakerRepository = deltakerRepository,
         deltakerService = deltakerService,
@@ -429,9 +445,8 @@ fun Application.module() {
         arrangorService = arrangorService,
         opplaringKategoriseringClient = opplaringKategoriseringClient,
         deltakerProducerService = deltakerProducerService,
-        innsokService = innsokService,
         distribuerEndringService = distribuerEndringService,
-        gjennomforingProducerService = gjennomforingProducerService,
+        enkeltplassPameldingService = enkeltplassPameldingService,
     )
 
     val pameldingService = PameldingService(
