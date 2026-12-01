@@ -41,6 +41,15 @@ class EnkeltplassDeltakerConsumer(
     ) {
         if (value == null) {
             // arena-acl skal aldri tombstone, sletting av enkeltplassdeltakere håndteres med status=feilregistrert
+
+            /*
+                Loggfør deltakerid
+                slett deltaker
+                tombstone på deltaker-ekstern
+                ikke tombstone på deltaker-v1 (fordi arena leser topicen)
+                tombstone på deltaker-v2
+             */
+
             throw IllegalStateException("Tombstone er ikke støttet. Key: $key")
         } else {
             log.info("Konsumerer enkeltplass deltaker med key $key")
