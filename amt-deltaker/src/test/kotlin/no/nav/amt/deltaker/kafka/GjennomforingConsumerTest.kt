@@ -16,6 +16,7 @@ import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.model.Gjennomforing
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.GjennomforingRepository
+import no.nav.amt.deltaker.service.DeltakerProgresjonService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
@@ -50,6 +51,7 @@ class GjennomforingConsumerTest {
     private val tiltakRepository = mockk<TiltakRepository>()
     private val arrangorService = mockk<ArrangorService>()
     private val deltakerService = mockk<DeltakerService>()
+    private val deltakerProgresjonService = mockk<DeltakerProgresjonService>()
     private val deltakerProducerService = mockk<DeltakerProducerService>()
     private val kladdService = mockk<KladdService>()
     private val amtGjennomforingProducer = mockk<AmtGjennomforingProducer>()
@@ -61,6 +63,7 @@ class GjennomforingConsumerTest {
         tiltakRepository = tiltakRepository,
         arrangorService = arrangorService,
         deltakerService = deltakerService,
+        deltakerProgresjonService = deltakerProgresjonService,
         deltakerProducerService = deltakerProducerService,
         kladdService = kladdService,
         amtGjennomforingProducer = amtGjennomforingProducer,
@@ -90,7 +93,7 @@ class GjennomforingConsumerTest {
         every { deltakerRepository.getKladderForDeltakerliste(any()) } returns emptyList()
         every { deltakerProducerService.produce(any<Deltaker>(), any<Boolean>()) } just runs
         every { deltakerProducerService.produce(any<Deltaker>()) } just runs
-        every { deltakerService.avsluttDeltakere(any<List<Deltaker>>()) } just runs
+        every { deltakerProgresjonService.avsluttDeltakere(any<List<Deltaker>>()) } just runs
         every { kladdService.slettKladd(any()) } just runs
         every { amtGjennomforingProducer.produce(any()) } just runs
         every { amtGjennomforingProducer.produceTombstone(any()) } returns mockk<OutboxRecord>()
@@ -188,7 +191,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(gruppeDeltakerliste)
 
             // Assert
-            verify(exactly = 0) { deltakerService.avsluttDeltakere(any()) }
+            verify(exactly = 0) { deltakerProgresjonService.avsluttDeltakere(any()) }
         }
 
         @Test
@@ -209,7 +212,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(avbruttGruppeDeltakerliste)
 
             // Assert
-            verify { deltakerService.avsluttDeltakere(any()) }
+            verify { deltakerProgresjonService.avsluttDeltakere(any()) }
         }
 
         @Test
@@ -229,7 +232,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(avbruttGruppeDeltakerliste)
 
             // Assert
-            verify { deltakerService.avsluttDeltakere(any()) }
+            verify { deltakerProgresjonService.avsluttDeltakere(any()) }
         }
 
         @Test
@@ -277,7 +280,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(deltakerliste)
 
             // Assert
-            verify(exactly = 0) { deltakerService.avsluttDeltakere(any()) }
+            verify(exactly = 0) { deltakerProgresjonService.avsluttDeltakere(any()) }
             verify(exactly = 0) { deltakerProducerService.produce(any<Deltaker>(), any()) }
         }
 
@@ -299,7 +302,7 @@ class GjennomforingConsumerTest {
             // Assert — publiserEnkeltplassDeltaker is called even though deltakerliste is unchanged
             verify { deltakerProducerService.produce(deltaker) }
             // Assert — handterDeltakere is NOT called
-            verify(exactly = 0) { deltakerService.avsluttDeltakere(any()) }
+            verify(exactly = 0) { deltakerProgresjonService.avsluttDeltakere(any()) }
         }
     }
 

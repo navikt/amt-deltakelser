@@ -30,7 +30,6 @@ class DeltakerService(
     private val endringFraTiltakskoordinatorRepository: EndringFraTiltakskoordinatorRepository,
     private val deltakerOppslagService: DeltakerOppslagService,
     private val deltakerStatusLagringService: DeltakerStatusLagringService,
-    private val deltakerProgresjonService: DeltakerProgresjonService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -176,11 +175,6 @@ class DeltakerService(
         val deltaker = getOrThrow(deltakerId)
         distribuerEndringService.hendelseForSistBesokt(deltaker, sistBesokt)
     }
-
-    fun oppdaterDeltakerStatuser(): Unit = deltakerProgresjonService.oppdaterDeltakerStatuser()
-
-    fun avsluttDeltakere(deltakereSomSkalAvsluttes: List<Deltaker>): Unit =
-        deltakerProgresjonService.avsluttDeltakere(deltakereSomSkalAvsluttes)
 
     companion object {
         fun validerIkkeFeilregistrert(deltaker: Deltaker) = require(deltaker.status.type != DeltakerStatus.Type.FEILREGISTRERT) {

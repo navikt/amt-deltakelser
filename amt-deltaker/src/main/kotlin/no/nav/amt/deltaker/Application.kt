@@ -356,7 +356,6 @@ fun Application.module() {
         endringFraArrangorRepository = endringFraArrangorRepository,
         deltakerOppslagService = deltakerOppslagService,
         deltakerStatusLagringService = deltakerStatusLagringService,
-        deltakerProgresjonService = deltakerProgresjonService,
         importertFraArenaRepository = importertFraArenaRepository,
         endringFraTiltakskoordinatorRepository = endringFraTiltakskoordinatorRepository,
         forslagRepository = forslagRepository,
@@ -508,6 +507,7 @@ fun Application.module() {
             tiltakRepository = tiltakRepository,
             arrangorService = arrangorService,
             deltakerService = deltakerService,
+            deltakerProgresjonService = deltakerProgresjonService,
             deltakerProducerService = deltakerProducerService,
             kladdService = kladdService,
             amtGjennomforingProducer = amtGjennomforingProducer,
@@ -582,7 +582,7 @@ fun Application.module() {
     val statusUpdateJob = StatusUpdateJob(
         leaderElection = leaderElection,
         attributes = attributes,
-        deltakerService = deltakerService,
+        deltakerProgresjonService = deltakerProgresjonService,
     )
     statusUpdateJob.startJob()
 
