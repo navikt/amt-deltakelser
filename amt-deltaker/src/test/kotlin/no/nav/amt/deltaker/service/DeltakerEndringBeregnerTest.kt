@@ -100,7 +100,7 @@ class DeltakerEndringBeregnerTest {
         fun `beregner endret bakgrunnsinformasjon uten å hente historikk`() {
             // Arrange
             val request = BakgrunnsinformasjonRequest(endretAv, endretAvEnhet, "Ny bakgrunn")
-            every { deltakerEndringService.hentEndringFraRequest(request, deltaker) } returns
+            every { deltakerEndringService.opprettModellFraRequest(request, deltaker) } returns
                 DeltakerEndring.Endring.EndreBakgrunnsinformasjon(request.bakgrunnsinformasjon)
 
             // Act
@@ -108,7 +108,7 @@ class DeltakerEndringBeregnerTest {
 
             // Assert
             resultat shouldBe VellykketEndring(deltaker.copy(bakgrunnsinformasjon = request.bakgrunnsinformasjon))
-            verify(exactly = 1) { deltakerEndringService.hentEndringFraRequest(request, deltaker) }
+            verify(exactly = 1) { deltakerEndringService.opprettModellFraRequest(request, deltaker) }
             verify { deltakerHistorikkService wasNot Called }
         }
 
@@ -150,7 +150,7 @@ class DeltakerEndringBeregnerTest {
             every {
                 OpplaringKategoriseringRepoAdapter.erUendretValg(deltaker.gjennomforing.id, request)
             } returns valgErUendret
-            every { deltakerEndringService.hentEndringFraRequest(request, deltaker) } returns
+            every { deltakerEndringService.opprettModellFraRequest(request, deltaker) } returns
                 DeltakerEndring.Endring.EndreOpplaringKategorisering(
                     opplaringKategoriseringValg = lagOpplaringKategorisering(),
                     beskrivelse = request.beskrivelse,
@@ -169,7 +169,7 @@ class DeltakerEndringBeregnerTest {
             )
             verifyOrder {
                 OpplaringKategoriseringRepoAdapter.erUendretValg(deltaker.gjennomforing.id, request)
-                deltakerEndringService.hentEndringFraRequest(request, deltaker)
+                deltakerEndringService.opprettModellFraRequest(request, deltaker)
             }
         }
 
@@ -190,7 +190,7 @@ class DeltakerEndringBeregnerTest {
         fun `endret prisinformasjon fortsetter flyten med uendret deltaker`() {
             // Arrange
             every { PrisinfoRepoAdapter.erUendretPrisinfo(deltaker.gjennomforing.id, prisinfoRequest) } returns false
-            every { deltakerEndringService.hentEndringFraRequest(prisinfoRequest, deltaker) } returns
+            every { deltakerEndringService.opprettModellFraRequest(prisinfoRequest, deltaker) } returns
                 DeltakerEndring.Endring.EndrePrisinfo(prisinfoRequest.prisinfo, prisinfoRequest.begrunnelse)
 
             // Act
@@ -200,7 +200,7 @@ class DeltakerEndringBeregnerTest {
             resultat shouldBe VellykketEndring(deltaker)
             verifyOrder {
                 PrisinfoRepoAdapter.erUendretPrisinfo(deltaker.gjennomforing.id, prisinfoRequest)
-                deltakerEndringService.hentEndringFraRequest(prisinfoRequest, deltaker)
+                deltakerEndringService.opprettModellFraRequest(prisinfoRequest, deltaker)
             }
         }
 
@@ -239,7 +239,7 @@ class DeltakerEndringBeregnerTest {
                 begrunnelse = null,
                 harFullfort = null,
             )
-            every { deltakerEndringService.hentEndringFraRequest(request, avsluttetDeltaker) } returns
+            every { deltakerEndringService.opprettModellFraRequest(request, avsluttetDeltaker) } returns
                 DeltakerEndring.Endring.AvsluttDeltakelse(null, sluttdato, null, null)
             every { deltakerEndringService.godkjennForslagForUendretDeltaker(request) } just Runs
 
@@ -261,7 +261,7 @@ class DeltakerEndringBeregnerTest {
             val startdato = LocalDate.of(2026, 1, 1)
             val deltakerMedDatointervall = deltaker.copy(startdato = startdato, sluttdato = startdato.plusDays(10))
             val request = deltakelsesmengdeRequest.copy(gyldigFra = startdato.plusDays(dagerFraStart))
-            every { deltakerEndringService.hentEndringFraRequest(request, deltakerMedDatointervall) } returns request.toEndring()
+            every { deltakerEndringService.opprettModellFraRequest(request, deltakerMedDatointervall) } returns request.toEndring()
 
             // Act
             val feil = shouldThrow<IllegalArgumentException> {
@@ -282,7 +282,7 @@ class DeltakerEndringBeregnerTest {
         fun `deltakelsesmengde bruker historikk og bevarer om endringen er fremtidig`(dagerFraIDag: Long) {
             // Arrange
             val request = deltakelsesmengdeRequest.copy(gyldigFra = LocalDate.now().plusDays(dagerFraIDag))
-            every { deltakerEndringService.hentEndringFraRequest(request, deltaker) } returns request.toEndring()
+            every { deltakerEndringService.opprettModellFraRequest(request, deltaker) } returns request.toEndring()
             every { deltakerHistorikkService.getForDeltaker(deltaker.id) } returns emptyList()
 
             // Act
@@ -295,7 +295,7 @@ class DeltakerEndringBeregnerTest {
                 VellykketEndring(deltaker, erFremtidigEndring = true)
             }
             verifyOrder {
-                deltakerEndringService.hentEndringFraRequest(request, deltaker)
+                deltakerEndringService.opprettModellFraRequest(request, deltaker)
                 deltakerHistorikkService.getForDeltaker(deltaker.id)
             }
         }
@@ -304,7 +304,7 @@ class DeltakerEndringBeregnerTest {
         fun `feil fra historikkoppslag videreføres til kalleren`() {
             // Arrange
             val feil = IllegalStateException("Historikk kunne ikke hentes")
-            every { deltakerEndringService.hentEndringFraRequest(deltakelsesmengdeRequest, deltaker) } returns
+            every { deltakerEndringService.opprettModellFraRequest(deltakelsesmengdeRequest, deltaker) } returns
                 deltakelsesmengdeRequest.toEndring()
             every { deltakerHistorikkService.getForDeltaker(deltaker.id) } throws feil
 

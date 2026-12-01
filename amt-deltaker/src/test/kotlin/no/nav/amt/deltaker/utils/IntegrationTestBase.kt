@@ -27,6 +27,7 @@ import no.nav.amt.deltaker.auth.TilgangskontrollService
 import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClient
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerCacheRepository
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
@@ -155,9 +156,15 @@ abstract class IntegrationTestBase {
             navEnhetRepository = navEnhetRepository,
             vedtakService = vedtakService,
             gjennomforingRequestProducer = gjennomforingRequestProducer,
-            deltakerService = deltakerService,
             gjennomforingRepository = gjennomforingRepository,
             amtGjennomforingProducer = amtGjennomforingProducer,
+        )
+    }
+
+    protected open val enkeltplassGjennomforingService: EnkeltplassGjennomforingService by lazy {
+        EnkeltplassGjennomforingService(
+            gjennomforingProducerService = gjennomforingProducerService,
+            deltakerService = deltakerService,
         )
     }
 
@@ -291,7 +298,7 @@ abstract class IntegrationTestBase {
             ),
             navAnsattService = navAnsattService,
             unleashToggle = unleashToggle,
-            gjennomforingProducerService = gjennomforingProducerService,
+            enkeltplassGjennomforingService = enkeltplassGjennomforingService,
             opplaringKategoriseringClient = opplaringKategoriseringClient,
         )
     }
@@ -494,7 +501,7 @@ abstract class IntegrationTestBase {
                     forslagService = forslagService,
                     forslagRepository = forslagRepository,
                     ulestHendelseRepository = ulestHendelseRepository,
-                    gjennomforingProducerService = gjennomforingProducerService,
+                    enkeltplassGjennomforingService = enkeltplassGjennomforingService,
                 )
                 setUpTestRoute()
 

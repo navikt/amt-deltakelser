@@ -62,9 +62,13 @@ class GjennomforingProducerServiceTest {
         navAnsattRepository = navAnsattRepository,
         vedtakService = vedtakService,
         gjennomforingRequestProducer = gjennomforingRequestProducer,
-        deltakerService = deltakerService,
         gjennomforingRepository = gjennomforingRepository,
         amtGjennomforingProducer = amtGjennomforingProducer,
+    )
+
+    private val enkeltplassGjennomforingService = EnkeltplassGjennomforingService(
+        gjennomforingProducerService = sut,
+        deltakerService = deltakerService,
     )
 
     @BeforeEach
@@ -134,22 +138,19 @@ class GjennomforingProducerServiceTest {
         fun `lagrer ny prisinfo og produserer EnkeltplassEndrePrisinformasjon`() {
             // Arrange
             val deltaker = createUtkastDeltaker()
-            val nyPrisinfo = Anskaffelse(pris = 50000)
 
             val slot = slot<GjennomforingRequestPayload>()
             every { gjennomforingRequestProducer.produce(capture(slot)) } just Runs
 
             // Act
-            sut.lagreOgProduserPrisinfoEndring(
+            sut.produserPrisinfoEndring(
+                totrinnskontrollId = totrinnsIdInTest,
                 gjennomforingId = deltaker.gjennomforing.id,
-                prisinfo = nyPrisinfo,
                 begrunnelse = "~begrunnelse~",
                 endretAvNavIdent = "Z123456",
-                deltakerStatus = deltaker.status.type,
             )
 
             // Assert
-            verify { PrisinfoRepoAdapter.lagrePrisinfoEndring(deltaker.gjennomforing.id, nyPrisinfo, "~begrunnelse~") }
             val produced = slot.captured
             produced shouldBe GjennomforingRequestPayload.EnkeltplassEndrePrisinformasjon(
                 gjennomforingId = deltaker.gjennomforing.id,
@@ -166,7 +167,6 @@ class GjennomforingProducerServiceTest {
         fun `kaster IllegalStateException når prisinfo ikke finnes etter lagring`() {
             // Arrange
             val deltaker = createUtkastDeltaker()
-            val nyPrisinfo = Anskaffelse(pris = 50000)
 
             every {
                 PrisinfoRepoAdapter.hentPrisinfo(
@@ -177,12 +177,11 @@ class GjennomforingProducerServiceTest {
 
             // Act & Assert
             shouldThrow<IllegalStateException> {
-                sut.lagreOgProduserPrisinfoEndring(
+                sut.produserPrisinfoEndring(
+                    totrinnskontrollId = totrinnsIdInTest,
                     gjennomforingId = deltaker.gjennomforing.id,
-                    prisinfo = nyPrisinfo,
                     begrunnelse = "~begrunnelse~",
                     endretAvNavIdent = "Z123456",
-                    deltakerStatus = deltaker.status.type,
                 )
             }
         }
@@ -191,18 +190,16 @@ class GjennomforingProducerServiceTest {
         fun `kalles med ulik prisinformasjon og endretAvNavIdent`() {
             // Arrange
             val deltaker = createSoktInnDeltaker()
-            val nyPrisinfo = Anskaffelse(pris = 75000)
             val endretAv = "Z999999"
             val slot = slot<GjennomforingRequestPayload>()
             every { gjennomforingRequestProducer.produce(capture(slot)) } just Runs
 
             // Act
-            sut.lagreOgProduserPrisinfoEndring(
+            sut.produserPrisinfoEndring(
+                totrinnskontrollId = totrinnsIdInTest,
                 gjennomforingId = deltaker.gjennomforing.id,
-                prisinfo = nyPrisinfo,
                 begrunnelse = "~begrunnelse~",
                 endretAvNavIdent = endretAv,
-                deltakerStatus = deltaker.status.type,
             )
 
             // Assert
@@ -263,7 +260,7 @@ class GjennomforingProducerServiceTest {
             every { gjennomforingRequestProducer.produce(capture(slot)) } just Runs
 
             // Act
-            sut.lagreOgProduserEnkeltplassEndreInnhold(
+            enkeltplassGjennomforingService.lagreEndretInnhold(
                 gjennomforingId = deltaker.gjennomforing.id,
                 kodeverkValg = setOf(kodeverkId),
                 sertifiseringValg = sertifiseringer,
@@ -318,7 +315,7 @@ class GjennomforingProducerServiceTest {
 
             // Act & Assert
             shouldThrow<IllegalArgumentException> {
-                sut.lagreOgProduserEnkeltplassEndreInnhold(
+                enkeltplassGjennomforingService.lagreEndretInnhold(
                     gjennomforingId = deltaker.gjennomforing.id,
                     kodeverkValg = setOf(ugyldigKodeverkId),
                     sertifiseringValg = emptySet(),

@@ -1,6 +1,6 @@
 package no.nav.amt.deltaker.service
 
-import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navansatt.NavAnsattService
 import no.nav.amt.deltaker.repository.DeltakerRepository
@@ -22,7 +22,7 @@ class VeilederEndringService(
     private val deltakerEndringBeregner: DeltakerEndringBeregner,
     private val navAnsattService: NavAnsattService,
     private val unleashToggle: CommonUnleashToggle,
-    private val gjennomforingProducerService: GjennomforingProducerService,
+    private val enkeltplassGjennomforingService: EnkeltplassGjennomforingService,
     private val opplaringKategoriseringClient: OpplaringKategoriseringClient,
 ) {
     /**
@@ -53,7 +53,7 @@ class VeilederEndringService(
             "Kan ikke utføre endring ${endringRequest.javaClass.simpleName} på deltaker $deltakerId uten aktiv oppfølgingsperiode"
         }
 
-        val updateResult = deltakerEndringBeregner.beregn(
+        val beregnetDeltakerEtterEndring = deltakerEndringBeregner.beregn(
             endringRequest = endringRequest,
             eksisterendeDeltaker = eksisterendeDeltaker,
         ) ?: return eksisterendeDeltaker
@@ -71,62 +71,39 @@ class VeilederEndringService(
         }
 
         return deltakerService.upsertAndProduceDeltaker(
-            deltaker = updateResult.deltaker,
-            erDeltakerSluttdatoEndret = eksisterendeDeltaker.sluttdato != updateResult.deltaker.sluttdato,
-            nesteStatus = updateResult.nesteStatus,
+            deltaker = beregnetDeltakerEtterEndring.deltaker,
+            erDeltakerSluttdatoEndret = eksisterendeDeltaker.sluttdato != beregnetDeltakerEtterEndring.deltaker.sluttdato,
+            nesteStatus = beregnetDeltakerEtterEndring.nesteStatus,
             beforeUpsert = { deltaker ->
-
-                // årsaken til when-uttrykket her er at prisendringer må påføres prisinformasjonId
-                val endringsRequestForUpsert = when (endringRequest) {
-                    is EndretOpplaringKategoriseringRequest -> {
-                        gjennomforingProducerService.lagreOgProduserEnkeltplassEndreInnhold(
-                            gjennomforingId = deltaker.gjennomforing.id,
-                            kodeverkValg = endringRequest.kodeverkValg(),
-                            sertifiseringValg = endringRequest.sertifiseringValg,
-                            kategoriseringForTiltak = kategoriseringForTiltak ?: error("Kodeverk mangler"),
-                            endretAvNavIdent = navAnsatt.navIdent,
-                        )
-
-                        endringRequest
+                val prisinfoId = if (deltaker.erEnkeltplass) {
+                    enkeltplassGjennomforingService.utforEndring(
+                        endringRequest = endringRequest,
+                        deltaker = deltaker,
+                        kategoriseringForTiltak = kategoriseringForTiltak,
+                        navAnsatt = navAnsatt,
+                    )
+                } else {
+                    require(
+                        endringRequest !is EndretPrisinfoRequest &&
+                            endringRequest !is TilbakekaltPrisendringRequest &&
+                            endringRequest !is EndretOpplaringKategoriseringRequest,
+                    ) {
+                        "${endringRequest::class.simpleName} er bare tillatt for enkeltplass, deltaker ${deltaker.id}"
                     }
-
-                    is EndretPrisinfoRequest -> {
-                        val prisinformasjonId = gjennomforingProducerService.lagreOgProduserPrisinfoEndring(
-                            gjennomforingId = deltaker.gjennomforing.id,
-                            prisinfo = endringRequest.prisinfo,
-                            begrunnelse = requireNotNull(endringRequest.begrunnelse) {
-                                "${endringRequest::class.simpleName} krever begrunnelse for deltaker ${deltaker.id}"
-                            },
-                            endretAvNavIdent = endringRequest.endretAv,
-                            deltakerStatus = deltaker.status.type,
-                        )
-
-                        endringRequest.copy(prisinformasjonId = prisinformasjonId)
-                    }
-
-                    is TilbakekaltPrisendringRequest -> {
-                        val prisinformasjonId = gjennomforingProducerService.produserTilbakekallPrisendring(
-                            deltakerId = deltaker.id,
-                            endretAvNavIdent = endringRequest.endretAv,
-                        )
-
-                        endringRequest.copy(prisinformasjonId = prisinformasjonId)
-                    }
-
-                    else -> endringRequest
+                    null
                 }
-
                 deltakerEndringService.upsertEndring(
-                    endringRequest = endringsRequestForUpsert,
-                    endringResultat = updateResult,
+                    endringRequest = endringRequest,
+                    endringResultat = beregnetDeltakerEtterEndring,
                     endretAvNavAnsatt = navAnsatt,
+                    prisinformasjonId = prisinfoId,
                 )
 
                 deltaker
             },
             afterUpsert = {
                 when (endringRequest) {
-                    is ReaktiverDeltakelseRequest -> slettKladdIfExists(updateResult.deltaker)
+                    is ReaktiverDeltakelseRequest -> slettKladdIfExists(beregnetDeltakerEtterEndring.deltaker)
                     else -> Unit
                 }
             },
