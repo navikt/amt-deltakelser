@@ -55,8 +55,8 @@ class KafkaConsumerService(
             .getDeltaker(deltakerPayload.id)
             .let { Deltaker.fromDeltakerResponse(it) }
         val deltakerDbo = deltakerPayload.toDbo()
-        val buyPassEqualityCheck = deltaker.gjennomforing.tiltakstype.erOpplaeringstiltak && deltaker.kilde == Kilde.KOMET
-        if (!deltakerRepository.skalOppdatere(deltakerDbo, offset, buyPassEqualityCheck)) {
+        val bypassEqualityCheck = deltaker.gjennomforing.tiltakstype.erOpplaeringstiltak && deltaker.kilde == Kilde.KOMET
+        if (!deltakerRepository.skalOppdatere(deltakerDbo, offset, bypassEqualityCheck)) {
             log.info("Ny hendelse for deltaker ${deltaker.id}: Ingen endring")
             log.info("Konsumerte melding med deltaker $id, offset $offset")
             return
@@ -68,7 +68,7 @@ class KafkaConsumerService(
             val deltakerUpsertResult = deltakerRepository.upsert(
                 deltaker = deltakerDbo,
                 offset = offset,
-                buyPassEqualityCheck = buyPassEqualityCheck,
+                bypassEqualityCheck = bypassEqualityCheck,
             )
             if (deltakerUpsertResult !is RepositoryResult.NoChange) {
                 val gjeldendeMelding = aktivitetskortService.getSisteMeldingForDeltaker(deltaker.id)
