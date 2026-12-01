@@ -46,7 +46,7 @@ class DeltakerEndringBeregner(
         eksisterendeDeltaker: Deltaker,
     ): VellykketEndring? {
         when (vurderGjennomforingsendring(endringRequest, eksisterendeDeltaker)) {
-            VidereBehandling.STOPP -> return null
+            VidereBehandling.INGEN -> return null
             VidereBehandling.FORTSETT_MED_UENDRET_DELTAKER -> return VellykketEndring(eksisterendeDeltaker)
             VidereBehandling.BEREGN_DELTAKERENDRING -> Unit
         }
@@ -69,7 +69,7 @@ class DeltakerEndringBeregner(
                 "Deltaker ${eksisterendeDeltaker.id} med ${endring.javaClass.simpleName} ikke endret, request skulle ikke blitt sendt",
             )
 
-            // hvis forslag er godkjent og deltaker er uendret
+            // Hvis forslag er godkjent uten at det påvirker deltakertabellen
             endringRequest.getForslagId()?.let {
                 deltakerEndringService.godkjennForslagForUendretDeltaker(endringRequest)
             }
@@ -98,7 +98,7 @@ class DeltakerEndringBeregner(
                 eksisterendeDeltaker.deltakelsesinnhold?.getAnnetFritekstBeskrivelse() == endringRequest.beskrivelse
 
             when {
-                valgErUendret && beskrivelseErUendret -> VidereBehandling.STOPP
+                valgErUendret && beskrivelseErUendret -> VidereBehandling.INGEN
                 !valgErUendret && beskrivelseErUendret -> VidereBehandling.FORTSETT_MED_UENDRET_DELTAKER
                 else -> VidereBehandling.BEREGN_DELTAKERENDRING
             }
@@ -109,7 +109,7 @@ class DeltakerEndringBeregner(
                 endringRequest = endringRequest,
             )
         ) {
-            VidereBehandling.STOPP
+            VidereBehandling.INGEN
         } else {
             VidereBehandling.BEREGN_DELTAKERENDRING
         }
@@ -120,7 +120,7 @@ class DeltakerEndringBeregner(
     }
 
     private enum class VidereBehandling {
-        STOPP,
+        INGEN,
         FORTSETT_MED_UENDRET_DELTAKER,
         BEREGN_DELTAKERENDRING,
     }
