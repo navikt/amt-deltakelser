@@ -31,11 +31,13 @@ import no.nav.amt.deltaker.application.plugins.configureSerialization
 import no.nav.amt.deltaker.auth.TilgangskontrollService
 import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClient
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassGodkjenningService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassPrisinformasjonService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassDeltakerConsumer
+import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassHendelseConsumer
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
-import no.nav.amt.deltaker.enkeltplass.kafka.TotrinnskontrollConsumer
 import no.nav.amt.deltaker.innbygger.DistribuerEndringProducer
 import no.nav.amt.deltaker.innbygger.NavBrukerConsumer
 import no.nav.amt.deltaker.innbygger.NavBrukerRepository
@@ -427,6 +429,20 @@ fun Application.module() {
         gjennomforingProducerService = gjennomforingProducerService,
     )
 
+    val enkeltplassGodkjenningService = EnkeltplassGodkjenningService(
+        deltakerService = deltakerService,
+        vedtakService = vedtakService,
+        distribuerEndringService = distribuerEndringService,
+        navAnsattService = navAnsattService,
+    )
+    val enkeltplassPrisinformasjonService = EnkeltplassPrisinformasjonService(
+        deltakerRepository = deltakerRepository,
+        godkjenningService = enkeltplassGodkjenningService,
+        navAnsattService = navAnsattService,
+        gjennomforingRepository = gjennomforingRepository,
+        unleashToggle = unleashToggle,
+    )
+
     val pameldingService = PameldingService(
         deltakerService = deltakerService,
         navAnsattService = navAnsattService,
@@ -502,13 +518,7 @@ fun Application.module() {
             unleashToggle,
             deltakerProducerService,
         ),
-        TotrinnskontrollConsumer(
-            deltakerRepository = deltakerRepository,
-            deltakerService = deltakerService,
-            vedtakService = vedtakService,
-            distribuerEndringService = distribuerEndringService,
-            navAnsattService = navAnsattService,
-        ),
+        EnkeltplassHendelseConsumer(enkeltplassPrisinformasjonService = enkeltplassPrisinformasjonService),
         ArrangorMeldingConsumer(
             endringFraArrangorService,
             forslagRepository,

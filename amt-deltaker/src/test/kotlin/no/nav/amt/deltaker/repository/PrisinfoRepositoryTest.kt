@@ -241,7 +241,7 @@ class PrisinfoRepositoryTest {
         }
 
         @Test
-        fun `oppdaterer godkjenner når prisinfo godkjennes på nytt`() {
+        fun `oppdaterer godkjenner ved ny godkjenning uten å åpne godkjent status`() {
             // Arrange
             val gjennomforing = lagDeltakerliste()
             val forsteEnhet = lagNavEnhet()
@@ -254,19 +254,20 @@ class PrisinfoRepositoryTest {
                 prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
                 anskaffelsePris = 10000,
             )
-            PrisinfoRepository.upsertPrisinfo(prisinfo)
+            PrisinfoRepository.upsertPrisinfo(prisinfoDbo = prisinfo)
             val forsteGodkjenning = PrisinfoRepository.settGodkjent(
                 gjennomforingId = gjennomforing.id,
                 prisinformasjonId = prisinfo.id,
                 godkjentAv = forsteAnsatt.id,
                 godkjentAvEnhet = forsteEnhet.id,
             )
-            PrisinfoRepository.oppdaterStatusSomIkkeErGodkjent(
+
+            // Act
+            val oppdaterte = PrisinfoRepository.oppdaterStatusSomIkkeErGodkjent(
                 prisinformasjonId = prisinfo.id,
                 status = PrisinfoDbo.TotrinnskontrollStatus.RETURNERT,
             )
 
-            // Act
             val nyGodkjenning = PrisinfoRepository.settGodkjent(
                 gjennomforingId = gjennomforing.id,
                 prisinformasjonId = prisinfo.id,
@@ -290,6 +291,8 @@ class PrisinfoRepositoryTest {
             // Assert
             forsteGodkjenning shouldBe true
             nyGodkjenning shouldBe true
+            oppdaterte shouldBe 0
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfo.id)?.status shouldBe PrisinfoDbo.TotrinnskontrollStatus.GODKJENT
             lagretGodkjenner shouldBe (nyAnsatt.id to nyEnhet.id)
         }
     }

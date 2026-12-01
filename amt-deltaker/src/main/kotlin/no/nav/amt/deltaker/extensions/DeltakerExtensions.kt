@@ -1,0 +1,25 @@
+package no.nav.amt.deltaker.extensions
+
+import no.nav.amt.deltaker.model.Deltaker
+import no.nav.amt.lib.models.deltaker.DeltakerStatus
+import java.time.LocalDate
+
+/**
+ * Utleder status fra dagens dato: FULLFORT etter sluttdato, VENTER_PA_OPPSTART før startdato,
+ * ellers DELTAR. Start- og sluttdato er inkludert i deltakelsesperioden.
+ *
+ * @receiver Enkeltplassdeltakeren med startdato og sluttdato.
+ * @return Deltakerstatusen som gjelder på dagens dato etter økonomigodkjenning.
+ * @throws IllegalStateException hvis startdato eller sluttdato mangler.
+ */
+internal fun Deltaker.statusEtterGodkjentEnkeltplassOkonomi(): DeltakerStatus.Type {
+    val idag = LocalDate.now()
+    val startdato = this.startdato ?: error("Startdato mangler for deltaker $id")
+    val sluttdato = this.sluttdato ?: error("Sluttdato mangler for deltaker $id")
+
+    return when {
+        sluttdato.isBefore(idag) -> DeltakerStatus.Type.FULLFORT
+        startdato.isAfter(idag) -> DeltakerStatus.Type.VENTER_PA_OPPSTART
+        else -> DeltakerStatus.Type.DELTAR
+    }
+}

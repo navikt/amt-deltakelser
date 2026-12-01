@@ -1,11 +1,13 @@
 package no.nav.amt.deltaker.repository
 
+import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo
 import no.nav.amt.deltaker.repository.dbo.Priskomponent
 import no.nav.amt.internapi.deltaker.request.EndretPrisinfoRequest
 import no.nav.amt.lib.models.deltaker.ANSKAFFELSE_SUB_TYPE
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.INGENKOSTNADER_SUB_TYPE
+import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.OkonomiGodkjentForHistorikk
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Anskaffelse
@@ -13,6 +15,7 @@ import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.IngenKostnader
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Tilskudd
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Tilskudd.TilskuddInfo
 import no.nav.amt.lib.models.deltaker.TILSKUDD_SUB_TYPE
+import no.nav.amt.lib.models.deltakerliste.GjennomforingType
 import java.util.UUID
 
 /**
@@ -34,18 +37,14 @@ object PrisinfoRepoAdapter {
         ?.hentBelopOgKonverterTilDto()
 
     /**
-     * Godkjenner prisinfo for økonomi.
+     * Setter GODKJENT og lagrer Nav-ansatt og enhet, også for historiske priser og Arena-import.
+     * Bare aktiv ENDRING erstatter GJELDENDE. Kalleren må eie transaksjonen for hele godkjenningen.
      *
-     * Utfører tre steg:
-     * 1. Setter status på prisinfo til GODKJENT og lagrer hvem som godkjente
-     * 2. Sletter ENDRING-koblingen mellom gjennomføring og prisinfo
-     * 3. Oppretter GJELDENDE-kobling mellom gjennomføring og prisinfo
-     *
-     * @param gjennomforingId ID til gjennomføringen prisinfo tilhører
-     * @param prisinformasjonId ID til prisinfoen som skal godkjennes
-     * @param godkjentAv ID til Nav-ansatt som godkjente prisinfoen
-     * @param godkjentAvEnhet ID til Nav-enheten som godkjente prisinfoen
-     * @return `true` hvis prisinfoen er aktiv ENDRING, `false` hvis den er historisk
+     * @param gjennomforingId Gjennomføringen som prisen må tilhøre.
+     * @param prisinformasjonId Prisen som skal godkjennes.
+     * @param godkjentAv ID-en til Nav-ansatt som godkjente prisen.
+     * @param godkjentAvEnhet ID-en til enheten som godkjenneren representerte.
+     * @return `true` hvis aktiv ENDRING ble GJELDENDE, ellers `false` selv om prisen ble godkjent.
      * @throws IllegalStateException hvis prisinfoen ikke finnes for gjennomføringen
      */
     fun godkjennOkonomi(
@@ -66,15 +65,15 @@ object PrisinfoRepoAdapter {
             "Fant ikke prisinfo $prisinformasjonId for gjennomføring $gjennomforingId"
         }
 
-        // fjern lenking fra deltaker til aktiv prisendring, ny lenking til GJELDENDE
-        // settes inn nedenfor
+        // Bare prisen med ENDRING-koblingen kan erstatte GJELDENDE.
+        // Slettingen avgjør om godkjenningen gjelder aktiv eller historisk pris.
         val prisendringErAktiv = PrisinfoGjennomforingLinkRepository.delete(
             gjennomforingId = gjennomforingId,
             prisinformasjonId = prisinformasjonId,
             rolle = PrisinfoDbo.Rolle.ENDRING,
         ) > 0
 
-        // hvis dette ikke er nyeste prisendring, returner
+        // En historisk pris er nå godkjent, men skal ikke fortrenge gjeldende pris.
         if (!prisendringErAktiv) return false
 
         // sett prisinfo som gjeldende for deltaker
@@ -87,12 +86,138 @@ object PrisinfoRepoAdapter {
         return true
     }
 
+    /**
+     * Skiller en ferdigbehandlet pris fra en ny godkjenning av historisk eller gjeldende pris.
+     * Bare GJELDENDE_PRIS_GODKJENT skal utløse vedtak, deltakeroppdatering eller prisendringshendelse.
+     */
+    enum class PrisgodkjenningResultat {
+        ALLEREDE_GODKJENT,
+        HISTORISK_PRIS_GODKJENT,
+        GJELDENDE_PRIS_GODKJENT,
+    }
+
+    /**
+     * Lagrer prisinnhold og godkjenning i transaksjonen som eies av kallstedet.
+     * En allerede godkjent pris endres ikke. Historiske priser godkjennes uten å flytte aktive koblinger.
+     *
+     * @param deltaker Deltakeren som eier gjennomføringen prisen skal tilhøre.
+     * @param prisinformasjonId Pris-ID-en fra totrinnskontrollen.
+     * @param prisinformasjon Prisinnholdet fra godkjenningshendelsen.
+     * @param begrunnelse Behandlingsbegrunnelsen som skal lagres.
+     * @param godkjentAv Nav-ansatt som skal registreres som godkjenner.
+     * @param godkjentAvEnhet Enheten som godkjenneren representerte.
+     * @return Om prisen allerede var godkjent, ble godkjent historisk eller ble gjeldende.
+     * @throws IllegalArgumentException hvis prisen tilhører en annen gjennomføring, eller en ukjent
+     * ID ikke gjelder første pris på en Arena-enkeltplass.
+     * @throws IllegalStateException hvis pris eller priskobling ikke kan godkjennes.
+     */
+    internal fun lagreOgGodkjennPrisinformasjon(
+        deltaker: Deltaker,
+        prisinformasjonId: UUID,
+        prisinformasjon: PrisinformasjonDto,
+        begrunnelse: String?,
+        godkjentAv: UUID,
+        godkjentAvEnhet: UUID,
+    ): PrisgodkjenningResultat {
+        val prisLagret = lagrePrisinfoForGodkjenning(
+            deltaker = deltaker,
+            prisinformasjonId = prisinformasjonId,
+            prisinformasjon = prisinformasjon,
+            begrunnelse = begrunnelse,
+        )
+        if (!prisLagret) return PrisgodkjenningResultat.ALLEREDE_GODKJENT
+
+        val prisBleGjeldende = godkjennOkonomi(
+            gjennomforingId = deltaker.gjennomforing.id,
+            prisinformasjonId = prisinformasjonId,
+            godkjentAv = godkjentAv,
+            godkjentAvEnhet = godkjentAvEnhet,
+        )
+        return if (prisBleGjeldende) {
+            PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT
+        } else {
+            PrisgodkjenningResultat.HISTORISK_PRIS_GODKJENT
+        }
+    }
+
+    /**
+     * Erstatter prisinnhold før godkjenning, uten å flytte aktive koblinger for kjente pris-ID-er.
+     * En ukjent ID tillates bare som første pris på en Arena-enkeltplass og kobles da som ENDRING.
+     * Kalleren må eie samme transaksjon for prislagring, godkjenning og tilhørende databaseendringer.
+     *
+     * @param deltaker Deltakeren som bestemmer gjennomføring og om første Arena-pris kan opprettes.
+     * @param prisinformasjonId Pris-ID-en fra godkjenningshendelsens totrinnskontroll.
+     * @param prisinformasjon Prisinnholdet som skal erstatte tidligere innhold før godkjenning.
+     * @param begrunnelse Behandlingsbegrunnelsen som skal lagres, eller `null` hvis den mangler.
+     * @return `false` hvis prisen allerede er GODKJENT og derfor ikke endres, ellers `true` etter lagring.
+     * @throws IllegalArgumentException hvis prisen tilhører en annen gjennomføring, eller en ukjent
+     * ID ikke gjelder første pris på en Arena-enkeltplass.
+     * @throws IllegalStateException hvis første Arena-pris kolliderer med en eksisterende priskobling.
+     */
+    internal fun lagrePrisinfoForGodkjenning(
+        deltaker: Deltaker,
+        prisinformasjonId: UUID,
+        prisinformasjon: PrisinformasjonDto,
+        begrunnelse: String?,
+    ): Boolean {
+        val gjennomforingId = deltaker.gjennomforing.id
+        val eksisterende = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinformasjonId)
+        if (eksisterende == null) {
+            // Bare første pris for en Arena-deltaker kan ha en ID vi ikke har opprettet lokalt.
+            require(deltaker.kilde == Kilde.ARENA && deltaker.gjennomforing.gjennomforingstype == GjennomforingType.Enkeltplass) {
+                "Ukjent pris-ID kan bare opprettes for en Arena-enkeltplass: $gjennomforingId"
+            }
+            require(!PrisinfoRepository.harPrisinfo(gjennomforingId = gjennomforingId)) {
+                "Ukjent pris-ID $prisinformasjonId for gjennomføring $gjennomforingId som allerede har prisinformasjon"
+            }
+        }
+        require(eksisterende == null || eksisterende.gjennomforingId == gjennomforingId) {
+            "Prisinformasjon $prisinformasjonId tilhører en annen gjennomføring"
+        }
+        // En ferdig godkjenning er terminal. Ikke overskriv pris eller attribusjon ved replay.
+        if (eksisterende?.status == PrisinfoDbo.TotrinnskontrollStatus.GODKJENT) return false
+
+        PrisinfoRepository.upsertPrisinfo(
+            prisinfoDbo = prisinformasjon.toPrisinfoDbo(
+                prisinfoId = prisinformasjonId,
+                gjennomforingId = gjennomforingId,
+                // GODKJENT settes først sammen med godkjenner og sideeffekter i samme transaksjon.
+                status = PrisinfoDbo.TotrinnskontrollStatus.TIL_BEHANDLING,
+                begrunnelse = begrunnelse,
+            ),
+        )
+        // Fjern gamle komponenter også når pristypen har endret seg fra Tilskudd.
+        PrisinfoBelopRepository.deleteForPrisinfo(prisinfoId = prisinformasjonId)
+        if (prisinformasjon is Tilskudd) {
+            PrisinfoBelopRepository.lagrePrisinfoBelop(
+                prisinformasjonId = prisinformasjonId,
+                belop = prisinformasjon.toPriskomponentSet(),
+            )
+        }
+        // Opprett bare første Arena-kobling. Lagring av kjente ID-er endrer aldri hvilken pris som er aktiv.
+        if (eksisterende == null) {
+            PrisinfoGjennomforingLinkRepository.opprettForsteEndring(
+                gjennomforingId = gjennomforingId,
+                prisinformasjonId = prisinformasjonId,
+            )
+        }
+        return true
+    }
+
     fun hentPrisinfoMap(gjennomforingId: UUID): Map<PrisinfoDbo.Rolle, PrisinformasjonDto> = PrisinfoRepository
         .hentPrisinfoMap(gjennomforingId)
         .mapValues { (_, prisinfo) -> prisinfo.hentBelopOgKonverterTilDto() }
 
+    /**
+     * Henter godkjente priser til historikken, sortert etter sist endret med eldste først.
+     * Arena-import inngår med migreringsbehandler og enhet som godkjenner.
+     *
+     * @param deltakerId Deltakeren som prishistorikken skal hentes for.
+     * @return Godkjenninger med prisinnhold og godkjenner, eldste endring først.
+     */
     fun hentGodkjentPrisinfoForHistorikkEldsteForst(deltakerId: UUID): List<OkonomiGodkjentForHistorikk> {
-        val godkjente = PrisinfoRepository.hentGodkjentPrisinfoForDeltakerEldsteForst(deltakerId)
+        val godkjente = PrisinfoRepository
+            .hentGodkjentPrisinfoForDeltakerEldsteForst(deltakerId = deltakerId)
 
         // Hent tilskuddsbeløp i batch for å kunne effektivt lage Dto nedenfor
         val tilskuddIder = godkjente
@@ -101,7 +226,7 @@ object PrisinfoRepoAdapter {
             .map { it.id }
 
         val belopPerPrisinfo: Map<UUID, List<Priskomponent>> =
-            PrisinfoBelopRepository.hentPrisinfoBelop(tilskuddIder)
+            PrisinfoBelopRepository.hentPrisinfoBelop(prisinformasjonIder = tilskuddIder)
 
         return godkjente.map {
             OkonomiGodkjentForHistorikk(
@@ -110,7 +235,7 @@ object PrisinfoRepoAdapter {
                 sistEndretAvNavEnhetId = it.godkjentAvNavEnhetId,
                 erForsteGodkjenning = false, // settes i DeltakerHistorikkService
                 prisinformasjon = it.prisinfo
-                    .toPrisinformasjonDto(belopPerPrisinfo[it.prisinfo.id].orEmpty()),
+                    .toPrisinformasjonDto(belop = belopPerPrisinfo[it.prisinfo.id].orEmpty()),
             )
         }
     }

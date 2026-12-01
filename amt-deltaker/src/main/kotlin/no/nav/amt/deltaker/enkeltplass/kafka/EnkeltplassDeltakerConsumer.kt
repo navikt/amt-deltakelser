@@ -1,9 +1,9 @@
 package no.nav.amt.deltaker.enkeltplass.kafka
 
 import no.nav.amt.deltaker.Environment
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.deltaker.EnkeltplassDeltakerPayload
 import no.nav.amt.deltaker.innbygger.NavBrukerService
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
-import no.nav.amt.deltaker.kafka.payload.EnkeltplassDeltakerPayload
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.GjennomforingRepository

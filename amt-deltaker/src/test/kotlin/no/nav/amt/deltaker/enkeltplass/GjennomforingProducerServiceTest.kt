@@ -11,8 +11,8 @@ import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService.Companion.toMulighetsrommetKategorisering
-import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestPayload
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.gjennomforingrequest.GjennomforingRequestPayload
 import no.nav.amt.deltaker.kafka.AmtGjennomforingProducer
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navansatt.NavAnsattRepository
