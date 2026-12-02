@@ -285,13 +285,13 @@ class DeltakerEndringServiceTest : IntegrationTestWithDbBase() {
         val endringsrequest = TilbakekaltPrisendringRequest(
             endretAv = navAnsattInTest.navIdent,
             endretAvEnhet = navEnhetInTest.enhetsnummer,
-            prisinformasjonId = prisinformasjonId,
         )
 
         val resultat = deltakerEndringService.upsertEndring(
             endringResultat = VellykketEndring(deltaker),
             endringRequest = endringsrequest,
             endretAvNavAnsatt = navAnsattInTest,
+            prisinformasjonId = prisinformasjonId,
         )
 
         assertSoftly(resultat.endring.shouldBeInstanceOf<DeltakerEndring.Endring.EndrePrisinfo>()) {
@@ -313,9 +313,9 @@ class DeltakerEndringServiceTest : IntegrationTestWithDbBase() {
                     endringRequest = TilbakekaltPrisendringRequest(
                         endretAv = navAnsattInTest.navIdent,
                         endretAvEnhet = navEnhetInTest.enhetsnummer,
-                        prisinformasjonId = UUID.randomUUID(),
                     ),
                     endretAvNavAnsatt = navAnsattInTest,
+                    prisinformasjonId = UUID.randomUUID(),
                 )
             }.exceptionOrNull()
 
@@ -332,7 +332,7 @@ class DeltakerEndringServiceTest : IntegrationTestWithDbBase() {
         )
 
         private fun hentPrisinfoStatus(deltaker: Deltaker) = deltakerEndringService
-            .hentEndringFraRequest(endretPrisinfoRequest, deltaker)
+            .opprettModellFraRequest(endretPrisinfoRequest, deltaker)
             .shouldBeInstanceOf<DeltakerEndring.Endring.EndrePrisinfo>()
             .status
 

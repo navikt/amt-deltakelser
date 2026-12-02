@@ -51,7 +51,7 @@ class DeltakerEndringBeregner(
             VidereBehandling.BEREGN_DELTAKERENDRING -> Unit
         }
 
-        val endring = deltakerEndringService.hentEndringFraRequest(
+        val endring = deltakerEndringService.opprettModellFraRequest(
             endringRequest = endringRequest,
             deltaker = eksisterendeDeltaker,
         )
