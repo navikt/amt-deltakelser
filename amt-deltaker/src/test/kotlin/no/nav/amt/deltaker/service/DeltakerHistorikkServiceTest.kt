@@ -329,11 +329,36 @@ class DeltakerHistorikkServiceTest {
             v2Historikk.map { it.okonomiGodkjent.vedtak } shouldBe godkjentPrisinfo.map { it.okonomiGodkjent.vedtak }
         }
 
+        @Test
+        fun `Arena-deltaker uten vedtak markerer første godkjenning etter importdato`() {
+            val arenaInnsoktDato = LocalDate.now().minusMonths(6)
+            val deltaker = lagDeltakerMedGodkjentPrisinfo(
+                vedtakFattet = null,
+                prisinfoTidspunkter = listOf(34 to arenaInnsoktDato.atStartOfDay().plusDays(1)),
+                opprettVedtak = false,
+                kilde = Kilde.ARENA,
+                arenaInnsoktDato = arenaInnsoktDato,
+            )
+
+            val godkjentPrisinfo = deltakerHistorikkService
+                .getForDeltaker(deltaker)
+                .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
+            val v2Historikk = deltakerHistorikkService
+                .getForDeltaker(deltaker.id)
+                .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
+
+            godkjentPrisinfo.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(true)
+            godkjentPrisinfo.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null)
+            v2Historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(true)
+            v2Historikk.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null)
+        }
+
         private fun lagDeltakerMedGodkjentPrisinfo(
             vedtakFattet: LocalDateTime?,
             prisinfoTidspunkter: List<Pair<Int, LocalDateTime>>,
             opprettVedtak: Boolean = true,
             kilde: Kilde = Kilde.KOMET,
+            arenaInnsoktDato: LocalDate? = null,
         ): Deltaker {
             val navEnhet = TestData.lagNavEnhet()
             navEnhetRepository.upsert(navEnhet)
@@ -351,6 +376,16 @@ class DeltakerHistorikkServiceTest {
                     kilde = kilde,
                 )
             TestRepository.insert(deltaker)
+
+            if (kilde == Kilde.ARENA && arenaInnsoktDato != null) {
+                ImportertFraArenaRepository().upsert(
+                    ImportertFraArena(
+                        deltakerId = deltaker.id,
+                        importertDato = LocalDateTime.now(),
+                        deltakerVedImport = deltaker.toDeltakerVedImport(innsoktDato = arenaInnsoktDato),
+                    ),
+                )
+            }
 
             if (opprettVedtak) {
                 val vedtak = no.nav.amt.deltaker.utils.data.TestData.lagVedtak(

@@ -181,12 +181,14 @@ class DeltakerHistorikkService(
     )
 
     /**
-     * Henter godkjente prisinfoer og markerer prisinfoen som utløste førstegangsvisning i historikken.
+     * Henter godkjente prisinfoer og markerer førstegodkjenningen i historikken.
      *
-     * Cutoff-tidspunkt settes til vedtak.fattet når vedtak finnes. For Arena-deltakere uten vedtak
-     * brukes innsøktDato fra importhistorikken. Den nyeste prisoppføringen som ble endret senest ved
-     * cutoff-tidspunktet markeres som førstegangsgodkjenning. Hvis flere prisinfoer ligger før eller
-     * samtidig med cutoff-tidspunktet, utelates de eldre oppføringene.
+     * Når vedtak finnes, brukes vedtak.fattet som cutoff. Da markeres den nyeste prisoppføringen
+     * som ligger ved eller før cutoff som førstegodkjenning, og eventuelle eldre oppføringer før
+     * cutoff utelates.
+     *
+     * For Arena-deltakere uten vedtak brukes importert innsøktDato som cutoff. Da markeres den
+     * første prisoppføringen som ligger ved eller etter cutoff som førstegodkjenning.
      *
      * @param deltakerId ID-en til deltakeren
      * @param vedtak det lagrede vedtaket som knyttes til førstegangsgodkjenningen
@@ -199,34 +201,27 @@ class DeltakerHistorikkService(
         arenaInnsoktTidspunkt: LocalDateTime?,
     ): List<DeltakerHistorikk> {
         val godkjentePrisinfoer = PrisinfoRepoAdapter.hentGodkjentPrisinfoForHistorikkEldsteForst(deltakerId)
-        val cutoffTidspunktForForsteGodkjenning = when {
-            vedtak?.fattet != null -> vedtak.fattet
-            !erArenaDeltaker -> null
-            else -> arenaInnsoktTidspunkt
+        val cutoffTidspunkt = vedtak?.fattet ?: if (erArenaDeltaker) arenaInnsoktTidspunkt else null
+
+        val forsteGodkjenningPrisinfo = when {
+            cutoffTidspunkt == null -> null
+            vedtak != null -> godkjentePrisinfoer.lastOrNull { it.sistEndret <= cutoffTidspunkt }
+            else -> godkjentePrisinfoer.firstOrNull { it.sistEndret >= cutoffTidspunkt }
         }
 
-        // Prisinfoene kommer eldste først, så den siste før cutoff-tidspunktet for førstegodkjenning
-        // markeres som førstegodkjenning.
-        // MERK: Flere godkjente prisinfoer før hovedvedtak er edge-case som krever
-        // innsats for å fremprovosere.
-        val (prisinfoerForCutoffTidspunkt, prisinfoerEtterCutoffTidspunkt) = godkjentePrisinfoer.partition { prisinfo ->
-            cutoffTidspunktForForsteGodkjenning?.let { prisinfo.sistEndret <= it } ?: false
-        }
-
-        // Hvis flere godkjenninger ligger før cutoff-tidspunktet, viser vi bare den siste.
-        val prisinfoerForHistorikk = if (prisinfoerForCutoffTidspunkt.size > 1) {
-            listOf(prisinfoerForCutoffTidspunkt.last()) + prisinfoerEtterCutoffTidspunkt
+        val prisinfoerForHistorikk = if (vedtak != null && forsteGodkjenningPrisinfo != null) {
+            val indeksForForsteGodkjenning = godkjentePrisinfoer.indexOf(forsteGodkjenningPrisinfo)
+            listOf(forsteGodkjenningPrisinfo) + godkjentePrisinfoer.drop(indeksForForsteGodkjenning + 1)
         } else {
             godkjentePrisinfoer
         }
 
-        // Hvis en prisinfo ligger ved eller før cutoff-tidspunktet, markeres den som førstegodkjenning.
-        return prisinfoerForHistorikk.mapIndexed { index, prisinformasjon ->
-            val erForsteGodkjenning = prisinfoerForCutoffTidspunkt.isNotEmpty() && index == 0
+        return prisinfoerForHistorikk.map { prisinformasjon ->
+            val erForsteGodkjenning = prisinformasjon == forsteGodkjenningPrisinfo
             DeltakerHistorikk.EnkeltplassOkonomiGodkjent(
                 prisinformasjon.copy(
                     erForsteGodkjenning = erForsteGodkjenning,
-                    vedtak = if (erForsteGodkjenning) vedtak else null,
+                    vedtak = vedtak?.takeIf { erForsteGodkjenning },
                 ),
             )
         }
