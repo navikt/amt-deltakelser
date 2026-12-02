@@ -33,6 +33,7 @@ import no.nav.amt.deltaker.utils.data.TestData.lagDeltaker
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerStatus
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerliste
 import no.nav.amt.deltaker.utils.data.TestRepository
+import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
@@ -50,6 +51,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 
 class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBase() {
@@ -206,6 +208,115 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
             PrisinfoRepository.hentPrisinfo(prisinformasjonId = lokalId) shouldBe prisForGodkjenning
             vedtakRepository.getForDeltaker(deltakerId = deltaker.id) shouldBe null
             deltakerRepository.get(id = deltaker.id)?.status?.type shouldBe DeltakerStatus.Type.SOKT_INN
+        }
+
+        @Test
+        fun `førstegangsgodkjenning etter ikke aktuell ignoreres uten å endre pris eller vedtak`() = runTest {
+            // Arrange
+            val kometDeltaker = deltaker.copy(kilde = Kilde.KOMET)
+            deltakerRepository.upsert(deltaker = kometDeltaker)
+            val lokalId = Database.transaction {
+                PrisinfoRepoAdapter.lagrePrisinfoForKladdOgUtkast(
+                    gjennomforingId = gjennomforing.id,
+                    prisinformasjon = pris.copy(begrunnelse = null),
+                )
+            }
+            val utkast = vedtakService.opprettEllerOppdaterVedtak(
+                fattetAvNav = true,
+                endretAv = behandler,
+                endretAvEnhet = behandlerEnhet,
+                deltaker = kometDeltaker.toDeltakerVedVedtak(),
+                fattetDato = null,
+            )
+            deltakerRepository.upsert(deltaker = kometDeltaker.copy(startdato = null, sluttdato = null))
+            deltakerService.lagreDeltakerStatus(
+                deltakerId = deltaker.id,
+                nyDeltakerStatus = lagDeltakerStatus(statusType = DeltakerStatus.Type.IKKE_AKTUELL),
+                erDeltakerSluttdatoEndret = true,
+            )
+            val forGodkjenning = deltakerRepository.get(id = deltaker.id).shouldNotBeNull()
+            val opprinneligPris = PrisinfoRepository.hentPrisinfo(prisinformasjonId = lokalId)
+            val hendelse = godkjent(begrunnelse = null, prisinformasjonId = lokalId)
+
+            // Act
+            service.behandleHendelse(hendelse = hendelse)
+            service.behandleHendelse(hendelse = hendelse)
+
+            // Assert
+            forGodkjenning.status.type shouldBe DeltakerStatus.Type.IKKE_AKTUELL
+            forGodkjenning.vedtaksinformasjon.shouldNotBeNull().fattet shouldBe null
+            deltakerRepository.get(id = deltaker.id) shouldBe forGodkjenning
+            vedtakRepository.getForDeltaker(deltakerId = deltaker.id) shouldBe utkast
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = lokalId) shouldBe opprinneligPris
+            PrisinfoGjennomforingLinkRepository.hentPrisinformasjonIdForEndring(gjennomforingId = gjennomforing.id) shouldBe lokalId
+            PrisinfoRepository.hentPrisinfo(gjennomforingId = gjennomforing.id, rolle = PrisinfoDbo.Rolle.GJELDENDE) shouldBe null
+            PrisinfoRepository.hentGodkjentPrisinfoForDeltakerEldsteForst(deltakerId = deltaker.id) shouldBe emptyList()
+            coVerify(exactly = 0) { navAnsattService.hentNavAnsattOgEnhet(navIdent = any<String>()) }
+            verifiserIngenManuelleSideeffekter()
+        }
+
+        @Test
+        fun `allerede innsendt prisendring godkjennes etter at Komet-deltaker blir ikke aktuell`() = runTest {
+            // Arrange
+            val kometDeltaker = deltaker.copy(kilde = Kilde.KOMET)
+            deltakerRepository.upsert(deltaker = kometDeltaker)
+            val fattetVedtak = vedtakService.opprettEllerOppdaterVedtak(
+                fattetAvNav = true,
+                endretAv = behandler,
+                endretAvEnhet = behandlerEnhet,
+                deltaker = kometDeltaker.toDeltakerVedVedtak(),
+                fattetDato = LocalDateTime.now(),
+            )
+            val lokalId = Database.transaction {
+                PrisinfoRepoAdapter.lagrePrisinfoEndring(
+                    gjennomforingId = gjennomforing.id,
+                    prisinformasjon = pris,
+                    begrunnelse = "Endret pris",
+                )
+            }
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = lokalId)?.status shouldBe TotrinnskontrollStatus.SENDT
+            deltakerRepository.upsert(deltaker = kometDeltaker.copy(startdato = null, sluttdato = null))
+            deltakerService.lagreDeltakerStatus(
+                deltakerId = deltaker.id,
+                nyDeltakerStatus = lagDeltakerStatus(statusType = DeltakerStatus.Type.IKKE_AKTUELL),
+                erDeltakerSluttdatoEndret = true,
+            )
+            val forGodkjenning = deltakerRepository.get(id = deltaker.id).shouldNotBeNull()
+            val hendelse = godkjent(prisinformasjonId = lokalId)
+
+            // Act
+            service.behandleHendelse(hendelse = hendelse)
+            service.behandleHendelse(hendelse = hendelse)
+
+            // Assert
+            forGodkjenning.status.type shouldBe DeltakerStatus.Type.IKKE_AKTUELL
+            forGodkjenning.vedtaksinformasjon
+                .shouldNotBeNull()
+                .fattet
+                .shouldNotBeNull()
+            deltakerRepository.get(id = deltaker.id) shouldBe forGodkjenning
+            vedtakRepository.getForDeltaker(deltakerId = deltaker.id) shouldBe fattetVedtak
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = lokalId)?.status shouldBe TotrinnskontrollStatus.GODKJENT
+            PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe pris
+            verify(exactly = 1) {
+                distribuerEndringService.produceHendelse(
+                    deltaker = forGodkjenning,
+                    navAnsatt = behandler,
+                    enhet = behandlerEnhet,
+                    endring = HendelseType.EnkeltplassGodkjennPrisendring(prisinfo = pris, begrunnelse = "Endret pris"),
+                )
+            }
+            verify(exactly = 0) {
+                vedtakService.godkjentOkonomiFattVedtak(deltaker = any(), sistEndretAv = any(), sistEndretAvEnhet = any())
+                distribuerEndringService.produceHendelseForUtkast(deltaker = any(), navAnsatt = any(), enhet = any(), block = any())
+                deltakerProducerService.produce(
+                    deltaker = any(),
+                    forcedUpdate = any(),
+                    publiserTilDeltakerV1 = any(),
+                    publiserTilDeltakerEksternV1 = any(),
+                    publiserTilDeltakerV2 = any(),
+                )
+            }
         }
 
         @ParameterizedTest
@@ -1198,7 +1309,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
 
     private fun godkjent(
         system: String? = null,
-        begrunnelse: String = "Endret pris",
+        begrunnelse: String? = "Endret pris",
         prisinformasjon: Prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
         prisinformasjonId: UUID = prisinfoId,
     ): EnkeltplassHendelsePayload.PrisinformasjonGodkjent = EnkeltplassHendelsePayload.PrisinformasjonGodkjent(

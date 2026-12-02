@@ -96,8 +96,40 @@ class EnkeltplassGodkjenningServiceTest {
 
     @Nested
     inner class GodkjennPrisinformasjon {
+        @Test
+        fun `førstegangsgodkjenning av ikke aktuell Komet-deltaker ignoreres før ansattoppslag`() = runTest {
+            // Arrange
+            deltaker = deltaker.copy(
+                kilde = Kilde.KOMET,
+                status = lagDeltakerStatus(statusType = DeltakerStatus.Type.IKKE_AKTUELL),
+                vedtaksinformasjon = null,
+                startdato = null,
+                sluttdato = null,
+            )
+            val innkommende = payload().copy(behandletBegrunnelse = null)
+
+            // Act
+            service.godkjennPrisinformasjon(deltaker = deltaker, payload = innkommende)
+
+            // Assert
+            coVerify(exactly = 0) { navAnsattService.hentNavAnsattOgEnhet(navIdent = any<String>()) }
+            verify(exactly = 0) {
+                PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
+                    deltaker = any(),
+                    prisinformasjonId = any(),
+                    prisinformasjon = any(),
+                    begrunnelse = any(),
+                    godkjentAv = any(),
+                    godkjentAvEnhet = any(),
+                )
+                Database.transaction<Any?>(block = any())
+                deltakerService.upsertAndProduceDeltakerConditionally(deltaker = any(), beforeUpsert = any(), afterUpsert = any())
+            }
+            verifyIngenManuelleSideeffekter()
+        }
+
         @ParameterizedTest
-        @ValueSource(strings = ["SOKT_INN", "DELTAR", "VENTER_PA_OPPSTART", "FULLFORT"])
+        @ValueSource(strings = ["SOKT_INN", "DELTAR", "VENTER_PA_OPPSTART", "FULLFORT", "IKKE_AKTUELL"])
         fun `Arena-godkjenning gir bare prisendringshendelse`(status: DeltakerStatus.Type) = runTest {
             // Arrange
             deltaker = deltaker.copy(

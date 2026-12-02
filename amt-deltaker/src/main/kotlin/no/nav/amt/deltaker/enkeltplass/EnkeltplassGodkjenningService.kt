@@ -17,6 +17,7 @@ import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.utils.database.Database
+import org.slf4j.LoggerFactory
 
 /**
  * Følger opp manuelt godkjent prisinformasjon fra Mulighetsrommet.
@@ -34,11 +35,14 @@ class EnkeltplassGodkjenningService(
     private val distribuerEndringService: DistribuerEndringService,
     private val navAnsattService: NavAnsattService,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     /**
      * Lagrer manuelt godkjent pris og følger opp aktiv prisendring med vedtak og deltakerstatus
      * for SOKT_INN fra Komet, ellers en prisendringshendelse. Arena-deltakere får aldri nytt hovedvedtak
      * eller endret deltakerstatus her. Historiske priser godkjennes uten denne oppfølgingen.
      * Allerede godkjente priser utløser ingen nye databaseendringer eller publiseringer her.
+     * Førstegangsgodkjenning ignoreres hvis Komet-deltakeren er IKKE_AKTUELL før vedtaket er fattet.
      *
      * Ansattoppslag skjer før transaksjonen. DeltakerService eier transaksjonen for SOKT_INN fra Komet;
      * ellers opprettes transaksjonen her.
@@ -54,6 +58,20 @@ class EnkeltplassGodkjenningService(
         deltaker: Deltaker,
         payload: EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload,
     ) {
+        // Et avbrutt førstegangsinnsøk er ikke en senere prisendring.
+        if (
+            deltaker.kilde == Kilde.KOMET &&
+            deltaker.status.type == DeltakerStatus.Type.IKKE_AKTUELL &&
+            deltaker.vedtaksinformasjon?.fattet == null
+        ) {
+            log.info(
+                "Hopper over førstegangsgodkjenning {} for deltaker {} som er ikke aktuell før vedtak er fattet",
+                payload.totrinnskontrollId,
+                deltaker.id,
+            )
+            return
+        }
+
         val besluttetAv = payload.besluttetAv
         require(besluttetAv is HendelseAgent.NavAnsatt) { "Manuell godkjenning krever ansatt som beslutter" }
 
