@@ -101,7 +101,6 @@ object EndringRequestMapper {
             prisinformasjonId = request.prisinformasjonId,
             // Før vedtaket er fattet inngår prisendringen i den opprinnelige godkjenningen av deltakelsen,
             // og vises direkte i historikken. Etter at vedtaket er fattet må endringen godkjennes for seg.
-            // TODO her må vi ta høyde for at vi kan ha arenamigrert. de har ikke vedtak og er derfor SENDT_TIL_GODKJENNING
             status = if (vedtakFattet == null) Status.ENDRET_DIREKTE else Status.SENDT_TIL_GODKJENNING,
         )
 
