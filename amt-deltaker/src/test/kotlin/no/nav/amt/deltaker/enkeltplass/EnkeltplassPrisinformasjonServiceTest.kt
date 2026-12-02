@@ -240,9 +240,11 @@ class EnkeltplassPrisinformasjonServiceTest {
             coVerify(exactly = 0) { godkjenningService.godkjennPrisinformasjon(deltaker = any(), payload = any()) }
         }
 
-        @Test
-        fun `manuell godkjenning sendes til godkjenningsflyten uten egen prislagring eller transaksjon`() = runTest {
+        @ParameterizedTest
+        @EnumSource(value = Kilde::class, names = ["ARENA", "KOMET"])
+        fun `manuell godkjenning fra Arena og Komet rutes uten egne sideeffekter`(kilde: Kilde) = runTest {
             // Arrange
+            deltaker = deltaker.copy(kilde = kilde)
             every { unleashClient.isEnabled(CommonUnleashToggle.LES_ARENA_DELTAKERE) } returns false
             val innkommende = hendelse() as EnkeltplassHendelsePayload.PrisinformasjonGodkjent
 
@@ -251,14 +253,17 @@ class EnkeltplassPrisinformasjonServiceTest {
 
             // Assert
             coVerify(exactly = 1) { godkjenningService.godkjennPrisinformasjon(deltaker = deltaker, payload = innkommende.payload) }
+            coVerify(exactly = 0) { navAnsattService.hentNavAnsattOgEnhet(navIdent = any<String>()) }
             verifiserIngenPrislagring()
             verify(exactly = 0) { Database.transaction<Any?>(block = any()) }
             verify(exactly = 0) { gjennomforingRepository.get(id = any()) }
         }
 
-        @Test
-        fun `feil fra manuell godkjenning propagerer for retry`() = runTest {
+        @ParameterizedTest
+        @EnumSource(value = Kilde::class, names = ["ARENA", "KOMET"])
+        fun `feil fra manuell godkjenning fra Arena og Komet propagerer for retry`(kilde: Kilde) = runTest {
             // Arrange
+            deltaker = deltaker.copy(kilde = kilde)
             val feil = IllegalStateException("Feil i godkjenning")
             coEvery { godkjenningService.godkjennPrisinformasjon(deltaker = any(), payload = any()) } throws feil
 
@@ -417,7 +422,9 @@ class EnkeltplassPrisinformasjonServiceTest {
 
             // Assert
             verifiserIngenPrislagring()
+            coVerify(exactly = 0) { navAnsattService.hentNavAnsattOgEnhet(navIdent = any<String>()) }
             coVerify(exactly = 0) { godkjenningService.godkjennPrisinformasjon(deltaker = any(), payload = any()) }
+            verify(exactly = 0) { Database.transaction<Any?>(block = any()) }
         }
 
         @Test
