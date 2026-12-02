@@ -1,6 +1,6 @@
 package no.nav.tiltaksarrangor.melding.forslag
 
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.utils.toPGObject
 import no.nav.tiltaksarrangor.utils.sqlParameters
 import org.springframework.jdbc.core.RowMapper
@@ -16,7 +16,7 @@ class ForslagRepository(
     private val objectMapper: ObjectMapper,
 ) {
     private val rowMapper = RowMapper { rs, _ ->
-        Forslag(
+        ForslagFraTiltaksarrangor(
             id = UUID.fromString(rs.getString("id")),
             deltakerId = UUID.fromString(rs.getString("deltaker_id")),
             opprettetAvArrangorAnsattId = UUID.fromString(rs.getString("opprettet_av_arrangor_ansatt_id")),
@@ -27,7 +27,7 @@ class ForslagRepository(
         )
     }
 
-    fun upsert(forslag: Forslag): Forslag {
+    fun upsert(forslag: ForslagFraTiltaksarrangor): ForslagFraTiltaksarrangor {
         val sql =
             """
             insert into forslag (
@@ -64,7 +64,7 @@ class ForslagRepository(
         return template.queryForObject(sql, params, rowMapper)
     }
 
-    fun get(id: UUID): Result<Forslag> {
+    fun get(id: UUID): Result<ForslagFraTiltaksarrangor> {
         val sql = "select * from forslag where id = :id"
         val params = sqlParameters("id" to id)
 
@@ -75,13 +75,13 @@ class ForslagRepository(
             ?: Result.failure(NoSuchElementException("Fant ikke forslag med id $id"))
     }
 
-    fun getForDeltaker(deltakerId: UUID): List<Forslag> {
+    fun getForDeltaker(deltakerId: UUID): List<ForslagFraTiltaksarrangor> {
         val sql = "select * from forslag where deltaker_id = :deltaker_id"
         val params = sqlParameters("deltaker_id" to deltakerId)
         return template.query(sql, params, rowMapper)
     }
 
-    fun getAktiveForslagForDeltakere(deltakerIder: List<UUID>): List<Forslag> {
+    fun getAktiveForslagForDeltakere(deltakerIder: List<UUID>): List<ForslagFraTiltaksarrangor> {
         if (deltakerIder.isEmpty()) {
             return emptyList()
         }
@@ -90,7 +90,7 @@ class ForslagRepository(
         val params = sqlParameters("ids" to deltakerIder)
         return template
             .query(sql, params, rowMapper)
-            .filter { it.status is Forslag.Status.VenterPaSvar }
+            .filter { it.status is ForslagFraTiltaksarrangor.Status.VenterPaSvar }
     }
 
     fun delete(id: UUID): Int {
@@ -99,7 +99,7 @@ class ForslagRepository(
         return template.update(sql, params)
     }
 
-    fun getVentende(forslag: Forslag): Forslag? {
+    fun getVentende(forslag: ForslagFraTiltaksarrangor): ForslagFraTiltaksarrangor? {
         val sql =
             """
             select *
@@ -112,7 +112,7 @@ class ForslagRepository(
         val params = sqlParameters(
             "deltaker_id" to forslag.deltakerId,
             "type" to forslag.endring.javaClass.simpleName,
-            "status" to Forslag.Status.VenterPaSvar.javaClass.simpleName,
+            "status" to ForslagFraTiltaksarrangor.Status.VenterPaSvar.javaClass.simpleName,
         )
         return template.query(sql, params, rowMapper).firstOrNull()
     }

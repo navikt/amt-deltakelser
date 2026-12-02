@@ -1,6 +1,6 @@
 package no.nav.tiltaksarrangor.veileder.service
 
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import no.nav.tiltaksarrangor.consumer.model.AnsattRolle
 import no.nav.tiltaksarrangor.melding.forslag.ForslagRepository
@@ -60,7 +60,7 @@ class VeilederService(
         deltakere: List<DeltakerMedDeltakerlisteDbo>,
         ansattsVeilederDeltakere: List<VeilederDeltakerDbo>,
         endringsmeldinger: List<EndringsmeldingDbo>,
-        aktiveForslag: List<Forslag>,
+        aktiveForslag: List<ForslagFraTiltaksarrangor>,
         ulesteEndringer: List<UlestEndring>,
     ): List<Deltaker> = deltakere.map {
         val erKometMasterForTiltakstype = unleashToggle.erKometMasterForTiltakstype(it.deltakerliste.tiltakskode)

@@ -15,7 +15,7 @@ import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorMeldingProducer
 import no.nav.amt.deltaker.utils.data.TestData
 import no.nav.amt.deltaker.utils.data.TestRepository
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.testing.DatabaseTestExtension
 import no.nav.amt.lib.testing.utils.TestData.lagNavAnsatt
 import no.nav.amt.lib.testing.utils.TestData.lagNavEnhet
@@ -66,14 +66,14 @@ class ForslagServiceTest {
             TestRepository.insert(deltaker)
             val lagretForslag = TestData.lagForslag(
                 deltakerId = deltaker.id,
-                status = Forslag.Status.Godkjent(
-                    godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+                status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                    godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                     godkjent = LocalDateTime.now(),
                 ),
             )
             forslagRepository.upsert(lagretForslag)
             val lagretForslagFraDb = forslagRepository.getOrThrow(lagretForslag.id)
-            val foreldetForslag = lagretForslag.copy(status = Forslag.Status.VenterPaSvar)
+            val foreldetForslag = lagretForslag.copy(status = ForslagFraTiltaksarrangor.Status.VenterPaSvar)
 
             // Act & Assert
             withLogCapture("no.nav.amt.deltaker.tiltaksarrangor.forslag.ForslagService") { logEvents ->
@@ -109,7 +109,7 @@ class ForslagServiceTest {
                 lagredeForslag.id shouldBe forslag.id
                 lagredeForslag.status shouldNotBe forslag.status
 
-                assertSoftly(lagredeForslag.status.shouldBeInstanceOf<Forslag.Status.Avvist>()) {
+                assertSoftly(lagredeForslag.status.shouldBeInstanceOf<ForslagFraTiltaksarrangor.Status.Avvist>()) {
                     begrunnelseFraNav shouldBe begrunnelse
                 }
             }
@@ -122,7 +122,7 @@ class ForslagServiceTest {
             TestRepository.insert(deltaker)
             val forslag = TestData.lagForslag(
                 deltakerId = deltaker.id,
-                status = Forslag.Status.VenterPaSvar,
+                status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
             )
             forslagRepository.upsert(forslag)
             every { deltakerService.getOrThrow(deltaker.id) } returns deltaker
@@ -132,7 +132,7 @@ class ForslagServiceTest {
 
             // Assert
             val lagredeForslag = forslagRepository.getOrThrow(forslag.id)
-            lagredeForslag.status as? Forslag.Status.Avvist shouldNotBe null
+            lagredeForslag.status as? ForslagFraTiltaksarrangor.Status.Avvist shouldNotBe null
         }
 
         @Test
@@ -150,7 +150,7 @@ class ForslagServiceTest {
 
             // Assert
             val lagredeForslag = forslagRepository.getOrThrow(forslag.id)
-            val avvistForslag = lagredeForslag.status as Forslag.Status.Avvist
+            val avvistForslag = lagredeForslag.status as ForslagFraTiltaksarrangor.Status.Avvist
             avvistForslag.avvist.isBefore(LocalDateTime.now().plusSeconds(1)) shouldBe true
             avvistForslag.avvist.isAfter(tidFor.minusSeconds(1)) shouldBe true
         }
@@ -177,8 +177,8 @@ class ForslagServiceTest {
             assertSoftly {
                 lagredeForslag.id shouldBe forslag.id
                 lagredeForslag.status shouldNotBe forslag.status
-                lagredeForslag.status as? Forslag.Status.Godkjent shouldNotBe null
-                (lagredeForslag.status as Forslag.Status.Godkjent).let { godkjent ->
+                lagredeForslag.status as? ForslagFraTiltaksarrangor.Status.Godkjent shouldNotBe null
+                (lagredeForslag.status as ForslagFraTiltaksarrangor.Status.Godkjent).let { godkjent ->
                     godkjent.godkjentAv.id shouldBe ansattId
                     godkjent.godkjentAv.enhetId shouldBe enhetId
                 }
@@ -192,7 +192,7 @@ class ForslagServiceTest {
             TestRepository.insert(deltaker)
             val forslag = TestData.lagForslag(
                 deltakerId = deltaker.id,
-                status = Forslag.Status.VenterPaSvar,
+                status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
             )
             forslagRepository.upsert(forslag)
 
@@ -201,7 +201,7 @@ class ForslagServiceTest {
 
             // Assert
             val lagredeForslag = forslagRepository.getOrThrow(forslag.id)
-            lagredeForslag.status as? Forslag.Status.Godkjent shouldNotBe null
+            lagredeForslag.status as? ForslagFraTiltaksarrangor.Status.Godkjent shouldNotBe null
         }
 
         @Test
@@ -218,7 +218,7 @@ class ForslagServiceTest {
 
             // Assert
             val lagredeForslag = forslagRepository.getOrThrow(forslag.id)
-            val godkjentForslag = lagredeForslag.status as Forslag.Status.Godkjent
+            val godkjentForslag = lagredeForslag.status as ForslagFraTiltaksarrangor.Status.Godkjent
             godkjentForslag.godkjent.isBefore(LocalDateTime.now().plusSeconds(1)) shouldBe true
             godkjentForslag.godkjent.isAfter(tidFor.minusSeconds(1)) shouldBe true
         }
@@ -239,8 +239,8 @@ class ForslagServiceTest {
             // Assert
             assertSoftly {
                 resultat.id shouldBe forslag.id
-                resultat.status as? Forslag.Status.Godkjent shouldNotBe null
-                (resultat.status as Forslag.Status.Godkjent).let { godkjent ->
+                resultat.status as? ForslagFraTiltaksarrangor.Status.Godkjent shouldNotBe null
+                (resultat.status as ForslagFraTiltaksarrangor.Status.Godkjent).let { godkjent ->
                     godkjent.godkjentAv.id shouldBe ansattId
                     godkjent.godkjentAv.enhetId shouldBe enhetId
                 }

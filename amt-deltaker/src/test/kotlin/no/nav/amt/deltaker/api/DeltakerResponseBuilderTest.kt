@@ -720,6 +720,24 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
         }
 
         @Test
+        fun `kun ENDRING finnes med status IKKE_AKTUELL - returnerer endringen som aktiv prisinfo`() {
+            // Arrange
+            every {
+                PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
+            } returns mapOf(PrisinfoDbo.Rolle.ENDRING to endringPrisinfo)
+
+            // Act
+            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(
+                gjennomforing,
+                DeltakerStatus.Type.IKKE_AKTUELL,
+            )
+
+            // Assert
+            funnet.shouldNotBeNull().aktiv shouldBe endringPrisinfo
+            funnet.tilGodkjenning shouldBe null
+        }
+
+        @Test
         fun `kun ENDRING finnes, deltakerstatus DELTAR - returnerer endringen til godkjenning`() {
             // Arrange
             every {

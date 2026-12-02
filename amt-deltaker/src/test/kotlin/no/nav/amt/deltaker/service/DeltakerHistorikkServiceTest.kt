@@ -286,7 +286,7 @@ class DeltakerHistorikkServiceTest {
 
             // Act
             val historikk = deltakerHistorikkService
-                .hentEnkeltplassOkonomiHistorikk(
+                .hentGodkjentOkonomiHistorikk(
                     deltakerId = deltaker.id,
                     vedtak = vedtak,
                 ).filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
@@ -319,7 +319,7 @@ class DeltakerHistorikkServiceTest {
 
             // Act
             val historikk = deltakerHistorikkService
-                .hentEnkeltplassOkonomiHistorikk(
+                .hentGodkjentOkonomiHistorikk(
                     deltakerId = deltaker.id,
                     vedtak = null,
                 ).filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()

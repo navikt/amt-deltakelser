@@ -16,7 +16,7 @@ import no.nav.amt.distribusjon.utils.data.HendelseTypeData
 import no.nav.amt.distribusjon.utils.data.Hendelsesdata
 import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.lib.models.arrangor.melding.EndringAarsak
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.testing.shouldBeCloseTo
@@ -204,14 +204,14 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
             fun `ny ForlengDeltakelse venter på svar - oppretter ny tiltakshendelse`() = runTest {
                 // Arrange
                 val deltakerResponse = DeltakerData.lagDeltakerResponse()
-                val forslag = Forslag(
+                val forslag = ForslagFraTiltaksarrangor(
                     id = UUID.randomUUID(),
                     deltakerId = deltakerResponse.id,
                     opprettetAvArrangorAnsattId = UUID.randomUUID(),
                     opprettet = LocalDateTime.now(),
                     begrunnelse = "begrunnelse",
-                    endring = Forslag.ForlengDeltakelse(LocalDate.now()),
-                    status = Forslag.Status.VenterPaSvar,
+                    endring = ForslagFraTiltaksarrangor.ForlengDeltakelse(LocalDate.now()),
+                    status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
                 )
 
                 coEvery { amtDeltakerClient.getDeltaker(deltakerResponse.id) } returns deltakerResponse
@@ -231,14 +231,14 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
             @Test
             fun `reprosessering av samme forslag ignorerer duplikat VenterPaSvar`() = runTest {
                 val deltakerResponse = DeltakerData.lagDeltakerResponse()
-                val forslag = Forslag(
+                val forslag = ForslagFraTiltaksarrangor(
                     id = UUID.randomUUID(),
                     deltakerId = deltakerResponse.id,
                     opprettetAvArrangorAnsattId = UUID.randomUUID(),
                     opprettet = LocalDateTime.now(),
                     begrunnelse = "begrunnelse",
-                    endring = Forslag.ForlengDeltakelse(LocalDate.now()),
-                    status = Forslag.Status.VenterPaSvar,
+                    endring = ForslagFraTiltaksarrangor.ForlengDeltakelse(LocalDate.now()),
+                    status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
                 )
 
                 coEvery { amtDeltakerClient.getDeltaker(deltakerResponse.id) } returns deltakerResponse
@@ -265,18 +265,18 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
             fun `ny ForlengDeltakelse godkjennes - oppretter ny tiltakshendelse'`() = runTest {
                 // Arrange
                 val deltakerResponse = DeltakerData.lagDeltakerResponse()
-                val forslag = Forslag(
+                val forslag = ForslagFraTiltaksarrangor(
                     id = UUID.randomUUID(),
                     deltakerId = deltakerResponse.id,
                     opprettetAvArrangorAnsattId = UUID.randomUUID(),
                     opprettet = LocalDateTime.now(),
                     begrunnelse = "begrunnelse",
-                    endring = Forslag.ForlengDeltakelse(LocalDate.now()),
-                    status = Forslag.Status.VenterPaSvar,
+                    endring = ForslagFraTiltaksarrangor.ForlengDeltakelse(LocalDate.now()),
+                    status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
                 )
                 val godkjentForslag = forslag.copy(
-                    status = Forslag.Status.Godkjent(
-                        godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+                    status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                        godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                         godkjent = LocalDateTime.now(),
                     ),
                 )
@@ -296,24 +296,24 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
             fun `flere hendelser på samme bruker - oppretter nye tiltakshendelse`() = runTest {
                 // Arrange
                 val deltakerResponse = DeltakerData.lagDeltakerResponse()
-                val forslag1 = Forslag(
+                val forslag1 = ForslagFraTiltaksarrangor(
                     id = UUID.randomUUID(),
                     deltakerId = deltakerResponse.id,
                     opprettetAvArrangorAnsattId = UUID.randomUUID(),
                     opprettet = LocalDateTime.now(),
                     begrunnelse = "begrunnelse",
-                    endring = Forslag.ForlengDeltakelse(LocalDate.now()),
-                    status = Forslag.Status.VenterPaSvar,
+                    endring = ForslagFraTiltaksarrangor.ForlengDeltakelse(LocalDate.now()),
+                    status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
                 )
 
-                val forslag2 = Forslag(
+                val forslag2 = ForslagFraTiltaksarrangor(
                     id = UUID.randomUUID(),
                     deltakerId = deltakerResponse.id,
                     opprettetAvArrangorAnsattId = UUID.randomUUID(),
                     opprettet = LocalDateTime.now(),
                     begrunnelse = "begrunnelse",
-                    endring = Forslag.AvsluttDeltakelse(LocalDate.now(), EndringAarsak.FattJobb, null, null),
-                    status = Forslag.Status.VenterPaSvar,
+                    endring = ForslagFraTiltaksarrangor.AvsluttDeltakelse(LocalDate.now(), EndringAarsak.FattJobb, null, null),
+                    status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
                 )
 
                 coEvery { amtDeltakerClient.getDeltaker(any()) } returns deltakerResponse
@@ -331,8 +331,8 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
 
                 // Arrange
                 val forslag1Godkjent = forslag1.copy(
-                    status = Forslag.Status.Godkjent(
-                        godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+                    status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                        godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                         godkjent = LocalDateTime.now(),
                     ),
                 )
