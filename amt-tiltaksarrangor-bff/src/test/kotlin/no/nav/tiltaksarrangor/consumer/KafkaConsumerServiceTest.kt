@@ -9,7 +9,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
@@ -345,8 +345,8 @@ class KafkaConsumerServiceTest {
             with(DeltakerDtoCtx()) {
                 val lagretDeltaker = deltakerDto.toDeltakerDbo()
                 val forslag = forlengDeltakelseForslag(
-                    status = Forslag.Status.Avvist(
-                        Forslag.NavAnsatt(
+                    status = ForslagFraTiltaksarrangor.Status.Avvist(
+                        ForslagFraTiltaksarrangor.NavAnsatt(
                             UUID.randomUUID(),
                             UUID.randomUUID(),
                         ),
@@ -398,8 +398,8 @@ class KafkaConsumerServiceTest {
         fun `lagreDeltaker - historikk inneholder svar på forslag som finnes i db - lagrer ikke endring i db`(): Unit = runBlocking {
             val forslag = DeltakerHistorikk.Forslag(
                 forlengDeltakelseForslag(
-                    status = Forslag.Status.Godkjent(
-                        Forslag.NavAnsatt(
+                    status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                        ForslagFraTiltaksarrangor.NavAnsatt(
                             UUID.randomUUID(),
                             UUID.randomUUID(),
                         ),
@@ -526,7 +526,7 @@ class KafkaConsumerServiceTest {
         @Test
         fun `handleForslag - forslaget er tilbakekalt - gjør ingenting`() {
             val forslag = forlengDeltakelseForslag(
-                status = Forslag.Status.Tilbakekalt(
+                status = ForslagFraTiltaksarrangor.Status.Tilbakekalt(
                     UUID.randomUUID(),
                     LocalDateTime.now(),
                 ),
@@ -540,8 +540,8 @@ class KafkaConsumerServiceTest {
         @Test
         fun `handleForslag - forslaget er godkjent - sletter`() {
             val forslag = forlengDeltakelseForslag(
-                status = Forslag.Status.Godkjent(
-                    Forslag.NavAnsatt(
+                status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                    ForslagFraTiltaksarrangor.NavAnsatt(
                         UUID.randomUUID(),
                         UUID.randomUUID(),
                     ),
@@ -557,8 +557,8 @@ class KafkaConsumerServiceTest {
         @Test
         fun `handleForslag - forslaget er avvist - sletter`() {
             val forslag = forlengDeltakelseForslag(
-                status = Forslag.Status.Avvist(
-                    Forslag.NavAnsatt(
+                status = ForslagFraTiltaksarrangor.Status.Avvist(
+                    ForslagFraTiltaksarrangor.NavAnsatt(
                         UUID.randomUUID(),
                         UUID.randomUUID(),
                     ),

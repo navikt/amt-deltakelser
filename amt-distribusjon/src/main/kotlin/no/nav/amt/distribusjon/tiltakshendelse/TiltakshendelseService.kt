@@ -4,7 +4,7 @@ import no.nav.amt.distribusjon.amtdeltaker.AmtDeltakerClient
 import no.nav.amt.distribusjon.hendelse.model.Hendelse
 import no.nav.amt.distribusjon.tiltakshendelse.model.Tiltakshendelse
 import no.nav.amt.internapi.hendelse.HendelseType
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.utils.database.Database
 import org.slf4j.LoggerFactory
@@ -64,9 +64,9 @@ class TiltakshendelseService(
         }
     }
 
-    suspend fun handleForslag(forslag: Forslag) {
+    suspend fun handleForslag(forslag: ForslagFraTiltaksarrangor) {
         when (forslag.status) {
-            is Forslag.Status.VenterPaSvar -> {
+            is ForslagFraTiltaksarrangor.Status.VenterPaSvar -> {
                 val finnesAllerede = tiltakshendelseRepository.getForslagHendelse(forslag.id) != null
 
                 if (finnesAllerede) {
@@ -77,10 +77,10 @@ class TiltakshendelseService(
                 opprettStartHendelse(forslag)
             }
 
-            is Forslag.Status.Godkjent,
-            is Forslag.Status.Avvist,
-            is Forslag.Status.Tilbakekalt,
-            is Forslag.Status.Erstattet,
+            is ForslagFraTiltaksarrangor.Status.Godkjent,
+            is ForslagFraTiltaksarrangor.Status.Avvist,
+            is ForslagFraTiltaksarrangor.Status.Tilbakekalt,
+            is ForslagFraTiltaksarrangor.Status.Erstattet,
             -> stoppForslagHendelse(forslag.id)
         }
     }
@@ -134,7 +134,7 @@ class TiltakshendelseService(
         lagreOgDistribuer(tiltakshendelse)
     }
 
-    private suspend fun opprettStartHendelse(forslag: Forslag) {
+    private suspend fun opprettStartHendelse(forslag: ForslagFraTiltaksarrangor) {
         val deltaker = amtDeltakerClient.getDeltaker(forslag.deltakerId)
 
         Database.transaction {
@@ -171,7 +171,7 @@ class TiltakshendelseService(
     }
 }
 
-fun Forslag.toHendelse(
+fun ForslagFraTiltaksarrangor.toHendelse(
     personIdent: String,
     tiltakskode: Tiltakskode,
     aktiv: Boolean,
@@ -204,17 +204,17 @@ fun Hendelse.toTiltakshendelse(
     opprettet = this.opprettet,
 )
 
-fun getForslagHendelseTekst(forslag: Forslag): String {
+fun getForslagHendelseTekst(forslag: ForslagFraTiltaksarrangor): String {
     val forslagtekst = "Forslag:"
     return when (forslag.endring) {
-        is Forslag.ForlengDeltakelse -> "$forslagtekst Forleng deltakelse"
-        is Forslag.AvsluttDeltakelse -> "$forslagtekst Avslutt deltakelse"
-        is Forslag.IkkeAktuell -> "$forslagtekst Er ikke aktuell"
-        is Forslag.Deltakelsesmengde -> "$forslagtekst Deltakelsesmengde"
-        is Forslag.Startdato -> "$forslagtekst Oppstartsdato"
-        is Forslag.Sluttdato -> "$forslagtekst Sluttdato"
-        is Forslag.Sluttarsak -> "$forslagtekst Sluttårsak"
-        is Forslag.FjernOppstartsdato -> "$forslagtekst Fjern oppstartsdato"
-        is Forslag.EndreAvslutning -> "$forslagtekst Endre avslutning"
+        is ForslagFraTiltaksarrangor.ForlengDeltakelse -> "$forslagtekst Forleng deltakelse"
+        is ForslagFraTiltaksarrangor.AvsluttDeltakelse -> "$forslagtekst Avslutt deltakelse"
+        is ForslagFraTiltaksarrangor.IkkeAktuell -> "$forslagtekst Er ikke aktuell"
+        is ForslagFraTiltaksarrangor.Deltakelsesmengde -> "$forslagtekst Deltakelsesmengde"
+        is ForslagFraTiltaksarrangor.Startdato -> "$forslagtekst Oppstartsdato"
+        is ForslagFraTiltaksarrangor.Sluttdato -> "$forslagtekst Sluttdato"
+        is ForslagFraTiltaksarrangor.Sluttarsak -> "$forslagtekst Sluttårsak"
+        is ForslagFraTiltaksarrangor.FjernOppstartsdato -> "$forslagtekst Fjern oppstartsdato"
+        is ForslagFraTiltaksarrangor.EndreAvslutning -> "$forslagtekst Endre avslutning"
     }
 }

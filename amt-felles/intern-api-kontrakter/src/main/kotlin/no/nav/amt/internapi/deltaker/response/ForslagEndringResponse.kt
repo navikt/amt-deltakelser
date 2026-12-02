@@ -1,7 +1,7 @@
 package no.nav.amt.internapi.deltaker.response
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import java.time.LocalDate
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.SIMPLE_NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
@@ -9,7 +9,7 @@ sealed interface ForslagEndringResponse {
     data class ForlengDeltakelse(
         val sluttdato: LocalDate,
     ) : ForslagEndringResponse {
-        constructor(model: Forslag.ForlengDeltakelse) : this(
+        constructor(model: ForslagFraTiltaksarrangor.ForlengDeltakelse) : this(
             sluttdato = model.sluttdato,
         )
     }
@@ -20,7 +20,7 @@ sealed interface ForslagEndringResponse {
         val harDeltatt: Boolean?,
         val harFullfort: Boolean?,
     ) : ForslagEndringResponse {
-        constructor(model: Forslag.AvsluttDeltakelse) : this(
+        constructor(model: ForslagFraTiltaksarrangor.AvsluttDeltakelse) : this(
             sluttdato = model.sluttdato,
             aarsak = model.aarsak?.let(EndringAarsakResponse::fromModel),
             harDeltatt = model.harDeltatt,
@@ -34,7 +34,7 @@ sealed interface ForslagEndringResponse {
         val harFullfort: Boolean?,
         val sluttdato: LocalDate? = null,
     ) : ForslagEndringResponse {
-        constructor(model: Forslag.EndreAvslutning) : this(
+        constructor(model: ForslagFraTiltaksarrangor.EndreAvslutning) : this(
             aarsak = model.aarsak?.let(EndringAarsakResponse::fromModel),
             harDeltatt = model.harDeltatt,
             harFullfort = model.harFullfort,
@@ -45,7 +45,7 @@ sealed interface ForslagEndringResponse {
     data class IkkeAktuell(
         val aarsak: EndringAarsakResponse,
     ) : ForslagEndringResponse {
-        constructor(model: Forslag.IkkeAktuell) : this(
+        constructor(model: ForslagFraTiltaksarrangor.IkkeAktuell) : this(
             aarsak = EndringAarsakResponse.fromModel(model.aarsak),
         )
     }
@@ -55,7 +55,7 @@ sealed interface ForslagEndringResponse {
         val dagerPerUke: Int?,
         val gyldigFra: LocalDate?,
     ) : ForslagEndringResponse {
-        constructor(model: Forslag.Deltakelsesmengde) : this(
+        constructor(model: ForslagFraTiltaksarrangor.Deltakelsesmengde) : this(
             deltakelsesprosent = model.deltakelsesprosent,
             dagerPerUke = model.dagerPerUke,
             gyldigFra = model.gyldigFra,
@@ -66,7 +66,7 @@ sealed interface ForslagEndringResponse {
         val startdato: LocalDate,
         val sluttdato: LocalDate?,
     ) : ForslagEndringResponse {
-        constructor(model: Forslag.Startdato) : this(
+        constructor(model: ForslagFraTiltaksarrangor.Startdato) : this(
             startdato = model.startdato,
             sluttdato = model.sluttdato,
         )
@@ -75,7 +75,7 @@ sealed interface ForslagEndringResponse {
     data class Sluttdato(
         val sluttdato: LocalDate,
     ) : ForslagEndringResponse {
-        constructor(model: Forslag.Sluttdato) : this(
+        constructor(model: ForslagFraTiltaksarrangor.Sluttdato) : this(
             sluttdato = model.sluttdato,
         )
     }
@@ -83,7 +83,7 @@ sealed interface ForslagEndringResponse {
     data class Sluttarsak(
         val aarsak: EndringAarsakResponse,
     ) : ForslagEndringResponse {
-        constructor(model: Forslag.Sluttarsak) : this(
+        constructor(model: ForslagFraTiltaksarrangor.Sluttarsak) : this(
             aarsak = EndringAarsakResponse.fromModel(model.aarsak),
         )
     }
@@ -91,16 +91,16 @@ sealed interface ForslagEndringResponse {
     data object FjernOppstartsdato : ForslagEndringResponse
 
     companion object {
-        fun fromModel(model: Forslag.Endring): ForslagEndringResponse = when (model) {
-            is Forslag.ForlengDeltakelse -> ForlengDeltakelse(model)
-            is Forslag.AvsluttDeltakelse -> AvsluttDeltakelse(model)
-            is Forslag.EndreAvslutning -> EndreAvslutning(model)
-            is Forslag.IkkeAktuell -> IkkeAktuell(model)
-            is Forslag.Deltakelsesmengde -> Deltakelsesmengde(model)
-            is Forslag.Startdato -> Startdato(model)
-            is Forslag.Sluttdato -> Sluttdato(model)
-            is Forslag.Sluttarsak -> Sluttarsak(model)
-            Forslag.FjernOppstartsdato -> FjernOppstartsdato
+        fun fromModel(model: ForslagFraTiltaksarrangor.Endring): ForslagEndringResponse = when (model) {
+            is ForslagFraTiltaksarrangor.ForlengDeltakelse -> ForlengDeltakelse(model)
+            is ForslagFraTiltaksarrangor.AvsluttDeltakelse -> AvsluttDeltakelse(model)
+            is ForslagFraTiltaksarrangor.EndreAvslutning -> EndreAvslutning(model)
+            is ForslagFraTiltaksarrangor.IkkeAktuell -> IkkeAktuell(model)
+            is ForslagFraTiltaksarrangor.Deltakelsesmengde -> Deltakelsesmengde(model)
+            is ForslagFraTiltaksarrangor.Startdato -> Startdato(model)
+            is ForslagFraTiltaksarrangor.Sluttdato -> Sluttdato(model)
+            is ForslagFraTiltaksarrangor.Sluttarsak -> Sluttarsak(model)
+            ForslagFraTiltaksarrangor.FjernOppstartsdato -> FjernOppstartsdato
         }
     }
 }
