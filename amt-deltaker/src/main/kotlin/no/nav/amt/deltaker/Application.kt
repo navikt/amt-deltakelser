@@ -31,6 +31,7 @@ import no.nav.amt.deltaker.application.plugins.configureSerialization
 import no.nav.amt.deltaker.auth.TilgangskontrollService
 import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClient
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassDeltakerConsumer
@@ -369,9 +370,13 @@ fun Application.module() {
         navEnhetRepository = navEnhetRepository,
         vedtakService = vedtakService,
         gjennomforingRequestProducer = gjennomforingRequestProducer,
-        deltakerService = deltakerService,
         gjennomforingRepository = gjennomforingRepository,
         amtGjennomforingProducer = amtGjennomforingProducer,
+    )
+
+    val enkeltplassGjennomforingService = EnkeltplassGjennomforingService(
+        gjennomforingProducerService = gjennomforingProducerService,
+        deltakerService = deltakerService,
     )
 
     val veilederEndringService = VeilederEndringService(
@@ -384,7 +389,7 @@ fun Application.module() {
         ),
         navAnsattService = navAnsattService,
         unleashToggle = unleashToggle,
-        gjennomforingProducerService = gjennomforingProducerService,
+        enkeltplassGjennomforingService = enkeltplassGjennomforingService,
         opplaringKategoriseringClient = opplaringKategoriseringClient,
     )
 
@@ -555,7 +560,7 @@ fun Application.module() {
         forslagService = forslagService,
         forslagRepository = forslagRepository,
         ulestHendelseRepository = ulestHendelseRepository,
-        gjennomforingProducerService = gjennomforingProducerService,
+        enkeltplassGjennomforingService = enkeltplassGjennomforingService,
     )
     configureMonitoring()
 

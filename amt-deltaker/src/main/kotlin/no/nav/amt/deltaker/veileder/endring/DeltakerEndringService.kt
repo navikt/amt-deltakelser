@@ -53,6 +53,7 @@ class DeltakerEndringService(
         endringRequest: EndringRequest,
         endringResultat: VellykketEndring,
         endretAvNavAnsatt: NavAnsatt,
+        prisinformasjonId: UUID? = null,
     ): DeltakerEndring {
         val navEnhet = navEnhetRepository.getOrThrow(endringRequest.endretAvEnhet)
 
@@ -66,7 +67,7 @@ class DeltakerEndringService(
             )
         }
 
-        val endring = hentEndringFraRequest(endringRequest, endringResultat.deltaker)
+        val endring = opprettModellFraRequest(endringRequest, endringResultat.deltaker, prisinformasjonId)
 
         val deltakerEndring = DeltakerEndring(
             id = UUID.randomUUID(),
@@ -95,9 +96,10 @@ class DeltakerEndringService(
         return deltakerEndring
     }
 
-    fun hentEndringFraRequest(
+    fun opprettModellFraRequest(
         endringRequest: EndringRequest,
         deltaker: Deltaker,
+        prisinformasjonId: UUID? = null,
     ): DeltakerEndring.Endring {
         val opplaringKategoriseringValg = if (endringRequest is EndretOpplaringKategoriseringRequest) {
             OpplaringKategoriseringRepoAdapter.hentOpplaringKategoriseringValg(deltaker.gjennomforing.id)
@@ -105,8 +107,8 @@ class DeltakerEndringService(
             null
         }
         val prisinfoSomSkalTilbakekalles = if (endringRequest is TilbakekaltPrisendringRequest) {
-            endringRequest.prisinformasjonId?.let { PrisinfoRepoAdapter.hentPrisinfoById(it) }
-                ?: throw IllegalArgumentException("Fant ingen matchende prisinformasjon: ${endringRequest.prisinformasjonId}")
+            prisinformasjonId?.let { PrisinfoRepoAdapter.hentPrisinfoById(it) }
+                ?: throw IllegalArgumentException("Fant ingen matchende prisinformasjon: $prisinformasjonId")
         } else {
             null
         }
@@ -120,12 +122,13 @@ class DeltakerEndringService(
             Status.ENDRET_DIREKTE
         }
 
-        return EndringRequestMapper.toEndring(
+        return EndringRequestMapper.toDeltakerEndring(
             request = endringRequest,
             tiltakstype = deltaker.gjennomforing.tiltakstype,
             opplaringKategoriseringValg = opplaringKategoriseringValg,
             prisinfoSomSkalTilbakekalles = prisinfoSomSkalTilbakekalles,
             prisinfoStatus = prisinfoStatus,
+            prisinformasjonId = prisinformasjonId,
         )
     }
 
