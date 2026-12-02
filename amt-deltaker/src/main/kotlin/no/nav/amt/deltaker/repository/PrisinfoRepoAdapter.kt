@@ -152,7 +152,7 @@ object PrisinfoRepoAdapter {
     }
 
     /**
-     * Lagrer prisinfo som pending totrinnskontroll.
+     * Lagrer prisinfo som avventer totrinnskontroll.
      * Benyttes ved lagring av prisinfo for statuser fra og med SOKT_INN.
      *
      * @param gjennomforingId Gjennomføring-ID
@@ -160,7 +160,7 @@ object PrisinfoRepoAdapter {
      * @param begrunnelse Begrunnelsen for prisendringen
      * @return ID for lagret prisinfo
      */
-    fun lagrePrisinfoEndring(
+    fun lagreNyVentendePrisinfo(
         gjennomforingId: UUID,
         prisinformasjon: PrisinformasjonDto,
         begrunnelse: String,

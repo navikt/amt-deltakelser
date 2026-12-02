@@ -30,7 +30,7 @@ import no.nav.amt.internapi.deltaker.request.InnholdsElementRequest
 import no.nav.amt.internapi.deltaker.request.TilbakekaltPrisendringRequest
 import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.lib.models.arrangor.melding.EndringAarsak
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Innhold
@@ -174,15 +174,15 @@ class DeltakerEndringServiceTest : IntegrationTestWithDbBase() {
         }
 
         val forslagFraDb = forslagRepository.getOrThrow(forslag.id)
-        assertSoftly(forslagFraDb.status.shouldBeInstanceOf<Forslag.Status.Godkjent>()) {
-            godkjentAv shouldBe Forslag.NavAnsatt(
+        assertSoftly(forslagFraDb.status.shouldBeInstanceOf<ForslagFraTiltaksarrangor.Status.Godkjent>()) {
+            godkjentAv shouldBe ForslagFraTiltaksarrangor.NavAnsatt(
                 id = navAnsattInTest.id,
                 enhetId = navEnhetInTest.id,
             )
         }
 
         outboxService.assertProducedHendelse<HendelseType.ForlengDeltakelse>(deltaker.id)
-        outboxService.assertProducedForslag<Forslag.Status.Godkjent>(forslag.id)
+        outboxService.assertProducedForslag<ForslagFraTiltaksarrangor.Status.Godkjent>(forslag.id)
     }
 
     @Test
@@ -193,7 +193,7 @@ class DeltakerEndringServiceTest : IntegrationTestWithDbBase() {
         )
         val forslag = lagForslag(
             deltakerId = deltaker.id,
-            endring = Forslag.IkkeAktuell(EndringAarsak.FattJobb),
+            endring = ForslagFraTiltaksarrangor.IkkeAktuell(EndringAarsak.FattJobb),
         )
         TestRepository.insertAll(deltaker, forslag)
 
@@ -224,15 +224,15 @@ class DeltakerEndringServiceTest : IntegrationTestWithDbBase() {
         }
 
         val forslagFraDb = forslagRepository.getOrThrow(forslag.id)
-        assertSoftly(forslagFraDb.status.shouldBeInstanceOf<Forslag.Status.Godkjent>()) {
-            godkjentAv shouldBe Forslag.NavAnsatt(
+        assertSoftly(forslagFraDb.status.shouldBeInstanceOf<ForslagFraTiltaksarrangor.Status.Godkjent>()) {
+            godkjentAv shouldBe ForslagFraTiltaksarrangor.NavAnsatt(
                 id = navAnsattInTest.id,
                 enhetId = navEnhetInTest.id,
             )
         }
 
         outboxService.assertProducedHendelse<HendelseType.IkkeAktuell>(deltaker.id)
-        outboxService.assertProducedForslag<Forslag.Status.Godkjent>(forslag.id)
+        outboxService.assertProducedForslag<ForslagFraTiltaksarrangor.Status.Godkjent>(forslag.id)
     }
 
     @Test
@@ -277,7 +277,7 @@ class DeltakerEndringServiceTest : IntegrationTestWithDbBase() {
         val deltaker = lagDeltaker()
         TestRepository.insert(deltaker)
         val prisinfo = PrisinformasjonDto.Anskaffelse(pris = 7500)
-        val prisinformasjonId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+        val prisinformasjonId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
             gjennomforingId = deltaker.gjennomforing.id,
             prisinformasjon = prisinfo,
             begrunnelse = "Begrunnelse",

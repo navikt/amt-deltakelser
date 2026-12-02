@@ -29,7 +29,7 @@ import no.nav.amt.deltaker.digitalbruker.DigitalBrukerCacheRepository
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
-import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
+import no.nav.amt.deltaker.enkeltplass.GjennomforingRequestProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
 import no.nav.amt.deltaker.innbygger.DistribuerEndringProducer
 import no.nav.amt.deltaker.innbygger.NavBrukerRepository
@@ -150,8 +150,8 @@ abstract class IntegrationTestBase {
         InnsokService(repository = innsokRepository)
     }
 
-    protected open val gjennomforingProducerService: GjennomforingProducerService by lazy {
-        GjennomforingProducerService(
+    protected open val gjennomforingRequestProducerService: GjennomforingRequestProducerService by lazy {
+        GjennomforingRequestProducerService(
             navAnsattRepository = navAnsattRepository,
             navEnhetRepository = navEnhetRepository,
             vedtakService = vedtakService,
@@ -163,7 +163,7 @@ abstract class IntegrationTestBase {
 
     protected open val enkeltplassGjennomforingService: EnkeltplassGjennomforingService by lazy {
         EnkeltplassGjennomforingService(
-            gjennomforingProducerService = gjennomforingProducerService,
+            gjennomforingRequestProducerService = gjennomforingRequestProducerService,
             deltakerService = deltakerService,
         )
     }
@@ -176,7 +176,7 @@ abstract class IntegrationTestBase {
             vedtakService = vedtakService,
             distribuerEndringService = distribuerEndringService,
             innsokService = innsokService,
-            gjennomforingProducerService = gjennomforingProducerService,
+            gjennomforingRequestProducerService = gjennomforingRequestProducerService,
         )
     }
 
@@ -358,7 +358,7 @@ abstract class IntegrationTestBase {
             deltakerProducerService = deltakerProducerService,
             innsokService = innsokService,
             distribuerEndringService = distribuerEndringService,
-            gjennomforingProducerService = gjennomforingProducerService,
+            gjennomforingRequestProducerService = gjennomforingRequestProducerService,
         )
     }
 

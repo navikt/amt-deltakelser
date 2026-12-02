@@ -89,7 +89,7 @@ class DeltakerHistorikkService(
                 .flatten()
 
             if (inkluderEnkeltplassOkonomiHistorikk) {
-                utvidedeHistorikk + hentEnkeltplassOkonomiHistorikk(
+                utvidedeHistorikk + hentGodkjentOkonomiHistorikk(
                     deltakerId = deltakerId,
                     vedtak = kjernehistorikk.filterIsInstance<DeltakerHistorikk.Vedtak>().firstOrNull()?.vedtak,
                 )
@@ -124,6 +124,7 @@ class DeltakerHistorikkService(
     }
 
     private val kjernehistorikkProviders = listOf<(UUID) -> List<DeltakerHistorikk>?>(
+        // Denne inkluderer også foreslåtte enkeltplass prisendringer som ikke er godkjente og fremstiller det som "Endring"
         { deltakerId -> deltakerEndringRepository.getForDeltaker(deltakerId).map { DeltakerHistorikk.Endring(it) } },
         { deltakerId -> vedtakRepository.getForDeltaker(deltakerId)?.let { listOf(DeltakerHistorikk.Vedtak(it)) } },
         { deltakerId ->
@@ -179,7 +180,7 @@ class DeltakerHistorikkService(
      * @param vedtak vedtaket som eventuelt knyttes til førstegangsgodkjenningen; kan være `null`
      * @return Prisinfoer som skal vises i historikken
      */
-    internal fun hentEnkeltplassOkonomiHistorikk(
+    internal fun hentGodkjentOkonomiHistorikk(
         deltakerId: UUID,
         vedtak: Vedtak?,
     ): List<DeltakerHistorikk> {
