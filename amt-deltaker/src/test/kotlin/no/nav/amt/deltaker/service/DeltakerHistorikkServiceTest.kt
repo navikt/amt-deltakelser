@@ -302,7 +302,7 @@ class DeltakerHistorikkServiceTest {
         }
 
         @Test
-        fun `Arena-deltaker markerer ikke første godkjenning i økonomihistorikken uten importhistorikk`() {
+        fun `Arena-deltaker bruker samme cutoff-regler som andre deltakere når vedtak finnes`() {
             // Arrange
             val vedtakFattet = LocalDateTime.now()
             val deltaker = lagDeltakerMedGodkjentPrisinfo(
@@ -323,10 +323,10 @@ class DeltakerHistorikkServiceTest {
                 .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
 
             // Assert
-            godkjentPrisinfo.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false)
-            godkjentPrisinfo.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null)
-            v2Historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false)
-            v2Historikk.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null)
+            godkjentPrisinfo.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, true)
+            godkjentPrisinfo.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, VedtakRepository().getForDeltaker(deltaker.id))
+            v2Historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, true)
+            v2Historikk.map { it.okonomiGodkjent.vedtak } shouldBe godkjentPrisinfo.map { it.okonomiGodkjent.vedtak }
         }
 
         private fun lagDeltakerMedGodkjentPrisinfo(
