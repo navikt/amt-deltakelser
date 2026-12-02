@@ -63,12 +63,12 @@ class TotrinnskontrollConsumerInnsokingIntegrationTest : IntegrationTestWithDbBa
             godkjentAvEnhet = navEnhet.id,
         )
 
-        val historiskPrisinfoId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+        val historiskPrisinfoId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
             gjennomforingId = gjennomforing.id,
             prisinformasjon = Anskaffelse(pris = 15000),
             begrunnelse = "Historisk prisendring",
         )
-        val aktivPrisinfoId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+        val aktivPrisinfoId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
             gjennomforingId = gjennomforing.id,
             prisinformasjon = Anskaffelse(pris = 20000),
             begrunnelse = "Nyere prisendring",
