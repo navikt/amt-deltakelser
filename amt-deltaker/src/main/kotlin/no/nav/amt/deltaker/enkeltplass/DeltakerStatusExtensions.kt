@@ -1,4 +1,4 @@
-package no.nav.amt.deltaker.extensions
+package no.nav.amt.deltaker.enkeltplass
 
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.lib.models.deltaker.DeltakerStatus

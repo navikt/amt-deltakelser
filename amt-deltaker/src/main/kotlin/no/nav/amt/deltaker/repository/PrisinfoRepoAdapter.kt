@@ -23,7 +23,7 @@ import java.util.UUID
  *
  * Ansvaret er å:
  * - Konvertere mellom `PrisinformasjonDto` og `PrisinfoDbo`
- * - Håndtere to-trinns godkjenning av prisinfo (ENDRING → GJELDENDE)
+ * - Håndtere persistenssteg i to-trinns godkjenning av prisinfo (ENDRING → GJELDENDE)
  *
  * Prisinfo livssyklus:
  * 1. `lagrePrisinfoForKladdOgUtkast()` → lagrer med rolle=ENDRING og status=KLADD_UTKAST (for statuser før SOKT_INN)
@@ -87,8 +87,7 @@ object PrisinfoRepoAdapter {
     }
 
     /**
-     * Skiller en ferdigbehandlet pris fra en ny godkjenning av historisk eller gjeldende pris.
-     * Bare GJELDENDE_PRIS_GODKJENT skal utløse vedtak, deltakeroppdatering eller prisendringshendelse.
+     * Resultatet av prisgodkjenning brukt av kallere som trenger å skille sideeffekter.
      */
     enum class PrisgodkjenningResultat {
         ALLEREDE_GODKJENT,
@@ -97,19 +96,7 @@ object PrisinfoRepoAdapter {
     }
 
     /**
-     * Lagrer prisinnhold og godkjenning i transaksjonen som eies av kallstedet.
-     * En allerede godkjent pris endres ikke. Historiske priser godkjennes uten å flytte aktive koblinger.
-     *
-     * @param deltaker Deltakeren som eier gjennomføringen prisen skal tilhøre.
-     * @param prisinformasjonId Pris-ID-en fra totrinnskontrollen.
-     * @param prisinformasjon Prisinnholdet fra godkjenningshendelsen.
-     * @param begrunnelse Behandlingsbegrunnelsen som skal lagres.
-     * @param godkjentAv Nav-ansatt som skal registreres som godkjenner.
-     * @param godkjentAvEnhet Enheten som godkjenneren representerte.
-     * @return Om prisen allerede var godkjent, ble godkjent historisk eller ble gjeldende.
-     * @throws IllegalArgumentException hvis prisen tilhører en annen gjennomføring, eller en ukjent
-     * ID ikke gjelder første pris på en Arena-enkeltplass.
-     * @throws IllegalStateException hvis pris eller priskobling ikke kan godkjennes.
+     * Kombinerer lagring og godkjenning i kallers transaksjon.
      */
     internal fun lagreOgGodkjennPrisinformasjon(
         deltaker: Deltaker,
@@ -127,13 +114,14 @@ object PrisinfoRepoAdapter {
         )
         if (!prisLagret) return PrisgodkjenningResultat.ALLEREDE_GODKJENT
 
-        val prisBleGjeldende = godkjennOkonomi(
-            gjennomforingId = deltaker.gjennomforing.id,
-            prisinformasjonId = prisinformasjonId,
-            godkjentAv = godkjentAv,
-            godkjentAvEnhet = godkjentAvEnhet,
-        )
-        return if (prisBleGjeldende) {
+        return if (
+            godkjennOkonomi(
+                gjennomforingId = deltaker.gjennomforing.id,
+                prisinformasjonId = prisinformasjonId,
+                godkjentAv = godkjentAv,
+                godkjentAvEnhet = godkjentAvEnhet,
+            )
+        ) {
             PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT
         } else {
             PrisgodkjenningResultat.HISTORISK_PRIS_GODKJENT

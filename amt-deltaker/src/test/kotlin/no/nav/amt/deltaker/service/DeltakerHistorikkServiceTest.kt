@@ -23,6 +23,7 @@ import no.nav.amt.lib.models.arrangor.melding.Forslag
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.ImportertFraArena
 import no.nav.amt.lib.models.deltaker.Innsok
+import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringType
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringValg
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Anskaffelse
@@ -297,10 +298,41 @@ class DeltakerHistorikkServiceTest {
             godkjentPrisinfo.single { !it.okonomiGodkjent.erForsteGodkjenning }.okonomiGodkjent.vedtak shouldBe null
         }
 
+        @Test
+        fun `Arena-deltaker markerer ikke første godkjenning i økonomihistorikken`() {
+            // Arrange
+            val vedtakFattet = LocalDateTime.now()
+            val deltaker = lagDeltakerMedGodkjentPrisinfo(
+                vedtakFattet = vedtakFattet,
+                prisinfoTidspunkter = listOf(
+                    34 to vedtakFattet.minusMinutes(1),
+                    90 to vedtakFattet.plusMinutes(1),
+                ),
+                kilde = Kilde.ARENA,
+            )
+            ImportertFraArenaRepository().upsert(
+                ImportertFraArena(
+                    deltakerId = deltaker.id,
+                    importertDato = LocalDateTime.now(),
+                    deltakerVedImport = deltaker.toDeltakerVedImport(innsoktDato = LocalDate.now().minusMonths(1)),
+                ),
+            )
+
+            // Act
+            val godkjentPrisinfo = deltakerHistorikkService
+                .getForDeltaker(deltaker)
+                .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
+
+            // Assert
+            godkjentPrisinfo.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false)
+            godkjentPrisinfo.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null)
+        }
+
         private fun lagDeltakerMedGodkjentPrisinfo(
             vedtakFattet: LocalDateTime?,
             prisinfoTidspunkter: List<Pair<Int, LocalDateTime>>,
             opprettVedtak: Boolean = true,
+            kilde: Kilde = Kilde.KOMET,
         ): Deltaker {
             val navEnhet = TestData.lagNavEnhet()
             navEnhetRepository.upsert(navEnhet)
@@ -313,7 +345,10 @@ class DeltakerHistorikkServiceTest {
                 gjennomforingstype = GjennomforingType.Enkeltplass,
             )
             val deltaker = no.nav.amt.deltaker.utils.data.TestData
-                .lagDeltaker(gjennomforing = gjennomforing)
+                .lagDeltaker(
+                    gjennomforing = gjennomforing,
+                    kilde = kilde,
+                )
             TestRepository.insert(deltaker)
 
             if (opprettVedtak) {

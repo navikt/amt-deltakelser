@@ -88,10 +88,13 @@ class DeltakerHistorikkService(
                 .mapNotNull { it(deltakerId) }
                 .flatten()
 
+            val erImportertFraArena = kjernehistorikk.any { it is DeltakerHistorikk.ImportertFraArena }
+
             if (inkluderEnkeltplassOkonomiHistorikk) {
                 utvidedeHistorikk + hentEnkeltplassOkonomiHistorikk(
                     deltakerId = deltakerId,
                     vedtak = kjernehistorikk.filterIsInstance<DeltakerHistorikk.Vedtak>().firstOrNull()?.vedtak,
+                    erImportertFraArena = erImportertFraArena,
                 )
             } else {
                 utvidedeHistorikk
@@ -182,8 +185,20 @@ class DeltakerHistorikkService(
     private fun hentEnkeltplassOkonomiHistorikk(
         deltakerId: UUID,
         vedtak: Vedtak?,
+        erImportertFraArena: Boolean,
     ): List<DeltakerHistorikk> {
         val godkjentePrisinfoer = PrisinfoRepoAdapter.hentGodkjentPrisinfoForHistorikkEldsteForst(deltakerId)
+        if (erImportertFraArena) {
+            return godkjentePrisinfoer.map { prisinformasjon ->
+                DeltakerHistorikk.EnkeltplassOkonomiGodkjent(
+                    prisinformasjon.copy(
+                        erForsteGodkjenning = false,
+                        vedtak = null,
+                    ),
+                )
+            }
+        }
+
         val vedtakFattetTidspunkt = vedtak?.fattet
 
         // Prisinfoene kommer eldste først, så den siste før vedtaket utløste vedtaket.

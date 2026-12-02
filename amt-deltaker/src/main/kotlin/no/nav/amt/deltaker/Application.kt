@@ -443,7 +443,6 @@ fun Application.module() {
     val enkeltplassPrisinformasjonService = EnkeltplassPrisinformasjonService(
         deltakerRepository = deltakerRepository,
         godkjenningService = enkeltplassGodkjenningService,
-        navAnsattService = navAnsattService,
         gjennomforingRepository = gjennomforingRepository,
         unleashToggle = unleashToggle,
     )

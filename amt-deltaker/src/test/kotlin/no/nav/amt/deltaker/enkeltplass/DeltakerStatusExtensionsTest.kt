@@ -1,4 +1,4 @@
-package no.nav.amt.deltaker.extensions
+package no.nav.amt.deltaker.enkeltplass
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 
-class DeltakerExtensionsTest {
+class DeltakerStatusExtensionsTest {
     @Nested
     inner class StatusEtterGodkjentEnkeltplassOkonomi {
         @Test

@@ -34,5 +34,8 @@ internal fun Prisinformasjon.toDto(begrunnelse: String?): PrisinformasjonDto = w
  * @param erBekreftetArenaImport Om kalleren har bekreftet at hendelsen gjelder systemimport fra Arena.
  * @return `true` hvis innholdet oppfyller vanlig validering eller unntaket for tom tilskuddsliste.
  */
-internal fun PrisinformasjonDto.erGyldigForHendelse(erBekreftetArenaImport: Boolean): Boolean =
-    (erBekreftetArenaImport && this is PrisinformasjonDto.Tilskudd && tilskudd.isEmpty()) || validate().isEmpty()
+internal fun PrisinformasjonDto.erGyldigForHendelse(erBekreftetArenaImport: Boolean): Boolean = (
+    erBekreftetArenaImport &&
+        this is PrisinformasjonDto.Tilskudd &&
+        tilskudd.isEmpty()
+) || validate().isEmpty()
