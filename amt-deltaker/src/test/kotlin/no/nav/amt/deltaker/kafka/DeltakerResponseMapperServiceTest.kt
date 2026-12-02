@@ -8,6 +8,7 @@ import no.nav.amt.deltaker.kafka.payload.DeltakerKafkaPayloadBuilder
 import no.nav.amt.deltaker.navansatt.NavAnsattRepository
 import no.nav.amt.deltaker.navenhet.NavEnhetRepository
 import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
+import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.VedtakRepository
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
@@ -48,6 +49,7 @@ import java.util.UUID
 class DeltakerResponseMapperServiceTest {
     private val navEnhetRepository = NavEnhetRepository()
     private val navAnsattRepository = NavAnsattRepository()
+    private val deltakerRepository = DeltakerRepository()
     private val deltakerEndringRepository = DeltakerEndringRepository()
     private val vurderingRepository = VurderingRepository()
     private val vedtakRepository = VedtakRepository()
@@ -56,6 +58,7 @@ class DeltakerResponseMapperServiceTest {
     private val endringFraArrangorRepository = EndringFraArrangorRepository()
 
     private val deltakerHistorikkService = DeltakerHistorikkService(
+        deltakerRepository,
         deltakerEndringRepository,
         vedtakRepository,
         forslagRepository,

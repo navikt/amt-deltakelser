@@ -4,6 +4,7 @@ import no.nav.amt.deltaker.extensions.skalInkluderesIHistorikk
 import no.nav.amt.deltaker.extensions.toVurderingFraArrangorData
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
+import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
 import no.nav.amt.deltaker.repository.VedtakRepository
@@ -13,12 +14,14 @@ import no.nav.amt.deltaker.tiltaksarrangor.vurdering.VurderingRepository
 import no.nav.amt.deltaker.veileder.InnsokRepository
 import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
+import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.Vedtak
 import no.nav.amt.lib.models.deltaker.extensions.getInnsoktDatoFraImportertDeltaker
 import java.time.LocalDate
 import java.util.UUID
 
 class DeltakerHistorikkService(
+    private val deltakerRepository: DeltakerRepository,
     private val deltakerEndringRepository: DeltakerEndringRepository,
     private val vedtakRepository: VedtakRepository,
     private val forslagRepository: ForslagRepository,
@@ -44,6 +47,7 @@ class DeltakerHistorikkService(
         deltakerId = deltaker.id,
         inkluderFullHistorikk = inkluderFullHistorikk,
         inkluderEnkeltplassOkonomiHistorikk = deltaker.erEnkeltplass,
+        erArenaDeltaker = deltaker.kilde == Kilde.ARENA,
     )
 
     /**
@@ -59,11 +63,16 @@ class DeltakerHistorikkService(
     fun getForDeltaker(
         deltakerId: UUID,
         inkluderFullHistorikk: Boolean = true,
-    ): List<DeltakerHistorikk> = hentHistorikk(
-        deltakerId = deltakerId,
-        inkluderFullHistorikk = inkluderFullHistorikk,
-        inkluderEnkeltplassOkonomiHistorikk = true,
-    )
+    ): List<DeltakerHistorikk> {
+        val erArenaDeltaker = deltakerRepository.get(deltakerId)?.kilde == Kilde.ARENA
+
+        return hentHistorikk(
+            deltakerId = deltakerId,
+            inkluderFullHistorikk = inkluderFullHistorikk,
+            inkluderEnkeltplassOkonomiHistorikk = true,
+            erArenaDeltaker = erArenaDeltaker,
+        )
+    }
 
     /**
      * Henter kjernehistorikken og eventuelt den utvidede historikken for deltakeren.
@@ -77,6 +86,7 @@ class DeltakerHistorikkService(
         deltakerId: UUID,
         inkluderFullHistorikk: Boolean,
         inkluderEnkeltplassOkonomiHistorikk: Boolean,
+        erArenaDeltaker: Boolean,
     ): List<DeltakerHistorikk> {
         // alltid hent kjernehistorikk
         val kjernehistorikk = kjernehistorikkProviders
@@ -88,13 +98,11 @@ class DeltakerHistorikkService(
                 .mapNotNull { it(deltakerId) }
                 .flatten()
 
-            val erImportertFraArena = kjernehistorikk.any { it is DeltakerHistorikk.ImportertFraArena }
-
             if (inkluderEnkeltplassOkonomiHistorikk) {
                 utvidedeHistorikk + hentEnkeltplassOkonomiHistorikk(
                     deltakerId = deltakerId,
                     vedtak = kjernehistorikk.filterIsInstance<DeltakerHistorikk.Vedtak>().firstOrNull()?.vedtak,
-                    erImportertFraArena = erImportertFraArena,
+                    erArenaDeltaker = erArenaDeltaker,
                 )
             } else {
                 utvidedeHistorikk
@@ -185,10 +193,10 @@ class DeltakerHistorikkService(
     private fun hentEnkeltplassOkonomiHistorikk(
         deltakerId: UUID,
         vedtak: Vedtak?,
-        erImportertFraArena: Boolean,
+        erArenaDeltaker: Boolean,
     ): List<DeltakerHistorikk> {
         val godkjentePrisinfoer = PrisinfoRepoAdapter.hentGodkjentPrisinfoForHistorikkEldsteForst(deltakerId)
-        if (erImportertFraArena) {
+        if (erArenaDeltaker) {
             return godkjentePrisinfoer.map { prisinformasjon ->
                 DeltakerHistorikk.EnkeltplassOkonomiGodkjent(
                     prisinformasjon.copy(

@@ -216,6 +216,7 @@ abstract class IntegrationTestBase {
 
     protected open val deltakerHistorikkService: DeltakerHistorikkService by lazy {
         DeltakerHistorikkService(
+            deltakerRepository = deltakerRepository,
             deltakerEndringRepository = deltakerEndringRepository,
             vedtakRepository = vedtakRepository,
             forslagRepository = forslagRepository,

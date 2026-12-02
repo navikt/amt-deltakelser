@@ -261,6 +261,7 @@ fun Application.module() {
     val ulestHendelseService = UlestHendelseService(ulestHendelseRepository)
 
     val deltakerHistorikkService = DeltakerHistorikkService(
+        deltakerRepository = deltakerRepository,
         deltakerEndringRepository = deltakerEndringRepository,
         vedtakRepository = vedtakRepository,
         forslagRepository = forslagRepository,

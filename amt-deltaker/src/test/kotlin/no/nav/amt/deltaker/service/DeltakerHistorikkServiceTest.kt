@@ -10,6 +10,7 @@ import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navansatt.NavAnsattRepository
 import no.nav.amt.deltaker.navenhet.NavEnhetRepository
 import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
+import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
 import no.nav.amt.deltaker.repository.VedtakRepository
@@ -44,12 +45,14 @@ import java.util.UUID
 class DeltakerHistorikkServiceTest {
     private val navEnhetRepository = NavEnhetRepository()
     private val navAnsattRepository = NavAnsattRepository()
+    private val deltakerRepository = DeltakerRepository()
     private val deltakerEndringRepository = DeltakerEndringRepository()
     private val forslagRepository = ForslagRepository()
     private val endringFraArrangorRepository = EndringFraArrangorRepository()
     private val vurderingRepository = VurderingRepository()
 
     private val deltakerHistorikkService = DeltakerHistorikkService(
+        deltakerRepository,
         deltakerEndringRepository,
         VedtakRepository(),
         forslagRepository,
@@ -299,7 +302,7 @@ class DeltakerHistorikkServiceTest {
         }
 
         @Test
-        fun `Arena-deltaker markerer ikke første godkjenning i økonomihistorikken`() {
+        fun `Arena-deltaker markerer ikke første godkjenning i økonomihistorikken uten importhistorikk`() {
             // Arrange
             val vedtakFattet = LocalDateTime.now()
             val deltaker = lagDeltakerMedGodkjentPrisinfo(
@@ -310,22 +313,20 @@ class DeltakerHistorikkServiceTest {
                 ),
                 kilde = Kilde.ARENA,
             )
-            ImportertFraArenaRepository().upsert(
-                ImportertFraArena(
-                    deltakerId = deltaker.id,
-                    importertDato = LocalDateTime.now(),
-                    deltakerVedImport = deltaker.toDeltakerVedImport(innsoktDato = LocalDate.now().minusMonths(1)),
-                ),
-            )
 
             // Act
             val godkjentPrisinfo = deltakerHistorikkService
                 .getForDeltaker(deltaker)
                 .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
+            val v2Historikk = deltakerHistorikkService
+                .getForDeltaker(deltaker.id)
+                .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
 
             // Assert
             godkjentPrisinfo.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false)
             godkjentPrisinfo.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null)
+            v2Historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false)
+            v2Historikk.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null)
         }
 
         private fun lagDeltakerMedGodkjentPrisinfo(
