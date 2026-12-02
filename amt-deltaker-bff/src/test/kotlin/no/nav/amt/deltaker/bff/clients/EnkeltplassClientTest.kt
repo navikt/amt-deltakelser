@@ -10,7 +10,6 @@ import no.nav.amt.internapi.DeltakerIdResponse
 import no.nav.amt.internapi.deltaker.response.DeltakerResponse
 import no.nav.amt.internapi.enkeltplass.EnkeltplassPameldingDecoratedRequest
 import no.nav.amt.internapi.enkeltplass.EnkeltplassPameldingRequest
-import no.nav.amt.internapi.enkeltplass.EnkeltplassTilbakekallPrisinfoRequest
 import no.nav.amt.internapi.enkeltplass.OppdaterEnkeltplassKladdRequest
 import no.nav.amt.internapi.enkeltplass.OpprettKladdEnkeltplassRequest
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Anskaffelse
@@ -191,8 +190,6 @@ class EnkeltplassClientTest {
         private val expectedUtkastUrl = "$ENKELTPLASS_BASE_URL/enkeltplass/utkast/$deltakerIdInTest"
         private val expectedMeldPaaDirekteUrl =
             "$ENKELTPLASS_BASE_URL/enkeltplass/utkast/$deltakerIdInTest/meld-paa-direkte"
-        private val expectedTilbakekallPrisendringUrl =
-            "$ENKELTPLASS_BASE_URL/enkeltplass/tilbakekall-prisendring/$deltakerIdInTest"
 
         private val request = EnkeltplassPameldingRequest(
             beskrivelse = "Testbeskrivelse",
