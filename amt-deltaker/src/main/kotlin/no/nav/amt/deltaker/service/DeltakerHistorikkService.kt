@@ -73,6 +73,7 @@ class DeltakerHistorikkService(
      * @param inkluderEnkeltplassOkonomiHistorikk om tjenesten skal hente godkjent økonomihistorikk
      * @return Samlet historikk sortert med nyeste oppføring først
      */
+    // TODO sjekk hva denne gjør for ev deltakere som ikke har vedtak men arenamigrert
     private fun hentHistorikk(
         deltakerId: UUID,
         inkluderFullHistorikk: Boolean,
