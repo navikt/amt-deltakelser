@@ -3,6 +3,7 @@
 package no.nav.amt.deltaker.repository
 
 import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -103,6 +104,125 @@ class PrisinfoRepositoryTest {
                 begrunnelse shouldBe null
             }
         }
+
+        @Test
+        fun `oppdaterer eksisterende prisinfo med samme ID`() {
+            // Arrange
+            val deltakerliste = lagDeltakerliste()
+            TestRepository.insert(deltakerliste)
+            val prisinfo = PrisinfoDbo(
+                gjennomforingId = deltakerliste.id,
+                prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
+                anskaffelsePris = 15000,
+            )
+            PrisinfoRepository.upsertPrisinfo(prisinfo)
+            val oppdatertPrisinfo = prisinfo.copy(
+                status = PrisinfoDbo.TotrinnskontrollStatus.SENDT,
+                anskaffelsePris = 18000,
+                begrunnelse = "Oppdatert pris",
+            )
+
+            // Act
+            PrisinfoRepository.upsertPrisinfo(oppdatertPrisinfo)
+
+            // Assert
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfo.id) shouldBe oppdatertPrisinfo
+        }
+
+        @Test
+        fun `avviser oppdatering når pris-ID tilhører en annen gjennomføring`() {
+            // Arrange
+            val forsteGjennomforing = lagDeltakerliste()
+            val andreGjennomforing = lagDeltakerliste()
+            TestRepository.insertAll(forsteGjennomforing, andreGjennomforing)
+            val prisinfo = PrisinfoDbo(
+                gjennomforingId = forsteGjennomforing.id,
+                prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
+                anskaffelsePris = 15000,
+            )
+            PrisinfoRepository.upsertPrisinfo(prisinfo)
+            val prisinfoForAnnenGjennomforing = prisinfo.copy(gjennomforingId = andreGjennomforing.id)
+
+            // Act
+            val feil = shouldThrow<IllegalStateException> {
+                PrisinfoRepository.upsertPrisinfo(prisinfoForAnnenGjennomforing)
+            }
+
+            // Assert
+            feil.message shouldBe "Prisinformasjon ${prisinfo.id} tilhører en annen gjennomføring"
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfo.id) shouldBe prisinfo
+        }
+    }
+
+    @Nested
+    inner class HarPrisinfoTests {
+        @Test
+        fun `returnerer false når gjennomføringen ikke har prisinfo`() {
+            // Arrange
+            val deltakerliste = lagDeltakerliste()
+            TestRepository.insert(deltakerliste)
+
+            // Act
+            val result = PrisinfoRepository.harPrisinfo(deltakerliste.id)
+
+            // Assert
+            result shouldBe false
+        }
+
+        @Test
+        fun `returnerer true for prisinfo uten aktiv kobling`() {
+            // Arrange
+            val deltakerliste = lagDeltakerliste()
+            TestRepository.insert(deltakerliste)
+            PrisinfoRepository.upsertPrisinfo(
+                PrisinfoDbo(
+                    gjennomforingId = deltakerliste.id,
+                    prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
+                    anskaffelsePris = 15000,
+                ),
+            )
+
+            // Act
+            val result = PrisinfoRepository.harPrisinfo(deltakerliste.id)
+
+            // Assert
+            result shouldBe true
+        }
+    }
+
+    @Nested
+    inner class HentPrisinfoByIdTests {
+        @Test
+        fun `returnerer prisinfo med oppgitt ID`() {
+            // Arrange
+            val deltakerliste = lagDeltakerliste()
+            TestRepository.insert(deltakerliste)
+            val prisinfo = PrisinfoDbo(
+                gjennomforingId = deltakerliste.id,
+                prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
+                anskaffelsePris = 15000,
+                begrunnelse = "Begrunnelse",
+            )
+            PrisinfoRepository.upsertPrisinfo(prisinfo)
+
+            // Act
+            val result = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfo.id)
+
+            // Assert
+            result shouldBe prisinfo
+        }
+
+        @Test
+        fun `returnerer null når oppgitt prisinfo-ID ikke finnes`() {
+            // Arrange
+            val prisinformasjonId = UUID.randomUUID()
+
+            // Act
+            val result = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinformasjonId)
+
+            // Assert
+            result shouldBe null
+        }
     }
 
     @Nested
@@ -191,6 +311,65 @@ class PrisinfoRepositoryTest {
 
             // Assert
             result shouldBe null
+        }
+    }
+
+    @Nested
+    inner class OppdaterStatusSomIkkeErGodkjentTests {
+        @Test
+        fun `oppdaterer status for prisinfo som ikke er godkjent`() {
+            // Arrange
+            val deltakerliste = lagDeltakerliste()
+            TestRepository.insert(deltakerliste)
+            val prisinfo = PrisinfoDbo(
+                gjennomforingId = deltakerliste.id,
+                prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
+                anskaffelsePris = 15000,
+            )
+            PrisinfoRepository.upsertPrisinfo(prisinfo)
+
+            // Act
+            val antallOppdaterte = PrisinfoRepository.oppdaterStatusSomIkkeErGodkjent(
+                prisinformasjonId = prisinfo.id,
+                status = PrisinfoDbo.TotrinnskontrollStatus.RETURNERT,
+            )
+
+            // Assert
+            antallOppdaterte shouldBe 1
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfo.id)?.status shouldBe
+                PrisinfoDbo.TotrinnskontrollStatus.RETURNERT
+        }
+
+        @Test
+        fun `returnerer 0 når prisinfo mangler`() {
+            // Arrange
+            val prisinformasjonId = UUID.randomUUID()
+
+            // Act
+            val antallOppdaterte = PrisinfoRepository.oppdaterStatusSomIkkeErGodkjent(
+                prisinformasjonId = prisinformasjonId,
+                status = PrisinfoDbo.TotrinnskontrollStatus.RETURNERT,
+            )
+
+            // Assert
+            antallOppdaterte shouldBe 0
+        }
+
+        @Test
+        fun `avviser oppdatering til godkjent status`() {
+            // Arrange
+            val prisinformasjonId = UUID.randomUUID()
+
+            // Act
+            val feil = shouldThrow<IllegalArgumentException> {
+                PrisinfoRepository.oppdaterStatusSomIkkeErGodkjent(
+                    prisinformasjonId = prisinformasjonId,
+                    status = PrisinfoDbo.TotrinnskontrollStatus.GODKJENT,
+                )
+            }
+
+            // Assert
+            feil.message shouldBe "Status kan ikke settes til GODKJENT med denne metoden. Bruk settGodkjent()"
         }
     }
 
@@ -300,6 +479,33 @@ class PrisinfoRepositoryTest {
     @Nested
     inner class HentPrisinfoTests {
         @Test
+        fun `returnerer prisinfo koblet til gjennomføringen og rollen`() {
+            // Arrange
+            val deltakerliste = lagDeltakerliste()
+            TestRepository.insert(deltakerliste)
+            val prisinfo = PrisinfoDbo(
+                gjennomforingId = deltakerliste.id,
+                prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
+                anskaffelsePris = 15000,
+            )
+            PrisinfoRepository.upsertPrisinfo(prisinfo)
+            PrisinfoGjennomforingLinkRepository.upsert(
+                gjennomforingId = deltakerliste.id,
+                prisinformasjonId = prisinfo.id,
+                rolle = PrisinfoDbo.Rolle.ENDRING,
+            )
+
+            // Act
+            val result = PrisinfoRepository.hentPrisinfo(
+                gjennomforingId = deltakerliste.id,
+                rolle = PrisinfoDbo.Rolle.ENDRING,
+            )
+
+            // Assert
+            result shouldBe prisinfo
+        }
+
+        @Test
         fun `returnerer null når prisinfo ikke finnes`() {
             // Arrange
             val deltakerliste = lagDeltakerliste()
@@ -313,6 +519,60 @@ class PrisinfoRepositoryTest {
 
             // Assert
             result shouldBe null
+        }
+    }
+
+    @Nested
+    inner class HentPrisinfoMapTests {
+        @Test
+        fun `returnerer tomt kart når gjennomføringen ikke har koblet prisinfo`() {
+            // Arrange
+            val deltakerliste = lagDeltakerliste()
+            TestRepository.insert(deltakerliste)
+
+            // Act
+            val result = PrisinfoRepository.hentPrisinfoMap(deltakerliste.id)
+
+            // Assert
+            result shouldBe emptyMap()
+        }
+
+        @Test
+        fun `returnerer prisinfo per koblet rolle`() {
+            // Arrange
+            val deltakerliste = lagDeltakerliste()
+            TestRepository.insert(deltakerliste)
+            val endring = PrisinfoDbo(
+                gjennomforingId = deltakerliste.id,
+                prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
+                anskaffelsePris = 15000,
+            )
+            val gjeldende = PrisinfoDbo(
+                gjennomforingId = deltakerliste.id,
+                prisinfoJsonSubtype = INGENKOSTNADER_SUB_TYPE,
+                tilleggsopplysninger = "Ingen kostnader",
+            )
+            PrisinfoRepository.upsertPrisinfo(endring)
+            PrisinfoRepository.upsertPrisinfo(gjeldende)
+            PrisinfoGjennomforingLinkRepository.upsert(
+                gjennomforingId = deltakerliste.id,
+                prisinformasjonId = endring.id,
+                rolle = PrisinfoDbo.Rolle.ENDRING,
+            )
+            PrisinfoGjennomforingLinkRepository.upsert(
+                gjennomforingId = deltakerliste.id,
+                prisinformasjonId = gjeldende.id,
+                rolle = PrisinfoDbo.Rolle.GJELDENDE,
+            )
+
+            // Act
+            val result = PrisinfoRepository.hentPrisinfoMap(deltakerliste.id)
+
+            // Assert
+            result shouldBe mapOf(
+                PrisinfoDbo.Rolle.ENDRING to endring,
+                PrisinfoDbo.Rolle.GJELDENDE to gjeldende,
+            )
         }
     }
 
