@@ -3,8 +3,7 @@ package no.nav.amt.deltaker.api
 import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.mockk.mockk
-import no.nav.amt.deltaker.api.response.DeltakerResponseBuilder
+import no.nav.amt.deltaker.api.response.DeltakelsesmengderResponseBuilder
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltaker
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerEndring
 import no.nav.amt.deltaker.utils.data.TestData.lagVedtak
@@ -21,17 +20,6 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 class DeltakelsesmengderResponseBuilderTest {
-    private val deltakerResponseBuilder = DeltakerResponseBuilder(
-        navAnsattService = mockk(),
-        navEnhetService = mockk(),
-        digitalBrukerService = mockk(),
-        deltakerHistorikkService = mockk(),
-        forslagRepository = mockk(),
-        deltakerLaaseService = mockk(),
-        vurderingRepository = mockk(),
-        deltakerRepository = mockk(),
-    )
-
     @Test
     fun `tom historikk gir null for deltakelsesmengder`() {
         // Arrange
@@ -41,7 +29,7 @@ class DeltakelsesmengderResponseBuilderTest {
         )
 
         // Act
-        val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(deltaker, emptyList())
+        val response = DeltakelsesmengderResponseBuilder.build(deltaker, emptyList())
 
         // Assert
         response shouldBe null
@@ -69,7 +57,7 @@ class DeltakelsesmengderResponseBuilderTest {
                 opprettetAvEnhet = navEnhet,
             )
             // Act
-            val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(
+            val response = DeltakelsesmengderResponseBuilder.build(
                 deltaker,
                 listOf(DeltakerHistorikk.Vedtak(vedtak)),
             )
@@ -102,7 +90,7 @@ class DeltakelsesmengderResponseBuilderTest {
             opprettetAvEnhet = navEnhet,
         )
         // Act
-        val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(
+        val response = DeltakelsesmengderResponseBuilder.build(
             deltaker,
             listOf(DeltakerHistorikk.Vedtak(vedtak)),
         )
@@ -143,7 +131,7 @@ class DeltakelsesmengderResponseBuilderTest {
                 endret = LocalDateTime.now(),
             )
             // Act
-            val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(
+            val response = DeltakelsesmengderResponseBuilder.build(
                 deltaker,
                 listOf(DeltakerHistorikk.Vedtak(vedtak), endring),
             )
@@ -177,7 +165,7 @@ class DeltakelsesmengderResponseBuilderTest {
         )
 
         // Act
-        val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(
+        val response = DeltakelsesmengderResponseBuilder.build(
             deltaker,
             listOf(DeltakerHistorikk.Vedtak(vedtak)),
         )
@@ -224,7 +212,7 @@ class DeltakelsesmengderResponseBuilderTest {
         )
 
         // Act
-        val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(
+        val response = DeltakelsesmengderResponseBuilder.build(
             deltaker,
             listOf(DeltakerHistorikk.Vedtak(vedtak), fremtidig),
         )
@@ -275,7 +263,7 @@ class DeltakelsesmengderResponseBuilderTest {
                         endret = LocalDateTime.now(),
                     ),
                 )
-                val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(
+                val response = DeltakelsesmengderResponseBuilder.build(
                     deltaker,
                     listOf(DeltakerHistorikk.Vedtak(vedtak), endretStartdato),
                 )
@@ -321,7 +309,7 @@ class DeltakelsesmengderResponseBuilderTest {
         )
 
         // Act
-        val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(
+        val response = DeltakelsesmengderResponseBuilder.build(
             deltaker,
             listOf(DeltakerHistorikk.Vedtak(vedtak), innenforPeriode),
         )
@@ -363,7 +351,7 @@ class DeltakelsesmengderResponseBuilderTest {
         )
 
         // Act
-        val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(
+        val response = DeltakelsesmengderResponseBuilder.build(
             deltaker,
             listOf(DeltakerHistorikk.Vedtak(vedtak)),
         )
@@ -406,7 +394,7 @@ class DeltakelsesmengderResponseBuilderTest {
         )
 
         // Act
-        val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(deltaker, listOf(importertFraArena))
+        val response = DeltakelsesmengderResponseBuilder.build(deltaker, listOf(importertFraArena))
 
         // Assert
         assertSoftly(response.shouldNotBeNull()) {
@@ -460,7 +448,7 @@ class DeltakelsesmengderResponseBuilderTest {
         )
 
         // Act
-        val response = deltakerResponseBuilder.buildDeltakelsesmengderResponse(
+        val response = DeltakelsesmengderResponseBuilder.build(
             deltaker,
             listOf(DeltakerHistorikk.Vedtak(vedtak), naermesteFremtidig, fjernesteFremtidig),
         )
