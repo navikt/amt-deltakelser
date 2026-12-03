@@ -96,7 +96,19 @@ object PrisinfoRepoAdapter {
     }
 
     /**
-     * Kombinerer lagring og godkjenning i kallers transaksjon.
+     * Lagrer prisinnhold og godkjenning i transaksjonen som eies av kallstedet.
+     * En allerede godkjent pris endres ikke. Historiske priser godkjennes uten å flytte aktive koblinger.
+     *
+     * @param deltaker Deltakeren som eier gjennomføringen prisen skal tilhøre.
+     * @param prisinformasjonId Pris-ID-en fra totrinnskontrollen.
+     * @param prisinformasjon Prisinnholdet fra godkjenningshendelsen.
+     * @param begrunnelse Behandlingsbegrunnelsen som skal lagres.
+     * @param godkjentAv Nav-ansatt som skal registreres som godkjenner.
+     * @param godkjentAvEnhet Enheten som godkjenneren representerte.
+     * @return Om prisen allerede var godkjent, ble godkjent historisk eller ble gjeldende.
+     * @throws IllegalArgumentException hvis prisen tilhører en annen gjennomføring, eller en ukjent
+     * ID ikke gjelder første pris på en Arena-enkeltplass.
+     * @throws IllegalStateException hvis pris eller priskobling ikke kan godkjennes.
      */
     internal fun lagreOgGodkjennPrisinformasjon(
         deltaker: Deltaker,

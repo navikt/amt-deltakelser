@@ -264,7 +264,6 @@ class EnkeltplassGodkjenningServiceTest {
             "Tiltaksadministrasjon, Overført fra Arena, KOMET",
             "Arena, Overført fra Arena, ARENA",
             "AnnetSystem, Overført fra Arena, ARENA",
-            "Tiltaksadministrasjon, Vanlig endring, ARENA",
         )
         fun `avviser systemgodkjenning uten bekreftet Arena-migrering`(
             system: String,

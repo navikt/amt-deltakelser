@@ -308,7 +308,9 @@ object PrisinfoRepository {
             WHERE 
                 deltaker.id = ?
                 AND prisinfo.status = 'GODKJENT'
-            ORDER BY prisinfo.modified_at, prisinfo.id
+            ORDER BY 
+                prisinfo.modified_at, 
+                prisinfo.id
             """.trimIndent()
 
         return Database.query { session ->

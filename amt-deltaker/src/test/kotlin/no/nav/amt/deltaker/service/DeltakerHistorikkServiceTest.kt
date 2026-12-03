@@ -52,7 +52,6 @@ class DeltakerHistorikkServiceTest {
     private val vurderingRepository = VurderingRepository()
 
     private val deltakerHistorikkService = DeltakerHistorikkService(
-        deltakerRepository,
         deltakerEndringRepository,
         VedtakRepository(),
         forslagRepository,
@@ -330,27 +329,95 @@ class DeltakerHistorikkServiceTest {
         }
 
         @Test
-        fun `Arena-deltaker uten vedtak markerer første godkjenning etter importdato`() {
-            val arenaInnsoktDato = LocalDate.now().minusMonths(6)
+        fun `henter direkte økonomihistorikk uten markering når cutoff mangler`() {
+            // Arrange
             val deltaker = lagDeltakerMedGodkjentPrisinfo(
                 vedtakFattet = null,
-                prisinfoTidspunkter = listOf(34 to arenaInnsoktDato.atStartOfDay().plusDays(1)),
+                prisinfoTidspunkter = listOf(
+                    34 to LocalDateTime.now().minusMinutes(2),
+                    90 to LocalDateTime.now().minusMinutes(1),
+                ),
+                opprettVedtak = false,
+            )
+
+            // Act
+            val historikk = deltakerHistorikkService
+                .hentEnkeltplassOkonomiHistorikk(
+                    deltakerId = deltaker.id,
+                    vedtak = null,
+                ).filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
+
+            // Assert
+            historikk.map { it.okonomiGodkjent.prisinformasjon } shouldBe listOf(
+                Anskaffelse(pris = 34, begrunnelse = "Pris 34"),
+                Anskaffelse(pris = 90, begrunnelse = "Pris 90"),
+            )
+            historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false)
+            historikk.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null)
+        }
+
+        @Test
+        fun `velger siste prisinfo før vedtaket og utelater eldre prisinfo`() {
+            // Arrange
+            val vedtakFattet = LocalDateTime.now()
+            val deltaker = lagDeltakerMedGodkjentPrisinfo(
+                vedtakFattet = vedtakFattet,
+                prisinfoTidspunkter = listOf(
+                    34 to vedtakFattet.minusMinutes(1),
+                    90 to vedtakFattet,
+                    120 to vedtakFattet.plusMinutes(1),
+                ),
+            )
+            val vedtak = VedtakRepository().getForDeltaker(deltaker.id).shouldNotBeNull()
+
+            // Act
+            val historikk = deltakerHistorikkService
+                .hentEnkeltplassOkonomiHistorikk(
+                    deltakerId = deltaker.id,
+                    vedtak = vedtak,
+                ).filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
+
+            // Assert
+            historikk.map { it.okonomiGodkjent.prisinformasjon } shouldBe listOf(
+                Anskaffelse(pris = 90, begrunnelse = "Pris 90"),
+                Anskaffelse(pris = 120, begrunnelse = "Pris 120"),
+            )
+            historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(true, false)
+            historikk.map { it.okonomiGodkjent.vedtak } shouldBe listOf(vedtak, null)
+        }
+
+        @Test
+        fun `Arena uten vedtak markerer første prisinfo ved eller etter importtidspunktet`() {
+            // Arrange
+            val arenaInnsoktDato = LocalDate.now().minusMonths(6)
+            val arenaInnsoktTidspunkt = arenaInnsoktDato.atStartOfDay()
+            val deltaker = lagDeltakerMedGodkjentPrisinfo(
+                vedtakFattet = null,
+                prisinfoTidspunkter = listOf(
+                    34 to arenaInnsoktTidspunkt.minusMinutes(1),
+                    90 to arenaInnsoktTidspunkt,
+                    120 to arenaInnsoktTidspunkt.plusMinutes(1),
+                ),
                 opprettVedtak = false,
                 kilde = Kilde.ARENA,
                 arenaInnsoktDato = arenaInnsoktDato,
             )
 
-            val godkjentPrisinfo = deltakerHistorikkService
-                .getForDeltaker(deltaker)
-                .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
-            val v2Historikk = deltakerHistorikkService
-                .getForDeltaker(deltaker.id)
-                .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
+            // Act
+            val historikk = deltakerHistorikkService
+                .hentEnkeltplassOkonomiHistorikk(
+                    deltakerId = deltaker.id,
+                    vedtak = null,
+                ).filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
 
-            godkjentPrisinfo.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(true)
-            godkjentPrisinfo.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null)
-            v2Historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(true)
-            v2Historikk.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null)
+            // Assert
+            historikk.map { it.okonomiGodkjent.prisinformasjon } shouldBe listOf(
+                Anskaffelse(pris = 34, begrunnelse = "Pris 34"),
+                Anskaffelse(pris = 90, begrunnelse = "Pris 90"),
+                Anskaffelse(pris = 120, begrunnelse = "Pris 120"),
+            )
+            historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false, false)
+            historikk.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null, null)
         }
 
         private fun lagDeltakerMedGodkjentPrisinfo(

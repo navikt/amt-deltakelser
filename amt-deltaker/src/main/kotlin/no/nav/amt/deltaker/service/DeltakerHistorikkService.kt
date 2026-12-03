@@ -4,7 +4,6 @@ import no.nav.amt.deltaker.extensions.skalInkluderesIHistorikk
 import no.nav.amt.deltaker.extensions.toVurderingFraArrangorData
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
-import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
 import no.nav.amt.deltaker.repository.VedtakRepository
@@ -14,15 +13,12 @@ import no.nav.amt.deltaker.tiltaksarrangor.vurdering.VurderingRepository
 import no.nav.amt.deltaker.veileder.InnsokRepository
 import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
-import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.Vedtak
 import no.nav.amt.lib.models.deltaker.extensions.getInnsoktDatoFraImportertDeltaker
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.util.UUID
 
 class DeltakerHistorikkService(
-    private val deltakerRepository: DeltakerRepository,
     private val deltakerEndringRepository: DeltakerEndringRepository,
     private val vedtakRepository: VedtakRepository,
     private val forslagRepository: ForslagRepository,
@@ -48,7 +44,6 @@ class DeltakerHistorikkService(
         deltakerId = deltaker.id,
         inkluderFullHistorikk = inkluderFullHistorikk,
         inkluderEnkeltplassOkonomiHistorikk = deltaker.erEnkeltplass,
-        erArenaDeltaker = deltaker.kilde == Kilde.ARENA,
     )
 
     /**
@@ -64,16 +59,11 @@ class DeltakerHistorikkService(
     fun getForDeltaker(
         deltakerId: UUID,
         inkluderFullHistorikk: Boolean = true,
-    ): List<DeltakerHistorikk> {
-        val erArenaDeltaker = deltakerRepository.get(deltakerId)?.kilde == Kilde.ARENA
-
-        return hentHistorikk(
-            deltakerId = deltakerId,
-            inkluderFullHistorikk = inkluderFullHistorikk,
-            inkluderEnkeltplassOkonomiHistorikk = true,
-            erArenaDeltaker = erArenaDeltaker,
-        )
-    }
+    ): List<DeltakerHistorikk> = hentHistorikk(
+        deltakerId = deltakerId,
+        inkluderFullHistorikk = inkluderFullHistorikk,
+        inkluderEnkeltplassOkonomiHistorikk = true,
+    )
 
     /**
      * Henter kjernehistorikken og eventuelt den utvidede historikken for deltakeren.
@@ -87,7 +77,6 @@ class DeltakerHistorikkService(
         deltakerId: UUID,
         inkluderFullHistorikk: Boolean,
         inkluderEnkeltplassOkonomiHistorikk: Boolean,
-        erArenaDeltaker: Boolean,
     ): List<DeltakerHistorikk> {
         // alltid hent kjernehistorikk
         val kjernehistorikk = kjernehistorikkProviders
@@ -103,8 +92,6 @@ class DeltakerHistorikkService(
                 utvidedeHistorikk + hentEnkeltplassOkonomiHistorikk(
                     deltakerId = deltakerId,
                     vedtak = kjernehistorikk.filterIsInstance<DeltakerHistorikk.Vedtak>().firstOrNull()?.vedtak,
-                    erArenaDeltaker = erArenaDeltaker,
-                    arenaInnsoktTidspunkt = kjernehistorikk.getInnsoktDatoFraImportertDeltaker()?.atStartOfDay(),
                 )
             } else {
                 utvidedeHistorikk
@@ -181,47 +168,45 @@ class DeltakerHistorikkService(
     )
 
     /**
-     * Henter godkjente prisinfoer og markerer førstegodkjenningen i historikken.
+     * Henter godkjente prisinfoer og markerer prisinfoen som utløste vedtaket.
      *
-     * Når vedtak finnes, brukes vedtak.fattet som cutoff. Da markeres den nyeste prisoppføringen
-     * som ligger ved eller før cutoff som førstegodkjenning, og eventuelle eldre oppføringer før
-     * cutoff utelates.
-     *
-     * For Arena-deltakere uten vedtak brukes importert innsøktDato som cutoff. Da markeres den
-     * første prisoppføringen som ligger ved eller etter cutoff som førstegodkjenning.
+     * Den nyeste prisoppføringen som ble endret senest da vedtaket ble fattet, markeres som
+     * førstegangsgodkjenning. Hvis flere prisinfoer ble godkjent før eller samtidig med vedtaket,
+     * utelates de eldre oppføringene. Hvis vedtaket ikke har fattet-tidspunkt, beholdes alle
+     * prisinfoene uten markering.
      *
      * @param deltakerId ID-en til deltakeren
      * @param vedtak det lagrede vedtaket som knyttes til førstegangsgodkjenningen
      * @return Prisinfoer som skal vises i historikken
      */
-    private fun hentEnkeltplassOkonomiHistorikk(
+    internal fun hentEnkeltplassOkonomiHistorikk(
         deltakerId: UUID,
         vedtak: Vedtak?,
-        erArenaDeltaker: Boolean,
-        arenaInnsoktTidspunkt: LocalDateTime?,
     ): List<DeltakerHistorikk> {
         val godkjentePrisinfoer = PrisinfoRepoAdapter.hentGodkjentPrisinfoForHistorikkEldsteForst(deltakerId)
-        val cutoffTidspunkt = vedtak?.fattet ?: if (erArenaDeltaker) arenaInnsoktTidspunkt else null
+        val vedtakFattetTidspunkt = vedtak?.fattet
 
-        val forsteGodkjenningPrisinfo = when {
-            cutoffTidspunkt == null -> null
-            vedtak != null -> godkjentePrisinfoer.lastOrNull { it.sistEndret <= cutoffTidspunkt }
-            else -> godkjentePrisinfoer.firstOrNull { it.sistEndret >= cutoffTidspunkt }
+        // Prisinfoene kommer eldste først, så den siste før vedtaket utløste vedtaket.
+        // MERK: Flere godkjente prisinfoer før hovedvedtak er edge-case som krever
+        // innsats for å fremprovosere.
+        val (prisinfoerForVedtak, prisinfoerEtterVedtak) = godkjentePrisinfoer.partition { prisinfo ->
+            vedtakFattetTidspunkt?.let { prisinfo.sistEndret <= it } ?: false
         }
 
-        val prisinfoerForHistorikk = if (vedtak != null && forsteGodkjenningPrisinfo != null) {
-            val indeksForForsteGodkjenning = godkjentePrisinfoer.indexOf(forsteGodkjenningPrisinfo)
-            listOf(forsteGodkjenningPrisinfo) + godkjentePrisinfoer.drop(indeksForForsteGodkjenning + 1)
+        // Hvis flere godkjenninger ligger før vedtaket, viser vi bare den siste fordi den utløste vedtaket.
+        val prisinfoerForHistorikk = if (prisinfoerForVedtak.size > 1) {
+            listOf(prisinfoerForVedtak.last()) + prisinfoerEtterVedtak
         } else {
             godkjentePrisinfoer
         }
 
-        return prisinfoerForHistorikk.map { prisinformasjon ->
-            val erForsteGodkjenning = prisinformasjon == forsteGodkjenningPrisinfo
+        // Hvis en prisinfo utløste vedtaket, ligger den først i listen og får markeringen.
+        return prisinfoerForHistorikk.mapIndexed { index, prisinformasjon ->
+            val erForsteGodkjenning = prisinfoerForVedtak.isNotEmpty() && index == 0
             DeltakerHistorikk.EnkeltplassOkonomiGodkjent(
                 prisinformasjon.copy(
                     erForsteGodkjenning = erForsteGodkjenning,
-                    vedtak = vedtak?.takeIf { erForsteGodkjenning },
+                    vedtak = if (erForsteGodkjenning) vedtak else null,
                 ),
             )
         }

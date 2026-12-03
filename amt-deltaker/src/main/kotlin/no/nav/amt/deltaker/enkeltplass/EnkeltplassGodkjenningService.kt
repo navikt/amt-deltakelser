@@ -95,7 +95,7 @@ class EnkeltplassGodkjenningService(
                 besluttetAv = besluttetAv,
             )
 
-            is HendelseAgent.System -> behandleArenaPrisinformasjon(
+            is HendelseAgent.System -> behandleForstePrisinformasjonForImportertArenaDeltaker(
                 deltaker = deltaker,
                 payload = payload,
             )
@@ -112,16 +112,13 @@ class EnkeltplassGodkjenningService(
         behandler: NavAnsatt,
         behandlerEnhet: NavEnhet,
     ) {
-        val begrunnelse = requireNotNull(payload.behandletBegrunnelse) {
-            "Fant ikke begrunnelse for prisinfo ${payload.totrinnskontrollId}"
-        }
         distribuerEndringService.produceHendelse(
             deltaker = deltaker,
             navAnsatt = behandler,
             enhet = behandlerEnhet,
             endring = HendelseType.EnkeltplassGodkjennPrisendring(
                 prisinfo = prisinformasjon,
-                begrunnelse = begrunnelse,
+                begrunnelse = payload.behandletBegrunnelse,
             ),
         )
     }
@@ -176,8 +173,7 @@ class EnkeltplassGodkjenningService(
         )
 
         if (deltaker.status.type == DeltakerStatus.Type.SOKT_INN && deltaker.kilde != Kilde.ARENA) {
-            // DeltakerService starter transaksjonen. Databaseendringene i beforeUpsert
-            // lagres sammen med deltakeroppdateringen, eller rulles tilbake hvis noe feiler.
+            // denne løypa trigger hovedvedtak
             deltakerService.upsertAndProduceDeltakerConditionally(
                 deltaker = deltaker,
                 beforeUpsert = { deltakerForGodkjenning ->
@@ -211,6 +207,7 @@ class EnkeltplassGodkjenningService(
                 },
             )
         } else {
+            // denne løypa trigger endringsvedtak
             Database.transaction {
                 if (lagreOgGodkjennPrisinformasjon() == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) {
                     publiserPrisendringshendelse(
@@ -228,7 +225,7 @@ class EnkeltplassGodkjenningService(
     /**
      * Håndterer systemgodkjenning for bekreftet Arena-migrering uten vedtak eller statusendring.
      */
-    private suspend fun behandleArenaPrisinformasjon(
+    private suspend fun behandleForstePrisinformasjonForImportertArenaDeltaker(
         deltaker: Deltaker,
         payload: EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload,
     ) {
@@ -275,11 +272,7 @@ internal fun EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload.harArena
         is HendelseAgent.NavAnsatt -> return false
     }
 
-    // Denne sjekken er litt skjør
-    return system == TILTAKSADMINISTRASJON_SYSTEM &&
-        behandletBegrunnelse == ARENA_MIGRERING_BEGRUNNELSE &&
-        behandletAv is HendelseAgent.NavAnsatt
+    return system == TILTAKSADMINISTRASJON_SYSTEM && behandletAv is HendelseAgent.NavAnsatt
 }
 
 private const val TILTAKSADMINISTRASJON_SYSTEM = "Tiltaksadministrasjon"
-private const val ARENA_MIGRERING_BEGRUNNELSE = "Overført fra Arena"
