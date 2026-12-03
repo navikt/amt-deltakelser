@@ -42,6 +42,12 @@ object PrisinfoRepoAdapter {
         GJELDENDE_PRIS_GODKJENT,
     }
 
+    /**
+     * Henter prisinfo for alle roller for gjennomføringen.
+     *
+     * @param gjennomforingId ID-en til gjennomføringen.
+     * @return Prisinfo per rolle, konvertert til DTO.
+     */
     fun hentPrisinfoMap(gjennomforingId: UUID): Map<PrisinfoDbo.Rolle, PrisinformasjonDto> = PrisinfoRepository
         .hentPrisinfoMap(gjennomforingId)
         .mapValues { (_, prisinfo) -> prisinfo.hentBelopOgKonverterTilDto() }
@@ -138,12 +144,7 @@ object PrisinfoRepoAdapter {
         }
 
         PrisinfoBelopRepository.deleteForPrisinfo(faktiskPrisinfoId)
-        if (prisinformasjon is Tilskudd) {
-            PrisinfoBelopRepository.lagrePrisinfoBelop(
-                prisinformasjonId = faktiskPrisinfoId,
-                belop = prisinformasjon.toPriskomponentSet(),
-            )
-        }
+        lagreTilskuddsbelop(faktiskPrisinfoId, prisinformasjon)
 
         return faktiskPrisinfoId
     }
@@ -181,12 +182,10 @@ object PrisinfoRepoAdapter {
             rolle = PrisinfoDbo.Rolle.ENDRING,
         )
 
-        if (prisinformasjon is Tilskudd) {
-            PrisinfoBelopRepository.lagrePrisinfoBelop(
-                prisinformasjonId = nyPrisinfoId,
-                belop = prisinformasjon.toPriskomponentSet(),
-            )
-        }
+        lagreTilskuddsbelop(
+            prisinfoId = nyPrisinfoId,
+            prisinformasjon = prisinformasjon,
+        )
 
         return nyPrisinfoId
     }
@@ -280,7 +279,9 @@ object PrisinfoRepoAdapter {
                 rolle = PrisinfoDbo.Rolle.GJELDENDE,
             )
 
-        return eksisterendePrisinfo?.utenBegrunnelse()?.sanitize() == endringRequest.prisinfo.utenBegrunnelse().sanitize()
+        return eksisterendePrisinfo
+            ?.utenBegrunnelse()
+            ?.sanitize() == endringRequest.prisinfo.utenBegrunnelse().sanitize()
     }
 
     /**
@@ -365,12 +366,7 @@ object PrisinfoRepoAdapter {
         )
         // Fjern gamle komponenter også når pristypen har endret seg fra Tilskudd.
         PrisinfoBelopRepository.deleteForPrisinfo(prisinfoId = prisinformasjonId)
-        if (prisinformasjon is Tilskudd) {
-            PrisinfoBelopRepository.lagrePrisinfoBelop(
-                prisinformasjonId = prisinformasjonId,
-                belop = prisinformasjon.toPriskomponentSet(),
-            )
-        }
+        lagreTilskuddsbelop(prisinformasjonId, prisinformasjon)
         // Opprett bare første Arena-kobling. Lagring av kjente ID-er endrer aldri hvilken pris som er aktiv.
         if (eksisterende == null) {
             PrisinfoGjennomforingLinkRepository.opprettForsteEndring(
@@ -427,6 +423,19 @@ object PrisinfoRepoAdapter {
         return true
     }
 
+    private fun lagreTilskuddsbelop(
+        prisinfoId: UUID,
+        prisinformasjon: PrisinformasjonDto,
+    ) {
+        if (prisinformasjon !is Tilskudd) return
+
+        PrisinfoBelopRepository.lagrePrisinfoBelop(
+            prisinformasjonId = prisinfoId,
+            belop = prisinformasjon.toPriskomponentSet(),
+        )
+    }
+
+    /** Fjerner begrunnelsen før prisinnhold sammenlignes. */
     private fun PrisinformasjonDto.utenBegrunnelse(): PrisinformasjonDto = when (this) {
         is Anskaffelse -> copy(begrunnelse = null)
         is Tilskudd -> copy(begrunnelse = null)
