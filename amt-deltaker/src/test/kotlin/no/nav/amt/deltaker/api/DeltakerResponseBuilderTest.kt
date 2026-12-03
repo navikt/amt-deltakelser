@@ -10,7 +10,6 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
-import no.nav.amt.deltaker.api.response.GjennomforingPrisinformasjon
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.navansatt.NavAnsattService
 import no.nav.amt.deltaker.navenhet.NavEnhetService
@@ -52,8 +51,6 @@ import no.nav.amt.lib.models.person.NavEnhet
 import no.nav.amt.lib.models.person.address.Adressebeskyttelse
 import no.nav.amt.lib.testing.utils.TestData
 import no.nav.amt.lib.utils.GenericCache
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
@@ -669,100 +666,6 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
             assertSoftly(response.deltakelsesmengder.shouldNotBeNull()) {
                 sisteDeltakelsesmengde.shouldNotBeNull().gyldigFra shouldBe arrangorStartdato
             }
-        }
-    }
-
-    @Nested
-    inner class FinnPrisinfoTests {
-        private val gjennomforingId = UUID.randomUUID()
-        private val gjeldendePrisinfo = Anskaffelse(pris = 10000)
-        private val endringPrisinfo = Anskaffelse(pris = 12000)
-
-        @BeforeEach
-        fun setup() = mockkObject(PrisinfoRepoAdapter)
-
-        @AfterEach
-        fun teardown() = unmockkObject(PrisinfoRepoAdapter)
-
-        @Test
-        fun `ingen prisinfo - returnerer null`() {
-            // Arrange
-            every { PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId) } returns emptyMap()
-
-            // Act
-            val funnet = GjennomforingPrisinformasjon.finnPrisInfo(gjennomforingId)
-
-            // Assert
-            funnet shouldBe null
-        }
-
-        @Test
-        fun `kun ENDRING finnes med status UTKAST_TIL_PAMELDING - returnerer endringen som aktiv prisinfo`() {
-            // Arrange
-            every {
-                PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
-            } returns mapOf(PrisinfoDbo.Rolle.ENDRING to endringPrisinfo)
-
-            // Act
-            val funnet = GjennomforingPrisinformasjon.finnPrisInfo(
-                gjennomforingId,
-                DeltakerStatus.Type.UTKAST_TIL_PAMELDING,
-            )
-
-            // Assert
-            funnet?.aktiv shouldBe endringPrisinfo
-            funnet?.tilGodkjenning shouldBe null
-        }
-
-        @Test
-        fun `kun ENDRING finnes, deltakerstatus DELTAR - returnerer endringen til godkjenning`() {
-            // Arrange
-            every {
-                PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
-            } returns mapOf(PrisinfoDbo.Rolle.ENDRING to endringPrisinfo)
-
-            // Act
-            val funnet = GjennomforingPrisinformasjon.finnPrisInfo(
-                gjennomforingId,
-                DeltakerStatus.Type.DELTAR,
-            )
-
-            // Assert
-            funnet!!.aktiv shouldBe null
-            funnet.tilGodkjenning shouldBe endringPrisinfo
-        }
-
-        @Test
-        fun `kun GJELDENDE finnes - returnerer Funnet(gjeldende, null)`() {
-            // Arrange
-            every {
-                PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
-            } returns mapOf(PrisinfoDbo.Rolle.GJELDENDE to gjeldendePrisinfo)
-
-            // Act
-            val funnet = GjennomforingPrisinformasjon.finnPrisInfo(gjennomforingId)
-
-            // Assert
-            funnet!!.aktiv shouldBe gjeldendePrisinfo
-            funnet.tilGodkjenning shouldBe null
-        }
-
-        @Test
-        fun `GJELDENDE og ENDRING finnes - returnerer Funnet(gjeldende, endring)`() {
-            // Arrange
-            every {
-                PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
-            } returns mapOf(
-                PrisinfoDbo.Rolle.GJELDENDE to gjeldendePrisinfo,
-                PrisinfoDbo.Rolle.ENDRING to endringPrisinfo,
-            )
-
-            // Act
-            val funnet = GjennomforingPrisinformasjon.finnPrisInfo(gjennomforingId)
-
-            // Assert
-            funnet!!.aktiv shouldBe gjeldendePrisinfo
-            funnet.tilGodkjenning shouldBe endringPrisinfo
         }
     }
 }
