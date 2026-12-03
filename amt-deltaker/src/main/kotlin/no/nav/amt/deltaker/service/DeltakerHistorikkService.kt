@@ -170,10 +170,7 @@ class DeltakerHistorikkService(
     /**
      * Henter godkjente prisinfoer og markerer prisinfoen som utløste vedtaket.
      *
-     * Den nyeste prisoppføringen som ble endret senest da vedtaket ble fattet, markeres som
-     * førstegangsgodkjenning. Hvis flere prisinfoer ble godkjent før eller samtidig med vedtaket,
-     * utelates de eldre oppføringene. Hvis vedtaket ikke har fattet-tidspunkt, beholdes alle
-     * prisinfoene uten markering.
+     * Bygging og filtrering utføres av [EnkeltplassOkonomiHistorikkBygger].
      *
      * @param deltakerId ID-en til deltakeren
      * @param vedtak det lagrede vedtaket som knyttes til førstegangsgodkjenningen
@@ -184,31 +181,9 @@ class DeltakerHistorikkService(
         vedtak: Vedtak?,
     ): List<DeltakerHistorikk> {
         val godkjentePrisinfoer = PrisinfoRepoAdapter.hentGodkjentPrisinfoForHistorikkEldsteForst(deltakerId)
-        val vedtakFattetTidspunkt = vedtak?.fattet
-
-        // Prisinfoene kommer eldste først, så den siste før vedtaket utløste vedtaket.
-        // MERK: Flere godkjente prisinfoer før hovedvedtak er edge-case som krever
-        // innsats for å fremprovosere.
-        val (prisinfoerForVedtak, prisinfoerEtterVedtak) = godkjentePrisinfoer.partition { prisinfo ->
-            vedtakFattetTidspunkt?.let { prisinfo.sistEndret <= it } ?: false
-        }
-
-        // Hvis flere godkjenninger ligger før vedtaket, viser vi bare den siste fordi den utløste vedtaket.
-        val prisinfoerForHistorikk = if (prisinfoerForVedtak.size > 1) {
-            listOf(prisinfoerForVedtak.last()) + prisinfoerEtterVedtak
-        } else {
-            godkjentePrisinfoer
-        }
-
-        // Hvis en prisinfo utløste vedtaket, ligger den først i listen og får markeringen.
-        return prisinfoerForHistorikk.mapIndexed { index, prisinformasjon ->
-            val erForsteGodkjenning = prisinfoerForVedtak.isNotEmpty() && index == 0
-            DeltakerHistorikk.EnkeltplassOkonomiGodkjent(
-                prisinformasjon.copy(
-                    erForsteGodkjenning = erForsteGodkjenning,
-                    vedtak = if (erForsteGodkjenning) vedtak else null,
-                ),
-            )
-        }
+        return EnkeltplassOkonomiHistorikkBygger.bygg(
+            godkjentePrisinfoer = godkjentePrisinfoer,
+            vedtak = vedtak,
+        )
     }
 }
