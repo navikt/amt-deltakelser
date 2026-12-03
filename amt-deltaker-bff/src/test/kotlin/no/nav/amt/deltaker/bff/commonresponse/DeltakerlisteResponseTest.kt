@@ -110,7 +110,6 @@ class DeltakerlisteResponseTest {
 
         val response = DeltakerlisteResponse(model)
 
-        response.arrangorNavn shouldBe "Ukjent arrangør"
         response.arrangor shouldBe null
     }
 
@@ -122,7 +121,6 @@ class DeltakerlisteResponseTest {
 
         val response = DeltakerlisteResponse(model)
 
-        response.arrangorNavn shouldBe "Test Arrangør AS"
         response.arrangor shouldBe ArrangorResponse(
             navn = "Test Arrangør AS",
             organisasjonsnummer = "987654321",
