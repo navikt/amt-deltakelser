@@ -246,9 +246,7 @@ object PrisinfoRepoAdapter {
         return prisinformasjonId
     }
 
-    /**
-     * Henter tilskuddsbeløp der det er relevant (databasekall) og konverterer til DTO.
-     */
+    /** Henter tilskuddsbeløp separat før konvertering til DTO. */
     private fun PrisinfoDbo.hentBelopOgKonverterTilDto(): PrisinformasjonDto = toPrisinformasjonDto(
         if (prisinfoJsonSubtype == TILSKUDD_SUB_TYPE) {
             PrisinfoBelopRepository.hentPrisinfoBelop(id)
@@ -286,19 +284,12 @@ object PrisinfoRepoAdapter {
     }
 
     /**
-     * Lagrer prisinnhold og godkjenning i transaksjonen som eies av kallstedet.
-     * En allerede godkjent pris endres ikke. Historiske priser godkjennes uten å flytte aktive koblinger.
+     * Lagrer og godkjenner prisinfo i transaksjonen som eies av kallstedet.
+     * Allerede godkjente priser endres ikke, og historiske godkjenninger flytter ikke aktive koblinger.
      *
-     * @param deltaker Deltakeren som eier gjennomføringen prisen skal tilhøre.
-     * @param prisinformasjonId Pris-ID-en fra totrinnskontrollen.
-     * @param prisinformasjon Prisinnholdet fra godkjenningshendelsen.
-     * @param begrunnelse Behandlingsbegrunnelsen som skal lagres.
-     * @param godkjentAv Nav-ansatt som skal registreres som godkjenner.
-     * @param godkjentAvEnhet Enheten som godkjenneren representerte.
-     * @return Om prisen allerede var godkjent, ble godkjent historisk eller ble gjeldende.
      * @throws IllegalArgumentException hvis prisen tilhører en annen gjennomføring, eller en ukjent
-     * ID ikke gjelder første pris på en Arena-enkeltplass.
-     * @throws IllegalStateException hvis pris eller priskobling ikke kan godkjennes.
+     * pris-ID ikke gjelder første pris på en Arena-enkeltplass.
+     * @throws IllegalStateException hvis prisen eller koblingen ikke kan godkjennes.
      */
     internal fun lagreOgGodkjennPrisinformasjon(
         deltaker: Deltaker,
@@ -331,18 +322,14 @@ object PrisinfoRepoAdapter {
     }
 
     /**
-     * Erstatter prisinnhold før godkjenning, uten å flytte aktive koblinger for kjente pris-ID-er.
-     * En ukjent ID tillates bare som første pris på en Arena-enkeltplass og kobles da som ENDRING.
-     * Kalleren må eie samme transaksjon for prislagring, godkjenning og tilhørende databaseendringer.
+     * Erstatter prisinnhold uten å flytte aktive koblinger for kjente pris-ID-er.
+     * Ukjent ID godtas bare for første pris på en Arena-enkeltplass.
+     * Kalleren eier transaksjonen som omfatter lagring og godkjenning.
      *
-     * @param deltaker Deltakeren som bestemmer gjennomføring og om første Arena-pris kan opprettes.
-     * @param prisinformasjonId Pris-ID-en fra godkjenningshendelsens totrinnskontroll.
-     * @param prisinformasjon Prisinnholdet som skal erstatte tidligere innhold før godkjenning.
-     * @param begrunnelse Behandlingsbegrunnelsen som skal lagres, eller `null` hvis den mangler.
      * @return `false` hvis prisen allerede er GODKJENT og derfor ikke endres, ellers `true` etter lagring.
-     * @throws IllegalArgumentException hvis prisen tilhører en annen gjennomføring, eller en ukjent
-     * ID ikke gjelder første pris på en Arena-enkeltplass.
-     * @throws IllegalStateException hvis første Arena-pris kolliderer med en eksisterende priskobling.
+     * @throws IllegalArgumentException hvis prisen tilhører en annen gjennomføring, eller ukjent ID ikke
+     * kan opprettes som første Arena-pris.
+     * @throws IllegalStateException hvis første Arena-pris kolliderer med en eksisterende kobling.
      */
     internal fun lagrePrisinfoForGodkjenning(
         deltaker: Deltaker,
@@ -395,17 +382,13 @@ object PrisinfoRepoAdapter {
     }
 
     /**
-     * Setter GODKJENT og lagrer Nav-ansatt og enhet, også for historiske priser og Arena-import.
-     * Bare aktiv ENDRING erstatter GJELDENDE. Kalleren må eie transaksjonen for hele godkjenningen.
+     * Godkjenner prisinfo. Bare aktiv ENDRING flyttes til GJELDENDE.
+     * Kalleren må eie transaksjonen for hele godkjenningen.
      *
-     * @param gjennomforingId Gjennomføringen som prisen må tilhøre.
-     * @param prisinformasjonId Prisen som skal godkjennes.
-     * @param godkjentAv ID-en til Nav-ansatt som godkjente prisen.
-     * @param godkjentAvEnhet ID-en til enheten som godkjenneren representerte.
-     * @return `true` hvis aktiv ENDRING ble GJELDENDE, ellers `false` selv om prisen ble godkjent.
-     * @throws IllegalStateException hvis prisinfoen ikke finnes for gjennomføringen
+     * @return `true` hvis aktiv ENDRING ble GJELDENDE.
+     * @throws IllegalStateException hvis prisinfoen ikke finnes for gjennomføringen.
      */
-    private fun godkjennOkonomi(
+    internal fun godkjennOkonomi(
         gjennomforingId: UUID,
         prisinformasjonId: UUID,
         godkjentAv: UUID,
