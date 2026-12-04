@@ -2,11 +2,9 @@ package no.nav.amt.deltaker.enkeltplass
 
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
 import no.nav.amt.deltaker.repository.DeltakerRepository
-import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.PrisinfoRepository
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo.TotrinnskontrollStatus
 import no.nav.amt.lib.utils.database.Database
-import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import org.slf4j.LoggerFactory
 import java.util.UUID
 
@@ -16,14 +14,10 @@ import java.util.UUID
  *
  * @param deltakerRepository Henter deltakeren som godkjent prisinformasjon tilhører.
  * @param godkjenningService Håndterer manuelle godkjenninger og Arena-import med tilhørende sideeffekter.
- * @param gjennomforingRepository Henter tiltakstypen før Arena-import vurderes.
- * @param unleashToggle Bruker samme tiltakstypefilter som innlesingen av Arena-deltakere.
  */
 class EnkeltplassHendelseService(
     private val deltakerRepository: DeltakerRepository,
     private val godkjenningService: EnkeltplassGodkjenningService,
-    private val gjennomforingRepository: GjennomforingRepository,
-    private val unleashToggle: CommonUnleashToggle,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -31,21 +25,10 @@ class EnkeltplassHendelseService(
      * Oppdaterer status for ikke-godkjente hendelser.
      * Når hendelsen er godkjent, delegeres lagring av pris og godkjenner til godkjenningstjenesten.
      * Godkjenningshendelser krever at enkeltplassdeltakeren finnes for gjennomføringen.
-     * Arena-import stoppes før deltakeroppslag hvis innlesing er slått av for tiltakstypen.
      *
      * @param hendelse Status- eller godkjenningshendelsen som skal behandles.
      */
     suspend fun behandleHendelse(hendelse: EnkeltplassHendelseV1) {
-        if (hendelse is EnkeltplassHendelseV1.PrisinformasjonGodkjent) {
-            val gjennomforing = gjennomforingRepository.get(id = hendelse.gjennomforingId)
-                ?: throw IllegalStateException("Gjennomføring ${hendelse.gjennomforingId} ikke mottatt fra Mulighetsrommet ennå")
-
-            if (!unleashToggle.skalLeseArenaDataForTiltakstype(tiltakskode = gjennomforing.tiltakstype.tiltakskode)) {
-                log.info("Hopper over Arena-prisimport {} fordi innlesing er deaktivert for tiltakstypen", hendelse.hendelseId)
-                return
-            }
-        }
-
         when (hendelse) {
             is EnkeltplassHendelseV1.PrisinformasjonTilBehandling -> oppdaterStatus(
                 hendelse = hendelse,

@@ -443,8 +443,6 @@ fun Application.module() {
     val enkeltplassHendelseService = EnkeltplassHendelseService(
         deltakerRepository = deltakerRepository,
         godkjenningService = enkeltplassGodkjenningService,
-        gjennomforingRepository = gjennomforingRepository,
-        unleashToggle = unleashToggle,
     )
 
     val pameldingService = PameldingService(

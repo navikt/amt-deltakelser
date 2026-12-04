@@ -1,6 +1,5 @@
 package no.nav.amt.deltaker.enkeltplass
 
-import io.getunleash.Unleash
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -15,19 +14,15 @@ import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.Enkeltp
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.HendelseAgent
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.Prisinformasjon
 import no.nav.amt.deltaker.repository.DeltakerRepository
-import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
 import no.nav.amt.deltaker.repository.PrisinfoRepository
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo.TotrinnskontrollStatus
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltaker
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerliste
-import no.nav.amt.deltaker.utils.data.TestData.lagTiltakstype
 import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltakerliste.GjennomforingType
-import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.utils.database.Database
-import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -41,23 +36,18 @@ import java.util.UUID
 class EnkeltplassPrisinformasjonServiceTest {
     private val deltakerRepository = mockk<DeltakerRepository>()
     private val godkjenningService = mockk<EnkeltplassGodkjenningService>(relaxed = true)
-    private val gjennomforingRepository = mockk<GjennomforingRepository>()
-    private val unleashClient = mockk<Unleash>()
     private val gjennomforingId = UUID.randomUUID()
     private val prisinfoId = UUID.randomUUID()
     private var deltaker = lagDeltaker(
         gjennomforing = lagDeltakerliste(
             id = gjennomforingId,
             gjennomforingstype = GjennomforingType.Enkeltplass,
-            tiltakstype = lagTiltakstype(tiltakskode = Tiltakskode.ENKELTPLASS_ARBEIDSMARKEDSOPPLAERING),
         ),
         kilde = Kilde.ARENA,
     )
     private val service = EnkeltplassHendelseService(
         deltakerRepository = deltakerRepository,
         godkjenningService = godkjenningService,
-        gjennomforingRepository = gjennomforingRepository,
-        unleashToggle = CommonUnleashToggle(unleashClient = unleashClient),
     )
 
     @BeforeEach
@@ -74,9 +64,7 @@ class EnkeltplassPrisinformasjonServiceTest {
             anskaffelsePris = 12000,
         )
         every { PrisinfoRepository.oppdaterStatusSomIkkeErGodkjent(prisinformasjonId = any(), status = any()) } returns 1
-        every { unleashClient.isEnabled(CommonUnleashToggle.LES_ARENA_DELTAKERE) } returns true
         every { deltakerRepository.getEnkeltplassdeltakerOrThrow(gjennomforingId = gjennomforingId) } returns deltaker
-        every { gjennomforingRepository.get(id = gjennomforingId) } returns deltaker.gjennomforing
     }
 
     @AfterEach
@@ -124,7 +112,6 @@ class EnkeltplassPrisinformasjonServiceTest {
             // Arrange
             deltaker = deltaker.copy(kilde = kilde)
             every { deltakerRepository.getEnkeltplassdeltakerOrThrow(gjennomforingId = gjennomforingId) } returns deltaker
-            every { unleashClient.isEnabled(CommonUnleashToggle.LES_ARENA_DELTAKERE) } returns true
             val innkommende = hendelse() as EnkeltplassHendelseV1.PrisinformasjonGodkjent
 
             // Act
@@ -132,22 +119,6 @@ class EnkeltplassPrisinformasjonServiceTest {
 
             // Assert
             coVerify(exactly = 1) { godkjenningService.godkjennPrisinformasjon(deltaker = deltaker, payload = innkommende) }
-            verify(exactly = 1) { gjennomforingRepository.get(id = gjennomforingId) }
-        }
-
-        @Test
-        fun `godkjenning hoppes over når tiltakstypen er filtrert bort`() = runTest {
-            // Arrange
-            every { unleashClient.isEnabled(CommonUnleashToggle.LES_ARENA_DELTAKERE) } returns false
-
-            // Act
-            service.behandleHendelse(hendelse())
-
-            // Assert
-            verify(exactly = 1) { gjennomforingRepository.get(id = gjennomforingId) }
-            verify(exactly = 1) { unleashClient.isEnabled(CommonUnleashToggle.LES_ARENA_DELTAKERE) }
-            verify(exactly = 0) { deltakerRepository.getEnkeltplassdeltakerOrThrow(gjennomforingId = any()) }
-            coVerify(exactly = 0) { godkjenningService.godkjennPrisinformasjon(deltaker = any(), payload = any()) }
         }
 
         @Test
@@ -160,7 +131,6 @@ class EnkeltplassPrisinformasjonServiceTest {
 
             // Assert
             coVerify(exactly = 1) { godkjenningService.godkjennPrisinformasjon(deltaker = deltaker, payload = innkommende) }
-            verify(exactly = 0) { gjennomforingRepository.get(id = any()) }
         }
 
         @Test

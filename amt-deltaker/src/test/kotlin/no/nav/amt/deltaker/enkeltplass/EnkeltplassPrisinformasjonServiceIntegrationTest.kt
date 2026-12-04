@@ -5,7 +5,6 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.mockk.coEvery
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
@@ -71,8 +70,6 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
                 distribuerEndringService = distribuerEndringService,
                 navAnsattService = navAnsattService,
             ),
-            gjennomforingRepository = gjennomforingRepository,
-            unleashToggle = unleashToggle,
         )
     }
 
@@ -83,7 +80,6 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
         TestRepository.insert(navAnsatt = godkjenner)
         coEvery { navAnsattService.hentNavAnsattOgEnhet(navIdent = behandler.navIdent) } returns (behandler to behandlerEnhet)
         coEvery { navAnsattService.hentNavAnsattOgEnhet(navIdent = godkjenner.navIdent) } returns (godkjenner to godkjennerEnhet)
-        every { unleashToggle.skalLeseArenaDataForTiltakstype(tiltakskode = any()) } returns true
     }
 
     @Nested
