@@ -185,7 +185,6 @@ object PrisinfoRepository {
     /**
      * Setter GODKJENT med Nav-ansatt og enhet og oppdaterer en eventuell tidligere lagret godkjenner.
      * Kalleren avgjør om en gjentatt godkjenningshendelse skal behandles.
-     * Må inngå i kallerens transaksjon sammen med øvrige godkjenningsendringer.
      *
      * @param gjennomforingId Gjennomføringen som prisen må tilhøre.
      * @param prisinformasjonId Prisen som skal settes til GODKJENT.

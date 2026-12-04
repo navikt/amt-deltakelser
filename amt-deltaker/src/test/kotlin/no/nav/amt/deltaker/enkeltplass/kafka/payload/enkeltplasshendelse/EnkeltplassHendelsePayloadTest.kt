@@ -214,10 +214,10 @@ class EnkeltplassHendelsePayloadTest {
     }
 
     @Test
-    fun `avviser arrangør som agent`() {
+    fun `avviser ukjent agenttype`() {
         val json = hendelseJson(
             "PrisinformasjonReturnert",
-            besluttetPayloadJson(besluttetAv = """{ "type": "ARRANGOR" }"""),
+            besluttetPayloadJson(besluttetAv = """{ "type": "UKJENT" }"""),
         )
 
         shouldThrow<InvalidTypeIdException> {
