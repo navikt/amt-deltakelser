@@ -18,8 +18,16 @@ object PrisinfoGjennomforingLinkRepository {
             session.update(
                 queryOf(
                     """
-                    INSERT INTO prisinformasjon_gjennomforing_link (gjennomforing_id, prisinformasjon_id, rolle)
-                    VALUES (?, ?, 'GJELDENDE')
+                    INSERT INTO prisinformasjon_gjennomforing_link (
+                        gjennomforing_id, 
+                        prisinformasjon_id, 
+                        rolle
+                    )
+                    VALUES (
+                        ?, 
+                        ?, 
+                        'GJELDENDE'
+                    )
                     ON CONFLICT (gjennomforing_id, rolle) DO NOTHING
                     """.trimIndent(),
                     gjennomforingId,
@@ -38,8 +46,16 @@ object PrisinfoGjennomforingLinkRepository {
             session.update(
                 queryOf(
                     """
-                    INSERT INTO prisinformasjon_gjennomforing_link (gjennomforing_id, prisinformasjon_id, rolle)
-                    VALUES (?, ?, ?)
+                    INSERT INTO prisinformasjon_gjennomforing_link (
+                        gjennomforing_id, 
+                        prisinformasjon_id, 
+                        rolle
+                    )
+                    VALUES (
+                        ?, 
+                        ?, 
+                        ?
+                    )
                     ON CONFLICT (gjennomforing_id, rolle)
                     DO UPDATE 
                     SET 
@@ -60,7 +76,9 @@ object PrisinfoGjennomforingLinkRepository {
                 """
                 SELECT prisinformasjon_id 
                 FROM prisinformasjon_gjennomforing_link
-                WHERE gjennomforing_id = ? AND rolle = ?
+                WHERE 
+                    gjennomforing_id = ? 
+                    AND rolle = ?
                 """.trimIndent(),
                 gjennomforingId,
                 PrisinfoDbo.Rolle.ENDRING.name,
