@@ -158,6 +158,90 @@ class PrisinfoGjennomforingLinkRepositoryTest {
     }
 
     @Nested
+    inner class OpprettForsteEndringTests {
+        @Test
+        fun `oppretter ENDRING når ingen kobling finnes`() {
+            // Arrange
+            TestRepository.insert(gjennomforingInTest)
+            val arenaPrisinfo = lagPrisinfoInsertDbo()
+            PrisinfoRepository.upsertPrisinfo(arenaPrisinfo)
+
+            // Act
+            PrisinfoGjennomforingLinkRepository.opprettForsteEndring(
+                gjennomforingId = gjennomforingInTest.id,
+                prisinformasjonId = arenaPrisinfo.id,
+            )
+
+            // Assert
+            hentPrisinfoId(
+                gjennomforingId = gjennomforingInTest.id,
+                rolle = PrisinfoDbo.Rolle.ENDRING,
+            ) shouldBe arenaPrisinfo.id
+        }
+
+        @Test
+        fun `oppretter ikke ENDRING når GJELDENDE allerede finnes`() {
+            // Arrange
+            TestRepository.insert(gjennomforingInTest)
+            val gjeldendePrisinfo = lagPrisinfoInsertDbo().copy(
+                status = PrisinfoDbo.TotrinnskontrollStatus.GODKJENT,
+            )
+            val arenaPrisinfo = lagPrisinfoInsertDbo()
+            PrisinfoRepository.upsertPrisinfo(gjeldendePrisinfo)
+            PrisinfoRepository.upsertPrisinfo(arenaPrisinfo)
+            PrisinfoGjennomforingLinkRepository.upsert(
+                gjennomforingId = gjennomforingInTest.id,
+                prisinformasjonId = gjeldendePrisinfo.id,
+                rolle = PrisinfoDbo.Rolle.GJELDENDE,
+            )
+
+            // Act
+            PrisinfoGjennomforingLinkRepository.opprettForsteEndring(
+                gjennomforingId = gjennomforingInTest.id,
+                prisinformasjonId = arenaPrisinfo.id,
+            )
+
+            // Assert
+            hentPrisinfoId(
+                gjennomforingId = gjennomforingInTest.id,
+                rolle = PrisinfoDbo.Rolle.GJELDENDE,
+            ) shouldBe gjeldendePrisinfo.id
+
+            hentPrisinfoId(
+                gjennomforingId = gjennomforingInTest.id,
+                rolle = PrisinfoDbo.Rolle.ENDRING,
+            ) shouldBe null
+        }
+
+        @Test
+        fun `beholder eksisterende ENDRING`() {
+            // Arrange
+            TestRepository.insert(gjennomforingInTest)
+            val lokalEndring = lagPrisinfoInsertDbo()
+            val arenaPrisinfo = lagPrisinfoInsertDbo()
+            PrisinfoRepository.upsertPrisinfo(lokalEndring)
+            PrisinfoRepository.upsertPrisinfo(arenaPrisinfo)
+            PrisinfoGjennomforingLinkRepository.upsert(
+                gjennomforingId = gjennomforingInTest.id,
+                prisinformasjonId = lokalEndring.id,
+                rolle = PrisinfoDbo.Rolle.ENDRING,
+            )
+
+            // Act
+            PrisinfoGjennomforingLinkRepository.opprettForsteEndring(
+                gjennomforingId = gjennomforingInTest.id,
+                prisinformasjonId = arenaPrisinfo.id,
+            )
+
+            // Assert
+            hentPrisinfoId(
+                gjennomforingId = gjennomforingInTest.id,
+                rolle = PrisinfoDbo.Rolle.ENDRING,
+            ) shouldBe lokalEndring.id
+        }
+    }
+
+    @Nested
     inner class HentPrisinformasjonIdForEndringTests {
         @Test
         fun `returnerer prisinformasjonId når ENDRING-kobling finnes`() {

@@ -208,6 +208,54 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
         }
 
         @Test
+        fun `opprettet Arena-pris erstatter ikke nyere godkjent lokal pris`() = runTest {
+            // Arrange
+            val lokalPris = PrisinformasjonDto.Anskaffelse(pris = 13000)
+            val lokalEndringId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+                gjennomforingId = gjennomforing.id,
+                prisinformasjon = lokalPris,
+                begrunnelse = "Nyere lokal pris",
+            )
+            Database.transaction {
+                PrisinfoRepoAdapter.godkjennOkonomi(
+                    gjennomforingId = gjennomforing.id,
+                    prisinformasjonId = lokalEndringId,
+                    godkjentAv = godkjenner.id,
+                    godkjentAvEnhet = godkjennerEnhet.id,
+                )
+            }
+            val hendelse = opprettet(
+                prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
+                begrunnelse = "Første pris fra Arena",
+            )
+
+            // Act
+            service.behandleHendelse(hendelse = hendelse)
+            service.behandleHendelse(hendelse = hendelse)
+
+            // Assert
+            val arenaPris = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfoId).shouldNotBeNull()
+            arenaPris.status shouldBe TotrinnskontrollStatus.GODKJENT
+            arenaPris.anskaffelsePris shouldBe 12000
+
+            PrisinfoGjennomforingLinkRepository.hentPrisinformasjonIdForEndring(
+                gjennomforingId = gjennomforing.id,
+            ) shouldBe null
+            val gjeldendePrisinfo = PrisinfoRepository.hentPrisinfo(
+                gjennomforingId = gjennomforing.id,
+                rolle = PrisinfoDbo.Rolle.GJELDENDE,
+            )
+            val gjeldendePris = gjeldendePrisinfo.shouldNotBeNull()
+
+            gjeldendePris.id shouldBe lokalEndringId
+            gjeldendePris.anskaffelsePris shouldBe 13000
+            PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe
+                lokalPris.copy(begrunnelse = "Nyere lokal pris")
+
+            verifiserIngenManuelleSideeffekter()
+        }
+
+        @Test
         fun `ukjent pris-ID avvises for Komet-enkeltplass`() = runTest {
             // Arrange
             deltakerRepository.upsert(deltaker = deltaker.copy(kilde = Kilde.KOMET))
