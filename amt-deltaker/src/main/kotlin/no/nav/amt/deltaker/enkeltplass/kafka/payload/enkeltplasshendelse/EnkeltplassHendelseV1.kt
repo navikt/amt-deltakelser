@@ -59,6 +59,14 @@ sealed interface EnkeltplassHendelseV1 {
         val payload: PrisinformasjonBesluttetPayload,
     ) : EnkeltplassHendelseV1
 
+    /**
+     * Systemopprettet prisinformasjon ved bekreftet Arena-migrering.
+     *
+     * @param hendelseId Unik ID for hendelsen.
+     * @param gjennomforingId Enkeltplassen som prisinformasjonen gjelder.
+     * @param tidspunkt Tidspunktet opprettelsen ble registrert i Mulighetsrommet.
+     * @param payload Prisinnhold, ID og opplysninger om hvem som opprettet prisinformasjonen.
+     */
     data class PrisinformasjonOpprettet(
         override val hendelseId: UUID,
         override val gjennomforingId: UUID,
