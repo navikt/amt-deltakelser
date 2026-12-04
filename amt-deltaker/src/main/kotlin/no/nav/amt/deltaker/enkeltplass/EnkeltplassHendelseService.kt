@@ -74,9 +74,8 @@ class EnkeltplassHendelseService(
         status: TotrinnskontrollStatus,
     ) {
         Database.transaction {
-            val eksisterende = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinformasjonId)
-            if (eksisterende == null) {
-                // Første Arena-pris finnes bare i Mulighetsrommet frem til godkjenningen mottas.
+            val eksisterendePrisinfo = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinformasjonId)
+            if (eksisterendePrisinfo == null) {
                 log.info(
                     "Hopper over statushendelse {} for ukjent prisinfo {} på gjennomføring {} med status {}; pris lagres først ved godkjenning",
                     hendelse.hendelseId,
@@ -86,8 +85,9 @@ class EnkeltplassHendelseService(
                 )
                 return@transaction
             }
-            require(eksisterende.gjennomforingId == hendelse.gjennomforingId) {
-                "Prisinformasjon $prisinformasjonId tilhører en annen gjennomføring"
+
+            require(eksisterendePrisinfo.gjennomforingId == hendelse.gjennomforingId) {
+                "Prisinformasjon $prisinformasjonId tilhører annen gjennomføring ${hendelse.gjennomforingId}"
             }
 
             PrisinfoRepository.oppdaterStatusSomIkkeErGodkjent(
