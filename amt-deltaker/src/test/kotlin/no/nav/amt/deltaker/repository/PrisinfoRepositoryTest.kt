@@ -155,42 +155,6 @@ class PrisinfoRepositoryTest {
     }
 
     @Nested
-    inner class HarPrisinfoTests {
-        @Test
-        fun `returnerer false når gjennomføringen ikke har prisinfo`() {
-            // Arrange
-            val deltakerliste = lagDeltakerliste()
-            TestRepository.insert(deltakerliste)
-
-            // Act
-            val result = PrisinfoRepository.harPrisinfo(deltakerliste.id)
-
-            // Assert
-            result shouldBe false
-        }
-
-        @Test
-        fun `returnerer true for prisinfo uten aktiv kobling`() {
-            // Arrange
-            val deltakerliste = lagDeltakerliste()
-            TestRepository.insert(deltakerliste)
-            PrisinfoRepository.upsertPrisinfo(
-                PrisinfoDbo(
-                    gjennomforingId = deltakerliste.id,
-                    prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
-                    anskaffelsePris = 15000,
-                ),
-            )
-
-            // Act
-            val result = PrisinfoRepository.harPrisinfo(deltakerliste.id)
-
-            // Assert
-            result shouldBe true
-        }
-    }
-
-    @Nested
     inner class HentPrisinfoByIdTests {
         @Test
         fun `returnerer prisinfo med oppgitt ID`() {
@@ -219,95 +183,6 @@ class PrisinfoRepositoryTest {
 
             // Act
             val result = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinformasjonId)
-
-            // Assert
-            result shouldBe null
-        }
-    }
-
-    @Nested
-    inner class HentPrisinfoStatusTests {
-        @Test
-        fun `returnerer status når prisinfo finnes`() {
-            // Arrange
-            val deltakerliste = lagDeltakerliste()
-            TestRepository.insert(deltakerliste)
-
-            val prisinfoDbo = PrisinfoDbo(
-                gjennomforingId = deltakerliste.id,
-                prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
-                anskaffelsePris = 10000,
-            )
-            PrisinfoRepository.upsertPrisinfo(prisinfoDbo)
-
-            // Act
-            val result = PrisinfoRepository.hentPrisinfoStatus(
-                gjennomforingId = deltakerliste.id,
-                prisinformasjonId = prisinfoDbo.id,
-            )
-
-            // Assert
-            result shouldBe PrisinfoDbo.TotrinnskontrollStatus.KLADD_UTKAST
-        }
-
-        @Test
-        fun `returnerer oppdatert status etter oppdaterStatus`() {
-            // Arrange
-            val deltakerliste = lagDeltakerliste()
-            TestRepository.insert(deltakerliste)
-
-            val prisinfoDbo = PrisinfoDbo(
-                gjennomforingId = deltakerliste.id,
-                prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
-                anskaffelsePris = 10000,
-            )
-            PrisinfoRepository.upsertPrisinfo(prisinfoDbo)
-            PrisinfoRepository.oppdaterStatusSomIkkeErGodkjent(prisinfoDbo.id, PrisinfoDbo.TotrinnskontrollStatus.RETURNERT)
-
-            // Act
-            val result = PrisinfoRepository.hentPrisinfoStatus(
-                gjennomforingId = deltakerliste.id,
-                prisinformasjonId = prisinfoDbo.id,
-            )
-
-            // Assert
-            result shouldBe PrisinfoDbo.TotrinnskontrollStatus.RETURNERT
-        }
-
-        @Test
-        fun `returnerer null når prisinfoId ikke finnes`() {
-            // Arrange
-            val deltakerliste = lagDeltakerliste()
-            TestRepository.insert(deltakerliste)
-
-            // Act
-            val result = PrisinfoRepository.hentPrisinfoStatus(
-                gjennomforingId = deltakerliste.id,
-                prisinformasjonId = UUID.randomUUID(),
-            )
-
-            // Assert
-            result shouldBe null
-        }
-
-        @Test
-        fun `returnerer null når gjennomforingId ikke stemmer`() {
-            // Arrange
-            val deltakerliste = lagDeltakerliste()
-            TestRepository.insert(deltakerliste)
-
-            val prisinfoDbo = PrisinfoDbo(
-                gjennomforingId = deltakerliste.id,
-                prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
-                anskaffelsePris = 10000,
-            )
-            PrisinfoRepository.upsertPrisinfo(prisinfoDbo)
-
-            // Act
-            val result = PrisinfoRepository.hentPrisinfoStatus(
-                gjennomforingId = UUID.randomUUID(),
-                prisinformasjonId = prisinfoDbo.id,
-            )
 
             // Assert
             result shouldBe null
@@ -415,7 +290,7 @@ class PrisinfoRepositoryTest {
 
             // Assert
             result shouldBe false
-            PrisinfoRepository.hentPrisinfoStatus(gjennomforing.id, prisinfo.id) shouldBe
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfo.id)?.status shouldBe
                 PrisinfoDbo.TotrinnskontrollStatus.KLADD_UTKAST
         }
 

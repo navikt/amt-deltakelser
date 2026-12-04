@@ -325,13 +325,11 @@ object PrisinfoRepoAdapter {
 
     /**
      * Erstatter prisinnhold uten å flytte aktive koblinger for kjente pris-ID-er.
-     * Ukjent ID godtas bare for første pris på en Arena-enkeltplass.
-     * Kalleren eier transaksjonen som omfatter lagring og godkjenning.
+     * Ukjent ID godtas bare for Arena-enkeltplasser. En eksisterende ENDRING-kobling beholdes.
      *
      * @return `false` hvis prisen allerede er GODKJENT og derfor ikke endres, ellers `true` etter lagring.
      * @throws IllegalArgumentException hvis prisen tilhører en annen gjennomføring, eller ukjent ID ikke
-     * kan opprettes som første Arena-pris.
-     * @throws IllegalStateException hvis første Arena-pris kolliderer med en eksisterende kobling.
+     * tilhører en Arena-enkeltplass.
      */
     internal fun lagrePrisinfoForGodkjenning(
         deltaker: Deltaker,
@@ -340,36 +338,40 @@ object PrisinfoRepoAdapter {
         begrunnelse: String?,
     ): Boolean {
         val gjennomforingId = deltaker.gjennomforing.id
-        val eksisterende = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinformasjonId)
-        if (eksisterende == null) {
-            // Bare første pris for en Arena-deltaker kan ha en ID vi ikke har opprettet lokalt.
+        val eksisterendePrisinfo = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinformasjonId)
+
+        if (eksisterendePrisinfo == null) {
             require(deltaker.kilde == Kilde.ARENA && deltaker.gjennomforing.gjennomforingstype == GjennomforingType.Enkeltplass) {
                 "Ukjent pris-ID kan bare opprettes for en Arena-enkeltplass: $gjennomforingId"
             }
-            require(!PrisinfoRepository.harPrisinfo(gjennomforingId = gjennomforingId)) {
-                "Ukjent pris-ID $prisinformasjonId for gjennomføring $gjennomforingId som allerede har prisinformasjon"
+        } else {
+            require(eksisterendePrisinfo.gjennomforingId == gjennomforingId) {
+                "Prisinformasjon $prisinformasjonId tilhører en annen gjennomføring"
             }
         }
-        require(eksisterende == null || eksisterende.gjennomforingId == gjennomforingId) {
-            "Prisinformasjon $prisinformasjonId tilhører en annen gjennomføring"
-        }
-        // En ferdig godkjenning er terminal. Ikke overskriv pris eller attribusjon ved replay.
-        if (eksisterende?.status == PrisinfoDbo.TotrinnskontrollStatus.GODKJENT) return false
+
+        // En godkjent prisinfo skal være immutable. Ikke overskriv pris eller attribusjon ved replay.
+        if (eksisterendePrisinfo?.status == PrisinfoDbo.TotrinnskontrollStatus.GODKJENT) return false
 
         PrisinfoRepository.upsertPrisinfo(
             prisinfoDbo = prisinformasjon.toPrisinfoDbo(
                 prisinfoId = prisinformasjonId,
                 gjennomforingId = gjennomforingId,
-                // GODKJENT settes først sammen med godkjenner og sideeffekter i samme transaksjon.
                 status = PrisinfoDbo.TotrinnskontrollStatus.TIL_BEHANDLING,
                 begrunnelse = begrunnelse,
             ),
         )
+
         // Fjern gamle komponenter også når pristypen har endret seg fra Tilskudd.
         PrisinfoBelopRepository.deleteForPrisinfo(prisinfoId = prisinformasjonId)
-        lagreTilskuddsbelop(prisinformasjonId, prisinformasjon)
-        // Opprett bare første Arena-kobling. Lagring av kjente ID-er endrer aldri hvilken pris som er aktiv.
-        if (eksisterende == null) {
+
+        lagreTilskuddsbelop(
+            prisinfoId = prisinformasjonId,
+            prisinformasjon = prisinformasjon,
+        )
+
+        // Opprett første kopling mellom gjennomføring og prisinfo hvis prisinfo ikke finnes fra før
+        if (eksisterendePrisinfo == null) {
             PrisinfoGjennomforingLinkRepository.opprettForsteEndring(
                 gjennomforingId = gjennomforingId,
                 prisinformasjonId = prisinformasjonId,
@@ -379,8 +381,7 @@ object PrisinfoRepoAdapter {
     }
 
     /**
-     * Godkjenner prisinfo. Bare aktiv ENDRING flyttes til GJELDENDE.
-     * Kalleren må eie transaksjonen for hele godkjenningen.
+     * Godkjenner prisinfo. ENDRING flyttes til GJELDENDE.
      *
      * @return `true` hvis aktiv ENDRING ble GJELDENDE.
      * @throws IllegalStateException hvis prisinfoen ikke finnes for gjennomføringen.

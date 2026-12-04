@@ -9,21 +9,6 @@ import no.nav.amt.lib.utils.database.Database
 import java.util.UUID
 
 object PrisinfoRepository {
-    /**
-     * Sjekker om gjennomføringen har prisinformasjon, også historiske priser uten aktiv kobling.
-     *
-     * @param gjennomforingId Gjennomføringen som skal undersøkes før eventuell første Arena-pris.
-     * @return `true` hvis minst én pris er lagret for gjennomføringen, uansett status og koblinger.
-     */
-    internal fun harPrisinfo(gjennomforingId: UUID): Boolean = Database.query { session ->
-        session.run(
-            queryOf(
-                "SELECT EXISTS (SELECT 1 FROM prisinformasjon WHERE gjennomforing_id = ?) AS har_prisinfo",
-                gjennomforingId,
-            ).map { it.boolean("har_prisinfo") }.asSingle,
-        ) ?: error("Kunne ikke undersøke prisinformasjon for gjennomføring $gjennomforingId")
-    }
-
     fun hentPrisinfo(prisinformasjonId: UUID): PrisinfoDbo? {
         val sql =
             """
@@ -44,29 +29,6 @@ object PrisinfoRepository {
                 queryOf(sql, prisinformasjonId)
                     .map(::rowMapper)
                     .asSingle,
-            )
-        }
-    }
-
-    fun hentPrisinfoStatus(
-        gjennomforingId: UUID,
-        prisinformasjonId: UUID,
-    ): TotrinnskontrollStatus? {
-        val sql =
-            """
-            SELECT status 
-            FROM prisinformasjon
-            WHERE
-                id = ?
-                AND gjennomforing_id = ? 
-            """.trimIndent()
-
-        return Database.query { session ->
-            session.run(
-                queryOf(sql, prisinformasjonId, gjennomforingId)
-                    .map { row ->
-                        TotrinnskontrollStatus.valueOf(row.string("status"))
-                    }.asSingle,
             )
         }
     }

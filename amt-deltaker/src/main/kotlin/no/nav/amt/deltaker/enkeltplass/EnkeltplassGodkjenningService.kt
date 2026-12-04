@@ -97,26 +97,6 @@ class EnkeltplassGodkjenningService(
     }
 
     /**
-     * Publiserer endringsvedtakshendelse for en gjeldende godkjent pris.
-     */
-    private fun publiserPrisendringshendelse(
-        deltaker: Deltaker,
-        prisinformasjonDto: PrisinformasjonDto,
-        behandler: NavAnsatt,
-        behandlerEnhet: NavEnhet,
-    ) {
-        distribuerEndringService.produceHendelse(
-            deltaker = deltaker,
-            navAnsatt = behandler,
-            enhet = behandlerEnhet,
-            endring = HendelseType.EnkeltplassGodkjennPrisendring(
-                prisinfo = prisinformasjonDto,
-                begrunnelse = prisinformasjonDto.begrunnelse,
-            ),
-        )
-    }
-
-    /**
      * Håndterer manuell godkjenning fra Modia med vedtak/statusoppdatering eller prisendringshendelse.
      */
     private suspend fun behandleGodkjentPrisinfo(
@@ -221,5 +201,25 @@ class EnkeltplassGodkjenningService(
                 )
             }
         }
+    }
+
+    /**
+     * Publiserer endringsvedtakshendelse for en gjeldende godkjent pris.
+     */
+    private fun publiserPrisendringshendelse(
+        deltaker: Deltaker,
+        prisinformasjonDto: PrisinformasjonDto,
+        behandler: NavAnsatt,
+        behandlerEnhet: NavEnhet,
+    ) {
+        distribuerEndringService.produceHendelse(
+            deltaker = deltaker,
+            navAnsatt = behandler,
+            enhet = behandlerEnhet,
+            endring = HendelseType.EnkeltplassGodkjennPrisendring(
+                prisinfo = prisinformasjonDto,
+                begrunnelse = prisinformasjonDto.begrunnelse,
+            ),
+        )
     }
 }

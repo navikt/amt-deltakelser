@@ -179,6 +179,79 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
         }
 
         @Test
+        fun `opprettet Arena-pris beholder nyere lokal prisendring`() = runTest {
+            // Arrange
+            val lokalPris = PrisinformasjonDto.Anskaffelse(pris = 13000, begrunnelse = "Nyere lokal pris")
+            val lokalEndringId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+                gjennomforingId = gjennomforing.id,
+                prisinformasjon = lokalPris,
+                begrunnelse = "Nyere lokal pris",
+            )
+            val hendelse = opprettet(
+                prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
+                begrunnelse = "Første pris fra Arena",
+            )
+
+            // Act
+            service.behandleHendelse(hendelse = hendelse)
+            service.behandleHendelse(hendelse = hendelse)
+
+            // Assert
+            val arenaPris = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfoId).shouldNotBeNull()
+            arenaPris.status shouldBe TotrinnskontrollStatus.GODKJENT
+            arenaPris.anskaffelsePris shouldBe 12000
+            PrisinfoGjennomforingLinkRepository.hentPrisinformasjonIdForEndring(
+                gjennomforingId = gjennomforing.id,
+            ) shouldBe lokalEndringId
+            PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe lokalPris
+            verifiserIngenManuelleSideeffekter()
+        }
+
+        @Test
+        fun `ukjent pris-ID avvises for Komet-enkeltplass`() = runTest {
+            // Arrange
+            deltakerRepository.upsert(deltaker = deltaker.copy(kilde = Kilde.KOMET))
+            val hendelse = opprettet()
+
+            // Act
+            val exception = shouldThrow<IllegalArgumentException> {
+                service.behandleHendelse(hendelse = hendelse)
+            }
+
+            // Assert
+            exception.message shouldContain "Ukjent pris-ID kan bare opprettes for en Arena-enkeltplass"
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfoId) shouldBe null
+            verifiserIngenManuelleSideeffekter()
+        }
+
+        @Test
+        fun `pris-ID fra annen gjennomføring avvises`() = runTest {
+            // Arrange
+            val annenGjennomforing = lagDeltakerliste(gjennomforingstype = GjennomforingType.Enkeltplass)
+            TestRepository.insert(annenGjennomforing)
+            val prisinfoIdFraAnnenGjennomforing = PrisinfoRepoAdapter.lagrePrisinfoForKladdOgUtkast(
+                gjennomforingId = annenGjennomforing.id,
+                prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 12000),
+            )
+            val hendelse = opprettet(prisinformasjonId = prisinfoIdFraAnnenGjennomforing)
+
+            // Act
+            val exception = shouldThrow<IllegalArgumentException> {
+                service.behandleHendelse(hendelse = hendelse)
+            }
+
+            // Assert
+            exception.message shouldBe "Prisinformasjon $prisinfoIdFraAnnenGjennomforing tilhører en annen gjennomføring"
+            PrisinfoRepository.hentPrisinfo(
+                gjennomforingId = gjennomforing.id,
+                rolle = PrisinfoDbo.Rolle.ENDRING,
+            ) shouldBe null
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfoIdFraAnnenGjennomforing)?.gjennomforingId shouldBe
+                annenGjennomforing.id
+            verifiserIngenManuelleSideeffekter()
+        }
+
+        @Test
         fun `historisk godkjenning erstatter ikke nyere lokal endring`() = runTest {
             // Arrange
             val gjeldendeId = PrisinfoRepoAdapter.lagrePrisinfoForKladdOgUtkast(
@@ -231,7 +304,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
             service.behandleHendelse(hendelse = tilBehandling())
 
             // Assert
-            PrisinfoRepository.harPrisinfo(gjennomforingId = gjennomforing.id) shouldBe false
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinfoId) shouldBe null
             verifiserIngenManuelleSideeffekter()
         }
 
