@@ -25,17 +25,3 @@ internal fun Prisinformasjon.toDto(begrunnelse: String?): PrisinformasjonDto = w
         begrunnelse = begrunnelse.orEmpty(),
     )
 }
-
-/**
- * Returnerer om prisinnholdet er gyldig. Bekreftet Arena-import tillater en tom tilskuddsliste
- * for tilskudd etter søknad uten fastsatte beløp; oppgitte beløp valideres som vanlig.
- *
- * @receiver Prisinformasjonen som skal valideres.
- * @param erBekreftetArenaImport Om kalleren har bekreftet at hendelsen gjelder systemimport fra Arena.
- * @return `true` hvis innholdet oppfyller vanlig validering eller unntaket for tom tilskuddsliste.
- */
-internal fun PrisinformasjonDto.erGyldigForHendelse(erBekreftetArenaImport: Boolean): Boolean = (
-    erBekreftetArenaImport &&
-        this is PrisinformasjonDto.Tilskudd &&
-        tilskudd.isEmpty()
-) || validate().isEmpty()

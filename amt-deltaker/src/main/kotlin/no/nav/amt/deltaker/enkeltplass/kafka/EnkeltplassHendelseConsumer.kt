@@ -2,7 +2,7 @@ package no.nav.amt.deltaker.enkeltplass.kafka
 
 import no.nav.amt.deltaker.Environment
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassPrisinformasjonService
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
 import no.nav.amt.deltaker.utils.buildManagedKafkaConsumer
 import no.nav.amt.lib.kafka.Consumer
 import no.nav.amt.lib.utils.objectMapper
@@ -37,7 +37,7 @@ class EnkeltplassHendelseConsumer(
         requireNotNull(value) { "Tombstone er ikke støttet. Key: $key" }
 
         enkeltplassPrisinformasjonService.behandleHendelse(
-            hendelse = objectMapper.readValue<EnkeltplassHendelsePayload>(content = value),
+            hendelse = objectMapper.readValue<EnkeltplassHendelseV1>(content = value),
         )
     }
 

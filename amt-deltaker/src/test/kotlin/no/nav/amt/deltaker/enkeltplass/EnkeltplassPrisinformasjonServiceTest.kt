@@ -11,7 +11,7 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.HendelseAgent
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.Prisinformasjon
 import no.nav.amt.deltaker.repository.DeltakerRepository
@@ -124,70 +124,54 @@ class EnkeltplassPrisinformasjonServiceTest {
             // Arrange
             deltaker = deltaker.copy(kilde = kilde)
             every { deltakerRepository.getEnkeltplassdeltakerOrThrow(gjennomforingId = gjennomforingId) } returns deltaker
-            every { unleashClient.isEnabled(CommonUnleashToggle.LES_ARENA_DELTAKERE) } returns false
-            val innkommende = hendelse() as EnkeltplassHendelsePayload.PrisinformasjonGodkjent
+            every { unleashClient.isEnabled(CommonUnleashToggle.LES_ARENA_DELTAKERE) } returns true
+            val innkommende = hendelse() as EnkeltplassHendelseV1.PrisinformasjonGodkjent
 
             // Act
             service.behandleHendelse(innkommende)
 
             // Assert
-            coVerify(exactly = 1) {
-                godkjenningService.godkjennPrisinformasjon(deltaker = deltaker, payload = innkommende.payload)
-            }
-            verify(exactly = 0) { gjennomforingRepository.get(id = any()) }
-        }
-
-        @Test
-        fun `Arena-systemgodkjenning delegeres til godkjenningstjenesten`() = runTest {
-            // Arrange
-            val innkommende = hendelse(system = "Tiltaksadministrasjon", begrunnelse = "Overført fra Arena")
-
-            // Act
-            service.behandleHendelse(innkommende)
-
-            // Assert
-            coVerify(exactly = 1) {
-                godkjenningService.godkjennPrisinformasjon(
-                    deltaker = deltaker,
-                    payload = (innkommende as EnkeltplassHendelsePayload.PrisinformasjonGodkjent).payload,
-                )
-            }
+            coVerify(exactly = 1) { godkjenningService.godkjennPrisinformasjon(deltaker = deltaker, payload = innkommende) }
             verify(exactly = 1) { gjennomforingRepository.get(id = gjennomforingId) }
         }
 
-        @ParameterizedTest
-        @CsvSource(
-            "false, ENKELTPLASS_ARBEIDSMARKEDSOPPLAERING",
-            "true, OPPFOLGING",
-        )
-        fun `Arena-import hoppes over før deltakeroppslag når innlesing er deaktivert for tiltakstypen`(
-            lesArena: Boolean,
-            tiltakskode: Tiltakskode,
-        ) = runTest {
+        @Test
+        fun `godkjenning hoppes over når tiltakstypen er filtrert bort`() = runTest {
             // Arrange
-            every { unleashClient.isEnabled(CommonUnleashToggle.LES_ARENA_DELTAKERE) } returns lesArena
-            deltaker = deltaker.copy(
-                gjennomforing = deltaker.gjennomforing.copy(tiltakstype = lagTiltakstype(tiltakskode = tiltakskode)),
-            )
-            every { gjennomforingRepository.get(id = gjennomforingId) } returns deltaker.gjennomforing
+            every { unleashClient.isEnabled(CommonUnleashToggle.LES_ARENA_DELTAKERE) } returns false
 
             // Act
-            service.behandleHendelse(hendelse(system = "Tiltaksadministrasjon", begrunnelse = "Overført fra Arena"))
+            service.behandleHendelse(hendelse())
 
             // Assert
+            verify(exactly = 1) { gjennomforingRepository.get(id = gjennomforingId) }
+            verify(exactly = 1) { unleashClient.isEnabled(CommonUnleashToggle.LES_ARENA_DELTAKERE) }
             verify(exactly = 0) { deltakerRepository.getEnkeltplassdeltakerOrThrow(gjennomforingId = any()) }
             coVerify(exactly = 0) { godkjenningService.godkjennPrisinformasjon(deltaker = any(), payload = any()) }
         }
 
         @Test
-        fun `Arena-systemgodkjenning propagerer feil for retry`() = runTest {
+        fun `opprettet prisinformasjon delegeres til godkjenningstjenesten`() = runTest {
+            // Arrange
+            val innkommende = opprettet()
+
+            // Act
+            service.behandleHendelse(innkommende)
+
+            // Assert
+            coVerify(exactly = 1) { godkjenningService.godkjennPrisinformasjon(deltaker = deltaker, payload = innkommende) }
+            verify(exactly = 0) { gjennomforingRepository.get(id = any()) }
+        }
+
+        @Test
+        fun `opprettet prisinformasjon propagerer feil for retry`() = runTest {
             // Arrange
             val feil = IllegalStateException("Feil i godkjenning")
             coEvery { godkjenningService.godkjennPrisinformasjon(deltaker = any(), payload = any()) } throws feil
 
             // Act
             val kastet = shouldThrow<IllegalStateException> {
-                service.behandleHendelse(hendelse(system = "Tiltaksadministrasjon", begrunnelse = "Overført fra Arena"))
+                service.behandleHendelse(opprettet())
             }
 
             // Assert
@@ -195,14 +179,14 @@ class EnkeltplassPrisinformasjonServiceTest {
         }
 
         @Test
-        fun `manglende Arena-deltaker propagerer feil for retry`() = runTest {
+        fun `manglende deltaker propagerer feil for retry`() = runTest {
             // Arrange
             val feil = IllegalStateException("Deltaker er ikke lest inn")
             every { deltakerRepository.getEnkeltplassdeltakerOrThrow(gjennomforingId = gjennomforingId) } throws feil
 
             // Act
             val kastet = shouldThrow<IllegalStateException> {
-                service.behandleHendelse(hendelse(system = "Tiltaksadministrasjon", begrunnelse = "Overført fra Arena"))
+                service.behandleHendelse(opprettet())
             }
 
             // Assert
@@ -213,46 +197,52 @@ class EnkeltplassPrisinformasjonServiceTest {
 
     private fun hendelse(
         type: String = "PrisinformasjonGodkjent",
-        system: String? = null,
         begrunnelse: String = "Endret pris",
-    ): EnkeltplassHendelsePayload {
+    ): EnkeltplassHendelseV1 {
         val timestamp = Instant.parse("2026-11-30T12:00:00Z")
-        val payload = EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload(
+        val payload = EnkeltplassHendelseV1.PrisinformasjonBesluttetPayload(
             totrinnskontrollId = prisinfoId,
             prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
-            behandletAv = HendelseAgent.NavAnsatt(navIdent = "Z123456"),
+            behandletAv = "Z123456",
             behandletBegrunnelse = begrunnelse,
-            besluttetAv = system?.let { HendelseAgent.System(system = it) } ?: HendelseAgent.NavAnsatt(navIdent = "Z654321"),
+            besluttetAv = "Z654321",
             besluttetBegrunnelse = null,
         )
         return when (type) {
-            "PrisinformasjonTilBehandling" -> EnkeltplassHendelsePayload.PrisinformasjonTilBehandling(
+            "PrisinformasjonTilBehandling" -> EnkeltplassHendelseV1.PrisinformasjonTilBehandling(
                 hendelseId = UUID.randomUUID(),
                 gjennomforingId = gjennomforingId,
                 tidspunkt = timestamp,
-                payload = EnkeltplassHendelsePayload.PrisinformasjonTilBehandlingPayload(
+                payload = EnkeltplassHendelseV1.PrisinformasjonTilBehandling.Payload(
                     totrinnskontrollId = prisinfoId,
                     prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
-                    behandletAv = HendelseAgent.NavAnsatt(navIdent = "Z123456"),
+                    behandletAv = "Z123456",
                     behandletBegrunnelse = begrunnelse,
                 ),
             )
 
-            "PrisinformasjonSattPaVent" -> EnkeltplassHendelsePayload.PrisinformasjonSattPaVent(
+            "PrisinformasjonSattPaVent" -> EnkeltplassHendelseV1.PrisinformasjonSattPaVent(
                 hendelseId = UUID.randomUUID(),
                 gjennomforingId = gjennomforingId,
                 tidspunkt = timestamp,
                 payload = payload,
             )
 
-            "PrisinformasjonReturnert" -> EnkeltplassHendelsePayload.PrisinformasjonReturnert(
+            "PrisinformasjonReturnert" -> EnkeltplassHendelseV1.PrisinformasjonReturnert(
                 hendelseId = UUID.randomUUID(),
                 gjennomforingId = gjennomforingId,
                 tidspunkt = timestamp,
-                payload = payload,
+                payload = EnkeltplassHendelseV1.PrisinformasjonReturnert.Payload(
+                    totrinnskontrollId = prisinfoId,
+                    prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
+                    behandletAv = "Z123456",
+                    behandletBegrunnelse = begrunnelse,
+                    besluttetAv = HendelseAgent.NavAnsatt(navIdent = "Z654321"),
+                    besluttetBegrunnelse = null,
+                ),
             )
 
-            "PrisinformasjonGodkjent" -> EnkeltplassHendelsePayload.PrisinformasjonGodkjent(
+            "PrisinformasjonGodkjent" -> EnkeltplassHendelseV1.PrisinformasjonGodkjent(
                 hendelseId = UUID.randomUUID(),
                 gjennomforingId = gjennomforingId,
                 tidspunkt = timestamp,
@@ -262,4 +252,16 @@ class EnkeltplassPrisinformasjonServiceTest {
             else -> error("Ukjent testhendelse $type")
         }
     }
+
+    private fun opprettet(): EnkeltplassHendelseV1.PrisinformasjonOpprettet = EnkeltplassHendelseV1.PrisinformasjonOpprettet(
+        hendelseId = UUID.randomUUID(),
+        gjennomforingId = gjennomforingId,
+        tidspunkt = Instant.parse("2026-11-30T12:00:00Z"),
+        payload = EnkeltplassHendelseV1.PrisinformasjonOpprettet.Payload(
+            totrinnskontrollId = prisinfoId,
+            prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
+            opprettetAv = "Z123456",
+            opprettetBegrunnelse = "Overført fra Arena",
+        ),
+    )
 }

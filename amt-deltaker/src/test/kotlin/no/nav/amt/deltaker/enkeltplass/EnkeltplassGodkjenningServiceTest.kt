@@ -10,8 +10,7 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.HendelseAgent
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.Prisinformasjon
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navansatt.NavAnsattService
@@ -41,6 +40,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -101,7 +101,7 @@ class EnkeltplassGodkjenningServiceTest {
     @Nested
     inner class GodkjennPrisinformasjon {
         @Test
-        fun `førstegangsgodkjenning av ikke aktuell Komet-deltaker ignoreres før ansattoppslag`() = runTest {
+        fun `førstegangsgodkjenning av ikke aktuell deltaker lagrer prisendring`() = runTest {
             // Arrange
             deltaker = deltaker.copy(
                 kilde = Kilde.KOMET,
@@ -110,30 +110,36 @@ class EnkeltplassGodkjenningServiceTest {
                 startdato = null,
                 sluttdato = null,
             )
-            val innkommende = payload().copy(behandletBegrunnelse = null)
+            val innkommende = payload()
 
             // Act
             service.godkjennPrisinformasjon(deltaker = deltaker, payload = innkommende)
 
             // Assert
-            coVerify(exactly = 0) { navAnsattService.hentNavAnsattOgEnhet(navIdent = any<String>()) }
-            verify(exactly = 0) {
+            coVerify(exactly = 1) { navAnsattService.hentNavAnsattOgEnhet(navIdent = behandler.navIdent) }
+            coVerify(exactly = 1) { navAnsattService.hentNavAnsattOgEnhet(navIdent = godkjenner.navIdent) }
+            verify(exactly = 1) {
                 PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
-                    deltaker = any(),
-                    prisinformasjonId = any(),
-                    prisinformasjon = any(),
-                    begrunnelse = any(),
-                    godkjentAv = any(),
-                    godkjentAvEnhet = any(),
+                    deltaker = deltaker,
+                    prisinformasjonId = prisinfoId,
+                    prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 12000, begrunnelse = "Endret pris"),
+                    begrunnelse = "Endret pris",
+                    godkjentAv = godkjenner.id,
+                    godkjentAvEnhet = godkjennerEnhet.id,
                 )
-                Database.transaction<Any?>(block = any())
-                deltakerService.upsertAndProduceDeltakerConditionally(deltaker = any(), beforeUpsert = any(), afterUpsert = any())
             }
-            verifyIngenManuelleSideeffekter()
+            verify {
+                distribuerEndringService.produceHendelse(
+                    deltaker = deltaker,
+                    navAnsatt = behandler,
+                    enhet = behandlerEnhet,
+                    endring = any(),
+                )
+            }
         }
 
         @ParameterizedTest
-        @ValueSource(strings = ["SOKT_INN", "DELTAR", "VENTER_PA_OPPSTART", "FULLFORT", "IKKE_AKTUELL"])
+        @ValueSource(strings = ["DELTAR", "VENTER_PA_OPPSTART", "FULLFORT", "IKKE_AKTUELL"])
         fun `Arena-godkjenning gir bare prisendringshendelse`(status: DeltakerStatus.Type) = runTest {
             // Arrange
             deltaker = deltaker.copy(
@@ -167,7 +173,7 @@ class EnkeltplassGodkjenningServiceTest {
         }
 
         @Test
-        fun `systemgodkjenning av aktiv Arena-pris sender endringsvedtak med migreringsbehandler`() = runTest {
+        fun `opprettet Arena-pris sender endringsvedtak med oppretter`() = runTest {
             // Arrange
             deltaker = deltaker.copy(kilde = Kilde.ARENA)
             val innkommende = arenaSystemPayload()
@@ -217,7 +223,7 @@ class EnkeltplassGodkjenningServiceTest {
 
         @ParameterizedTest
         @EnumSource(PrisgodkjenningResultat::class)
-        fun `systemimport sender endringsvedtak bare for gjeldende pris`(resultat: PrisgodkjenningResultat) = runTest {
+        fun `opprettet pris sender endringsvedtak bare for gjeldende pris`(resultat: PrisgodkjenningResultat) = runTest {
             // Arrange
             deltaker = deltaker.copy(kilde = Kilde.ARENA)
             every {
@@ -257,44 +263,6 @@ class EnkeltplassGodkjenningServiceTest {
                     block = any(),
                 )
             }
-        }
-
-        @ParameterizedTest
-        @CsvSource(
-            "Tiltaksadministrasjon, Overført fra Arena, KOMET",
-            "Arena, Overført fra Arena, ARENA",
-            "AnnetSystem, Overført fra Arena, ARENA",
-        )
-        fun `avviser systemgodkjenning uten bekreftet Arena-migrering`(
-            system: String,
-            begrunnelse: String,
-            kilde: Kilde,
-        ) = runTest {
-            // Arrange
-            deltaker = deltaker.copy(kilde = kilde)
-            val innkommende = arenaSystemPayload(
-                system = system,
-                begrunnelse = begrunnelse,
-            )
-
-            // Act
-            shouldThrow<IllegalArgumentException> {
-                service.godkjennPrisinformasjon(deltaker = deltaker, payload = innkommende)
-            }
-
-            // Assert
-            coVerify(exactly = 0) { navAnsattService.hentNavAnsattOgEnhet(navIdent = any<String>()) }
-            verify(exactly = 0) {
-                PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
-                    deltaker = any(),
-                    prisinformasjonId = any(),
-                    prisinformasjon = any(),
-                    begrunnelse = any(),
-                    godkjentAv = any(),
-                    godkjentAvEnhet = any(),
-                )
-            }
-            verifyIngenManuelleSideeffekter()
         }
 
         @Test
@@ -347,12 +315,20 @@ class EnkeltplassGodkjenningServiceTest {
             verifyIngenManuelleSideeffekter()
         }
 
-        @ParameterizedTest
-        @ValueSource(booleans = [true, false])
-        fun `avviser systemaktører i manuell godkjenningsflyt`(systemSomBehandler: Boolean) = runTest {
+        @Test
+        fun `avviser annen hendelsestype før oppslag og lagring`() = runTest {
             // Arrange
-            val system = HendelseAgent.System(system = "Tiltaksadministrasjon")
-            val ugyldig = if (systemSomBehandler) payload(behandletAv = system) else payload().copy(besluttetAv = system)
+            val ugyldig = EnkeltplassHendelseV1.PrisinformasjonTilBehandling(
+                hendelseId = UUID.randomUUID(),
+                gjennomforingId = gjennomforingId,
+                tidspunkt = Instant.parse("2026-11-30T12:00:00Z"),
+                payload = EnkeltplassHendelseV1.PrisinformasjonTilBehandling.Payload(
+                    totrinnskontrollId = prisinfoId,
+                    prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
+                    behandletAv = behandler.navIdent,
+                    behandletBegrunnelse = "Endret pris",
+                ),
+            )
 
             // Act
             shouldThrow<IllegalArgumentException> { service.godkjennPrisinformasjon(deltaker = deltaker, payload = ugyldig) }
@@ -370,29 +346,6 @@ class EnkeltplassGodkjenningServiceTest {
                 )
             }
             verifyIngenManuelleSideeffekter()
-        }
-
-        @Test
-        fun `avviser ugyldig pris uten lagring`() = runTest {
-            // Arrange
-            val ugyldig = payload(pris = Prisinformasjon.Anskaffelse(pris = -1))
-
-            // Act
-            shouldThrow<IllegalArgumentException> {
-                service.godkjennPrisinformasjon(deltaker = deltaker, payload = ugyldig)
-            }
-
-            // Assert
-            verify(exactly = 0) {
-                PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
-                    deltaker = any(),
-                    prisinformasjonId = any(),
-                    prisinformasjon = any(),
-                    begrunnelse = any(),
-                    godkjentAv = any(),
-                    godkjentAvEnhet = any(),
-                )
-            }
         }
 
         @Test
@@ -464,14 +417,21 @@ class EnkeltplassGodkjenningServiceTest {
         }
 
         @ParameterizedTest
-        @CsvSource("-10,-1,FULLFORT", "1,10,VENTER_PA_OPPSTART", "-1,10,DELTAR")
+        @CsvSource(
+            "KOMET, -10, -1, FULLFORT",
+            "KOMET, 1, 10, VENTER_PA_OPPSTART",
+            "KOMET, -1, 10, DELTAR",
+            "ARENA, -1, 10, DELTAR",
+        )
         fun `første godkjenning fatter vedtak og oppdaterer status etter datoene`(
+            kilde: Kilde,
             startOmDager: Long,
             sluttOmDager: Long,
             forventetStatus: DeltakerStatus.Type,
         ) = runTest {
             // Arrange
             deltaker = deltaker.copy(
+                kilde = kilde,
                 status = lagDeltakerStatus(statusType = DeltakerStatus.Type.SOKT_INN),
                 startdato = LocalDate.now().plusDays(startOmDager),
                 sluttdato = LocalDate.now().plusDays(sluttOmDager),
@@ -599,19 +559,30 @@ class EnkeltplassGodkjenningServiceTest {
     private fun payload(
         pris: Prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
         begrunnelse: String = "Endret pris",
-        behandletAv: HendelseAgent = HendelseAgent.NavAnsatt(navIdent = behandler.navIdent),
-    ): EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload = EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload(
-        totrinnskontrollId = prisinfoId,
-        prisinformasjon = pris,
-        behandletAv = behandletAv,
-        behandletBegrunnelse = begrunnelse,
-        besluttetAv = HendelseAgent.NavAnsatt(navIdent = godkjenner.navIdent),
-        besluttetBegrunnelse = null,
+    ): EnkeltplassHendelseV1 = EnkeltplassHendelseV1.PrisinformasjonGodkjent(
+        hendelseId = UUID.randomUUID(),
+        gjennomforingId = gjennomforingId,
+        tidspunkt = Instant.parse("2026-11-30T12:00:00Z"),
+        payload = EnkeltplassHendelseV1.PrisinformasjonBesluttetPayload(
+            totrinnskontrollId = prisinfoId,
+            prisinformasjon = pris,
+            behandletAv = behandler.navIdent,
+            behandletBegrunnelse = begrunnelse,
+            besluttetAv = godkjenner.navIdent,
+            besluttetBegrunnelse = null,
+        ),
     )
 
-    private fun arenaSystemPayload(
-        system: String = "Tiltaksadministrasjon",
-        begrunnelse: String = "Overført fra Arena",
-    ): EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload =
-        payload(begrunnelse = begrunnelse).copy(besluttetAv = HendelseAgent.System(system = system))
+    private fun arenaSystemPayload(begrunnelse: String = "Overført fra Arena"): EnkeltplassHendelseV1 =
+        EnkeltplassHendelseV1.PrisinformasjonOpprettet(
+            hendelseId = UUID.randomUUID(),
+            gjennomforingId = gjennomforingId,
+            tidspunkt = Instant.parse("2026-11-30T12:00:00Z"),
+            payload = EnkeltplassHendelseV1.PrisinformasjonOpprettet.Payload(
+                totrinnskontrollId = prisinfoId,
+                prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
+                opprettetAv = behandler.navIdent,
+                opprettetBegrunnelse = begrunnelse,
+            ),
+        )
 }

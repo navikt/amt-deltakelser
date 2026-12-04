@@ -10,11 +10,11 @@ import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.HendelseAgent
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.Prisinformasjon
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
 import no.nav.amt.deltaker.navansatt.NavAnsattService
+import no.nav.amt.deltaker.repository.DeltakerStatusRepository
 import no.nav.amt.deltaker.repository.PrisinfoGjennomforingLinkRepository
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
 import no.nav.amt.deltaker.repository.PrisinfoRepository
@@ -89,8 +89,16 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
     @Nested
     inner class BehandleHendelse {
         @Test
-        fun `manuell Arena-godkjenning oppretter pris og historikk uten vedtak eller statusendring`() = runTest {
+        fun `manuell Arena-godkjenning av deltaker som deltar oppretter pris uten statusendring`() = runTest {
             // Arrange
+            val deltakerSomDeltar = deltaker.copy(status = lagDeltakerStatus(statusType = DeltakerStatus.Type.DELTAR))
+            deltakerRepository.upsert(deltaker = deltakerSomDeltar)
+            DeltakerStatusRepository.lagreStatus(deltaker.id, deltakerSomDeltar.status)
+            DeltakerStatusRepository.deaktiverTidligereStatuser(
+                deltakerId = deltaker.id,
+                excludeStatusId = deltakerSomDeltar.status.id,
+                erDeltakerSluttdatoEndret = true,
+            )
             val hendelse = godkjent()
             val forGodkjenning = deltakerRepository.get(id = deltaker.id).shouldNotBeNull()
             vedtakRepository.getForDeltaker(deltakerId = deltaker.id) shouldBe null
@@ -101,7 +109,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
 
             // Assert
             deltakerRepository.get(id = deltaker.id) shouldBe forGodkjenning
-            deltakerRepository.get(id = deltaker.id)?.status?.type shouldBe DeltakerStatus.Type.SOKT_INN
+            deltakerRepository.get(id = deltaker.id)?.status?.type shouldBe DeltakerStatus.Type.DELTAR
             PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe pris
             vedtakRepository.getForDeltaker(deltakerId = deltaker.id) shouldBe null
             verify(exactly = 1) {
@@ -147,10 +155,10 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
         }
 
         @Test
-        fun `systemgodkjent Arena-import sender endringsvedtak uten vedtak eller statusendring`() = runTest {
+        fun `opprettet Arena-pris sender endringsvedtak uten vedtak eller statusendring`() = runTest {
             // Arrange
             val forImport = deltakerRepository.get(id = deltaker.id).shouldNotBeNull()
-            val hendelse = godkjent(system = "Tiltaksadministrasjon", begrunnelse = "Overført fra Arena")
+            val hendelse = opprettet(begrunnelse = "Overført fra Arena")
 
             // Act
             service.behandleHendelse(hendelse = hendelse)
@@ -232,22 +240,21 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
         }
 
         @Test
-        fun `mangler gjennomforing for hendelse gir feil`() = runTest {
+        fun `mangler deltaker for hendelsens gjennomføring gir feil`() = runTest {
             // Arrange
-            val hendelse = godkjent(
+            val hendelse = opprettet(
                 gjennomforingId = UUID.randomUUID(),
-                system = "Tiltaksadministrasjon",
                 begrunnelse = "Overført fra Arena",
             )
 
             // Act
-            val exception = shouldThrow<IllegalStateException> {
+            val exception = shouldThrow<NoSuchElementException> {
                 service.behandleHendelse(hendelse = hendelse)
             }
 
             // Assert
             val errorMessage = exception.message.shouldNotBeNull()
-            errorMessage shouldContain "ikke mottatt fra Mulighetsrommet ennå"
+            errorMessage shouldContain "Ingen enkeltplassdeltaker for deltakerliste"
             verifiserIngenManuelleSideeffekter()
         }
     }
@@ -283,15 +290,15 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
         }
     }
 
-    private fun tilBehandling(prisinformasjonId: UUID = prisinfoId): EnkeltplassHendelsePayload =
-        EnkeltplassHendelsePayload.PrisinformasjonTilBehandling(
+    private fun tilBehandling(prisinformasjonId: UUID = prisinfoId): EnkeltplassHendelseV1 =
+        EnkeltplassHendelseV1.PrisinformasjonTilBehandling(
             hendelseId = UUID.randomUUID(),
             gjennomforingId = gjennomforing.id,
             tidspunkt = Instant.parse("2026-11-30T12:00:00Z"),
-            payload = EnkeltplassHendelsePayload.PrisinformasjonTilBehandlingPayload(
+            payload = EnkeltplassHendelseV1.PrisinformasjonTilBehandling.Payload(
                 totrinnskontrollId = prisinformasjonId,
                 prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
-                behandletAv = HendelseAgent.NavAnsatt(navIdent = behandler.navIdent),
+                behandletAv = behandler.navIdent,
                 behandletBegrunnelse = "Endret pris",
             ),
         )
@@ -300,19 +307,35 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
         gjennomforingId: UUID = gjennomforing.id,
         prisinformasjonId: UUID = prisinfoId,
         prisinformasjon: Prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
-        system: String? = null,
         begrunnelse: String = "Endret pris",
-    ): EnkeltplassHendelsePayload = EnkeltplassHendelsePayload.PrisinformasjonGodkjent(
+    ): EnkeltplassHendelseV1 = EnkeltplassHendelseV1.PrisinformasjonGodkjent(
         hendelseId = UUID.randomUUID(),
         gjennomforingId = gjennomforingId,
         tidspunkt = Instant.parse("2026-11-30T12:00:00Z"),
-        payload = EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload(
+        payload = EnkeltplassHendelseV1.PrisinformasjonBesluttetPayload(
             totrinnskontrollId = prisinformasjonId,
             prisinformasjon = prisinformasjon,
-            behandletAv = HendelseAgent.NavAnsatt(navIdent = behandler.navIdent),
+            behandletAv = behandler.navIdent,
             behandletBegrunnelse = begrunnelse,
-            besluttetAv = system?.let { HendelseAgent.System(system = it) } ?: HendelseAgent.NavAnsatt(navIdent = godkjenner.navIdent),
+            besluttetAv = godkjenner.navIdent,
             besluttetBegrunnelse = null,
+        ),
+    )
+
+    private fun opprettet(
+        gjennomforingId: UUID = gjennomforing.id,
+        prisinformasjonId: UUID = prisinfoId,
+        prisinformasjon: Prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),
+        begrunnelse: String = "Overført fra Arena",
+    ): EnkeltplassHendelseV1 = EnkeltplassHendelseV1.PrisinformasjonOpprettet(
+        hendelseId = UUID.randomUUID(),
+        gjennomforingId = gjennomforingId,
+        tidspunkt = Instant.parse("2026-11-30T12:00:00Z"),
+        payload = EnkeltplassHendelseV1.PrisinformasjonOpprettet.Payload(
+            totrinnskontrollId = prisinformasjonId,
+            prisinformasjon = prisinformasjon,
+            opprettetAv = behandler.navIdent,
+            opprettetBegrunnelse = begrunnelse,
         ),
     )
 }

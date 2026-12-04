@@ -209,7 +209,9 @@ object PrisinfoRepository {
                     SET 
                         status = ?,
                         modified_at = now()
-                    WHERE id = ? AND status <> 'GODKJENT'
+                    WHERE 
+                        id = ? 
+                        AND status != 'GODKJENT'
                     """.trimIndent(),
                     status.name,
                     prisinformasjonId,

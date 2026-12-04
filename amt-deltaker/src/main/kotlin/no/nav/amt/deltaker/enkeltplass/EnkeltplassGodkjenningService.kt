@@ -1,8 +1,6 @@
 package no.nav.amt.deltaker.enkeltplass
 
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.HendelseAgent
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.erGyldigForHendelse
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.toDto
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navansatt.NavAnsattService
@@ -16,7 +14,6 @@ import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.utils.DeltakerUtils
 import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
-import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 import no.nav.amt.lib.models.person.NavAnsatt
 import no.nav.amt.lib.models.person.NavEnhet
@@ -65,39 +62,40 @@ class EnkeltplassGodkjenningService(
      */
     suspend fun godkjennPrisinformasjon(
         deltaker: Deltaker,
-        payload: EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload,
+        payload: EnkeltplassHendelseV1,
     ) {
-        val eksisterendePrisinfo = PrisinfoRepository.hentPrisinfo(prisinformasjonId = payload.totrinnskontrollId)
+        require(
+            payload is EnkeltplassHendelseV1.PrisinformasjonGodkjent ||
+                payload is EnkeltplassHendelseV1.PrisinformasjonOpprettet,
+        ) {
+            "godkjennPrisinformasjon kan kun benyttes for PrisinformasjonGodkjent eller PrisinformasjonOpprettet. deltaker ${deltaker.id}"
+        }
+
+        val totrinnskontrollId = when (payload) {
+            is EnkeltplassHendelseV1.PrisinformasjonGodkjent -> payload.payload.totrinnskontrollId
+            is EnkeltplassHendelseV1.PrisinformasjonOpprettet -> payload.payload.totrinnskontrollId
+        }
+
+        val eksisterendePrisinfo = PrisinfoRepository.hentPrisinfo(prisinformasjonId = totrinnskontrollId)
         require(eksisterendePrisinfo == null || eksisterendePrisinfo.gjennomforingId == deltaker.gjennomforing.id) {
-            "Prisinformasjon ${payload.totrinnskontrollId} tilhører en annen gjennomføring"
+            "Prisinformasjon $totrinnskontrollId tilhører en annen gjennomføring"
         }
 
         // hvis eksisterende prisinfo allerede er godkjent, returner
-        if (eksisterendePrisinfo?.status == TotrinnskontrollStatus.GODKJENT) return
-
-        if (
-            deltaker.kilde == Kilde.KOMET &&
-            deltaker.status.type == DeltakerStatus.Type.IKKE_AKTUELL &&
-            deltaker.vedtaksinformasjon?.fattet == null
-        ) {
-            log.info(
-                "Hopper over førstegangsgodkjenning {} for deltaker {} som er ikke aktuell før vedtak er fattet",
-                payload.totrinnskontrollId,
-                deltaker.id,
-            )
+        if (eksisterendePrisinfo?.status == TotrinnskontrollStatus.GODKJENT) {
+            log.info("Prisinfo er allerede godkjent. Deltaker ${deltaker.id}, prisinfo $totrinnskontrollId")
             return
         }
 
-        when (val besluttetAv = payload.besluttetAv) {
-            is HendelseAgent.NavAnsatt -> behandleModiaPrisinformasjon(
+        when (payload) {
+            is EnkeltplassHendelseV1.PrisinformasjonGodkjent -> behandleGodkjentPrisinfo(
                 deltaker = deltaker,
-                payload = payload,
-                besluttetAv = besluttetAv,
+                prisinformasjonGodkjent = payload,
             )
 
-            is HendelseAgent.System -> behandleForstePrisinformasjonForImportertArenaDeltaker(
+            is EnkeltplassHendelseV1.PrisinformasjonOpprettet -> behandlePrisinfoOpprettet(
                 deltaker = deltaker,
-                payload = payload,
+                prisinformasjonOpprettet = payload,
             )
         }
     }
@@ -107,8 +105,7 @@ class EnkeltplassGodkjenningService(
      */
     private fun publiserPrisendringshendelse(
         deltaker: Deltaker,
-        payload: EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload,
-        prisinformasjon: PrisinformasjonDto,
+        prisinformasjonDto: PrisinformasjonDto,
         behandler: NavAnsatt,
         behandlerEnhet: NavEnhet,
     ) {
@@ -117,8 +114,8 @@ class EnkeltplassGodkjenningService(
             navAnsatt = behandler,
             enhet = behandlerEnhet,
             endring = HendelseType.EnkeltplassGodkjennPrisendring(
-                prisinfo = prisinformasjon,
-                begrunnelse = payload.behandletBegrunnelse,
+                prisinfo = prisinformasjonDto,
+                begrunnelse = prisinformasjonDto.begrunnelse,
             ),
         )
     }
@@ -130,15 +127,14 @@ class EnkeltplassGodkjenningService(
     private fun lagreOgGodkjennPrisinformasjon(
         deltaker: Deltaker,
         prisinformasjonId: UUID,
-        prisinformasjon: PrisinformasjonDto,
-        begrunnelse: String?,
+        prisinformasjonDto: PrisinformasjonDto,
         godkjentAv: UUID,
         godkjentAvEnhet: UUID,
     ): PrisgodkjenningResultat = PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
         deltaker = deltaker,
         prisinformasjonId = prisinformasjonId,
-        prisinformasjon = prisinformasjon,
-        begrunnelse = begrunnelse,
+        prisinformasjon = prisinformasjonDto,
+        begrunnelse = prisinformasjonDto.begrunnelse,
         godkjentAv = godkjentAv,
         godkjentAvEnhet = godkjentAvEnhet,
     )
@@ -146,33 +142,28 @@ class EnkeltplassGodkjenningService(
     /**
      * Håndterer manuell godkjenning fra Modia med vedtak/statusoppdatering eller prisendringshendelse.
      */
-    private suspend fun behandleModiaPrisinformasjon(
+    private suspend fun behandleGodkjentPrisinfo(
         deltaker: Deltaker,
-        payload: EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload,
-        besluttetAv: HendelseAgent.NavAnsatt,
+        prisinformasjonGodkjent: EnkeltplassHendelseV1.PrisinformasjonGodkjent,
     ) {
-        val behandletAv = payload.behandletAv
-        require(behandletAv is HendelseAgent.NavAnsatt) { "Manuell godkjenning krever ansatt som behandler" }
+        val besluttetPayload = prisinformasjonGodkjent.payload
 
-        val prisinformasjon = payload.prisinformasjon.toDto(begrunnelse = payload.behandletBegrunnelse)
-        require(prisinformasjon.erGyldigForHendelse(erBekreftetArenaImport = false)) {
-            "Ugyldig prisinformasjon for ${payload.totrinnskontrollId}"
-        }
-
+        val prisinformasjonDto = besluttetPayload.prisinformasjon.toDto(
+            begrunnelse = besluttetPayload.behandletBegrunnelse,
+        )
         // Nettverkskall må gjøres før transaksjonen starter.
-        val (behandler, behandlerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = behandletAv.navIdent)
-        val (godkjenner, godkjennerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = besluttetAv.navIdent)
+        val (behandler, behandlerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = besluttetPayload.behandletAv)
+        val (godkjenner, godkjennerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = besluttetPayload.besluttetAv)
 
         fun lagreOgGodkjennPrisinformasjon(): PrisgodkjenningResultat = lagreOgGodkjennPrisinformasjon(
             deltaker = deltaker,
-            prisinformasjonId = payload.totrinnskontrollId,
-            prisinformasjon = prisinformasjon,
-            begrunnelse = payload.behandletBegrunnelse,
+            prisinformasjonId = besluttetPayload.totrinnskontrollId,
+            prisinformasjonDto = prisinformasjonDto,
             godkjentAv = godkjenner.id,
             godkjentAvEnhet = godkjennerEnhet.id,
         )
 
-        if (deltaker.status.type == DeltakerStatus.Type.SOKT_INN && deltaker.kilde != Kilde.ARENA) {
+        if (deltaker.status.type == DeltakerStatus.Type.SOKT_INN) {
             // denne løypa trigger hovedvedtak
             deltakerService.upsertAndProduceDeltakerConditionally(
                 deltaker = deltaker,
@@ -212,8 +203,7 @@ class EnkeltplassGodkjenningService(
                 if (lagreOgGodkjennPrisinformasjon() == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) {
                     publiserPrisendringshendelse(
                         deltaker = deltaker,
-                        payload = payload,
-                        prisinformasjon = prisinformasjon,
+                        prisinformasjonDto = prisinformasjonDto,
                         behandler = behandler,
                         behandlerEnhet = behandlerEnhet,
                     )
@@ -225,30 +215,21 @@ class EnkeltplassGodkjenningService(
     /**
      * Håndterer systemgodkjenning for bekreftet Arena-migrering uten vedtak eller statusendring.
      */
-    private suspend fun behandleForstePrisinformasjonForImportertArenaDeltaker(
+    private suspend fun behandlePrisinfoOpprettet(
         deltaker: Deltaker,
-        payload: EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload,
+        prisinformasjonOpprettet: EnkeltplassHendelseV1.PrisinformasjonOpprettet,
     ) {
-        val behandletAv = payload.behandletAv
-        require(
-            payload.harArenaMigreringssignatur() &&
-                behandletAv is HendelseAgent.NavAnsatt &&
-                deltaker.kilde == Kilde.ARENA,
-        ) { "Systemgodkjenning er bare støttet for bekreftet Arena-migrering" }
+        val opprettetPayload = prisinformasjonOpprettet.payload
 
-        val prisinformasjon = payload.prisinformasjon.toDto(begrunnelse = payload.behandletBegrunnelse)
-        require(prisinformasjon.erGyldigForHendelse(erBekreftetArenaImport = true)) {
-            "Ugyldig prisinformasjon for ${payload.totrinnskontrollId}"
-        }
+        val prisinformasjonDto = opprettetPayload.prisinformasjon.toDto(begrunnelse = opprettetPayload.opprettetBegrunnelse)
 
-        val (behandler, behandlerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = behandletAv.navIdent)
+        val (behandler, behandlerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = opprettetPayload.opprettetAv)
 
         Database.transaction {
             val resultat = lagreOgGodkjennPrisinformasjon(
                 deltaker = deltaker,
-                prisinformasjonId = payload.totrinnskontrollId,
-                prisinformasjon = prisinformasjon,
-                begrunnelse = payload.behandletBegrunnelse,
+                prisinformasjonId = opprettetPayload.totrinnskontrollId,
+                prisinformasjonDto = prisinformasjonDto,
                 godkjentAv = behandler.id, // fordi godkjenner ikke er en person, bruker vi behandler her
                 godkjentAvEnhet = behandlerEnhet.id,
             )
@@ -256,8 +237,7 @@ class EnkeltplassGodkjenningService(
             if (resultat == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) {
                 publiserPrisendringshendelse(
                     deltaker = deltaker,
-                    payload = payload,
-                    prisinformasjon = prisinformasjon,
+                    prisinformasjonDto = prisinformasjonDto,
                     behandler = behandler,
                     behandlerEnhet = behandlerEnhet,
                 )
@@ -265,14 +245,3 @@ class EnkeltplassGodkjenningService(
         }
     }
 }
-
-internal fun EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload.harArenaMigreringssignatur(): Boolean {
-    val system = when (val aktor = besluttetAv) {
-        is HendelseAgent.System -> aktor.system
-        is HendelseAgent.NavAnsatt -> return false
-    }
-
-    return system == TILTAKSADMINISTRASJON_SYSTEM && behandletAv is HendelseAgent.NavAnsatt
-}
-
-private const val TILTAKSADMINISTRASJON_SYSTEM = "Tiltaksadministrasjon"

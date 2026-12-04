@@ -11,12 +11,13 @@ import java.util.UUID
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 @JsonSubTypes(
-    JsonSubTypes.Type(value = EnkeltplassHendelsePayload.PrisinformasjonTilBehandling::class, name = "PrisinformasjonTilBehandling"),
-    JsonSubTypes.Type(value = EnkeltplassHendelsePayload.PrisinformasjonGodkjent::class, name = "PrisinformasjonGodkjent"),
-    JsonSubTypes.Type(value = EnkeltplassHendelsePayload.PrisinformasjonSattPaVent::class, name = "PrisinformasjonSattPaVent"),
-    JsonSubTypes.Type(value = EnkeltplassHendelsePayload.PrisinformasjonReturnert::class, name = "PrisinformasjonReturnert"),
+    JsonSubTypes.Type(value = EnkeltplassHendelseV1.PrisinformasjonTilBehandling::class, name = "PrisinformasjonTilBehandling"),
+    JsonSubTypes.Type(value = EnkeltplassHendelseV1.PrisinformasjonGodkjent::class, name = "PrisinformasjonGodkjent"),
+    JsonSubTypes.Type(value = EnkeltplassHendelseV1.PrisinformasjonOpprettet::class, name = "PrisinformasjonOpprettet"),
+    JsonSubTypes.Type(value = EnkeltplassHendelseV1.PrisinformasjonSattPaVent::class, name = "PrisinformasjonSattPaVent"),
+    JsonSubTypes.Type(value = EnkeltplassHendelseV1.PrisinformasjonReturnert::class, name = "PrisinformasjonReturnert"),
 )
-sealed interface EnkeltplassHendelsePayload {
+sealed interface EnkeltplassHendelseV1 {
     val hendelseId: UUID
     val gjennomforingId: UUID
     val tidspunkt: Instant
@@ -33,8 +34,15 @@ sealed interface EnkeltplassHendelsePayload {
         override val hendelseId: UUID,
         override val gjennomforingId: UUID,
         override val tidspunkt: Instant,
-        val payload: PrisinformasjonTilBehandlingPayload,
-    ) : EnkeltplassHendelsePayload
+        val payload: Payload,
+    ) : EnkeltplassHendelseV1 {
+        data class Payload(
+            val totrinnskontrollId: UUID,
+            val prisinformasjon: Prisinformasjon,
+            val behandletAv: String,
+            val behandletBegrunnelse: String?,
+        )
+    }
 
     /**
      * Godkjent prisinformasjon, inkludert godkjenninger ved Arena-migrering.
@@ -49,7 +57,21 @@ sealed interface EnkeltplassHendelsePayload {
         override val gjennomforingId: UUID,
         override val tidspunkt: Instant,
         val payload: PrisinformasjonBesluttetPayload,
-    ) : EnkeltplassHendelsePayload
+    ) : EnkeltplassHendelseV1
+
+    data class PrisinformasjonOpprettet(
+        override val hendelseId: UUID,
+        override val gjennomforingId: UUID,
+        override val tidspunkt: Instant,
+        val payload: Payload,
+    ) : EnkeltplassHendelseV1 {
+        data class Payload(
+            val totrinnskontrollId: UUID,
+            val prisinformasjon: Prisinformasjon,
+            val opprettetAv: String,
+            val opprettetBegrunnelse: String?,
+        )
+    }
 
     /**
      * Prisforslag satt på vent av beslutteren.
@@ -64,7 +86,7 @@ sealed interface EnkeltplassHendelsePayload {
         override val gjennomforingId: UUID,
         override val tidspunkt: Instant,
         val payload: PrisinformasjonBesluttetPayload,
-    ) : EnkeltplassHendelsePayload
+    ) : EnkeltplassHendelseV1
 
     /**
      * Prisforslag returnert til behandleren.
@@ -78,23 +100,21 @@ sealed interface EnkeltplassHendelsePayload {
         override val hendelseId: UUID,
         override val gjennomforingId: UUID,
         override val tidspunkt: Instant,
-        val payload: PrisinformasjonBesluttetPayload,
-    ) : EnkeltplassHendelsePayload
+        val payload: Payload,
+    ) : EnkeltplassHendelseV1 {
+        data class Payload(
+            val totrinnskontrollId: UUID,
+            val prisinformasjon: Prisinformasjon,
+            val behandletAv: String,
+            val behandletBegrunnelse: String?,
+            val besluttetAv: HendelseAgent,
+            val besluttetBegrunnelse: String?,
+        )
+    }
 
-    /**
-     * Prisinnhold og behandlingsopplysninger før en beslutning er tatt.
-     *
-     * @param totrinnskontrollId ID for totrinnskontrollen, også brukt som lokal prisinformasjons-ID.
-     * @param prisinformasjon Prisinnholdet som er sendt til behandling.
-     * @param behandletAv Aktøren som sendte prisforslaget til behandling.
-     * @param behandletBegrunnelse Behandlerens begrunnelse, eller `null` hvis den mangler.
-     */
-    data class PrisinformasjonTilBehandlingPayload(
-        val totrinnskontrollId: UUID,
-        val prisinformasjon: Prisinformasjon,
-        val behandletAv: HendelseAgent,
-        val behandletBegrunnelse: String?,
-    )
+    //
+    // payloads herfra
+    //
 
     /**
      * Prisinnhold og beslutningsopplysninger ved godkjenning, venting eller retur.
@@ -109,9 +129,9 @@ sealed interface EnkeltplassHendelsePayload {
     data class PrisinformasjonBesluttetPayload(
         val totrinnskontrollId: UUID,
         val prisinformasjon: Prisinformasjon,
-        val behandletAv: HendelseAgent,
+        val behandletAv: String,
         val behandletBegrunnelse: String?,
-        val besluttetAv: HendelseAgent,
+        val besluttetAv: String,
         val besluttetBegrunnelse: String?,
     )
 }

@@ -8,7 +8,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassPrisinformasjonService
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -54,7 +54,13 @@ class EnkeltplassHendelseConsumerTest {
 
         @ParameterizedTest
         @ValueSource(
-            strings = ["PrisinformasjonTilBehandling", "PrisinformasjonSattPaVent", "PrisinformasjonReturnert", "PrisinformasjonGodkjent"],
+            strings = [
+                "PrisinformasjonTilBehandling",
+                "PrisinformasjonOpprettet",
+                "PrisinformasjonSattPaVent",
+                "PrisinformasjonReturnert",
+                "PrisinformasjonGodkjent",
+            ],
         )
         fun `avviser kjent type med manglende påkrevde felter uten delegering`(type: String) = runTest {
             // Arrange
@@ -69,12 +75,18 @@ class EnkeltplassHendelseConsumerTest {
 
         @ParameterizedTest
         @ValueSource(
-            strings = ["PrisinformasjonTilBehandling", "PrisinformasjonSattPaVent", "PrisinformasjonReturnert", "PrisinformasjonGodkjent"],
+            strings = [
+                "PrisinformasjonTilBehandling",
+                "PrisinformasjonOpprettet",
+                "PrisinformasjonSattPaVent",
+                "PrisinformasjonReturnert",
+                "PrisinformasjonGodkjent",
+            ],
         )
         fun `deserialiserer kjent hendelse og delegerer én gang`(type: String) = runTest {
             // Arrange
             val innkommende = hendelse(type = type)
-            val levert = slot<EnkeltplassHendelsePayload>()
+            val levert = slot<EnkeltplassHendelseV1>()
 
             // Act
             consumer.consume(key = UUID.randomUUID(), value = innkommende)
@@ -103,10 +115,34 @@ class EnkeltplassHendelseConsumerTest {
     }
 
     private fun hendelse(type: String): String {
-        val beslutning = if (type == "PrisinformasjonTilBehandling") {
-            ""
-        } else {
-            ""","besluttetAv":{"type":"NAV_ANSATT","navIdent":"Z654321"},"besluttetBegrunnelse":null"""
+        val payload = when (type) {
+            "PrisinformasjonTilBehandling" ->
+                """
+                "behandletAv":"Z123456",
+                "behandletBegrunnelse":"Endret pris"
+                """.trimIndent()
+
+            "PrisinformasjonOpprettet" ->
+                """
+                "opprettetAv":"Z123456",
+                "opprettetBegrunnelse":"Overført fra Arena"
+                """.trimIndent()
+
+            "PrisinformasjonReturnert" ->
+                """
+                "behandletAv":"Z123456",
+                "behandletBegrunnelse":"Endret pris",
+                "besluttetAv":{"type":"NAV_ANSATT","navIdent":"Z654321"},
+                "besluttetBegrunnelse":null
+                """.trimIndent()
+
+            else ->
+                """
+                "behandletAv":"Z123456",
+                "behandletBegrunnelse":"Endret pris",
+                "besluttetAv":"Z654321",
+                "besluttetBegrunnelse":null
+                """.trimIndent()
         }
         return """
             {
@@ -117,9 +153,7 @@ class EnkeltplassHendelseConsumerTest {
               "payload":{
                 "totrinnskontrollId":"$prisinfoId",
                 "prisinformasjon":{"type":"Anskaffelse","pris":12000},
-                "behandletAv":{"type":"NAV_ANSATT","navIdent":"Z123456"},
-                "behandletBegrunnelse":"Endret pris"
-                $beslutning
+                $payload
               }
             }
             """.trimIndent()

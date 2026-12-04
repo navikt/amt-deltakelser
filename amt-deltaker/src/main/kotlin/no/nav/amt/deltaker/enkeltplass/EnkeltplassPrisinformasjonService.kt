@@ -1,6 +1,6 @@
 package no.nav.amt.deltaker.enkeltplass
 
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.PrisinfoRepository
@@ -35,8 +35,8 @@ class EnkeltplassPrisinformasjonService(
      *
      * @param hendelse Status- eller godkjenningshendelsen som skal behandles.
      */
-    suspend fun behandleHendelse(hendelse: EnkeltplassHendelsePayload) {
-        if (hendelse is EnkeltplassHendelsePayload.PrisinformasjonGodkjent && hendelse.payload.harArenaMigreringssignatur()) {
+    suspend fun behandleHendelse(hendelse: EnkeltplassHendelseV1) {
+        if (hendelse is EnkeltplassHendelseV1.PrisinformasjonGodkjent) {
             val gjennomforing = gjennomforingRepository.get(id = hendelse.gjennomforingId)
                 ?: throw IllegalStateException("Gjennomføring ${hendelse.gjennomforingId} ikke mottatt fra Mulighetsrommet ennå")
 
@@ -47,27 +47,29 @@ class EnkeltplassPrisinformasjonService(
         }
 
         when (hendelse) {
-            is EnkeltplassHendelsePayload.PrisinformasjonTilBehandling -> oppdaterStatus(
+            is EnkeltplassHendelseV1.PrisinformasjonTilBehandling -> oppdaterStatus(
                 hendelse = hendelse,
                 prisinformasjonId = hendelse.payload.totrinnskontrollId,
                 status = TotrinnskontrollStatus.TIL_BEHANDLING,
             )
 
-            is EnkeltplassHendelsePayload.PrisinformasjonSattPaVent -> oppdaterStatus(
+            is EnkeltplassHendelseV1.PrisinformasjonSattPaVent -> oppdaterStatus(
                 hendelse = hendelse,
                 prisinformasjonId = hendelse.payload.totrinnskontrollId,
                 status = TotrinnskontrollStatus.SATT_PA_VENT,
             )
 
-            is EnkeltplassHendelsePayload.PrisinformasjonReturnert -> oppdaterStatus(
+            is EnkeltplassHendelseV1.PrisinformasjonReturnert -> oppdaterStatus(
                 hendelse = hendelse,
                 prisinformasjonId = hendelse.payload.totrinnskontrollId,
                 status = TotrinnskontrollStatus.RETURNERT,
             )
 
-            is EnkeltplassHendelsePayload.PrisinformasjonGodkjent -> godkjenningService.godkjennPrisinformasjon(
+            is EnkeltplassHendelseV1.PrisinformasjonGodkjent,
+            is EnkeltplassHendelseV1.PrisinformasjonOpprettet,
+            -> godkjenningService.godkjennPrisinformasjon(
                 deltaker = deltakerRepository.getEnkeltplassdeltakerOrThrow(gjennomforingId = hendelse.gjennomforingId),
-                payload = hendelse.payload,
+                payload = hendelse,
             )
         }
 
@@ -83,7 +85,7 @@ class EnkeltplassPrisinformasjonService(
      * @throws IllegalArgumentException hvis en kjent pris tilhører en annen gjennomføring.
      */
     private fun oppdaterStatus(
-        hendelse: EnkeltplassHendelsePayload,
+        hendelse: EnkeltplassHendelseV1,
         prisinformasjonId: UUID,
         status: TotrinnskontrollStatus,
     ) {

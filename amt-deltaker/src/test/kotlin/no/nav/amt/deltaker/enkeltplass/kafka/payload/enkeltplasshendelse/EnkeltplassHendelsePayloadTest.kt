@@ -3,12 +3,12 @@ package no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload.PrisinformasjonBesluttetPayload
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload.PrisinformasjonGodkjent
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload.PrisinformasjonReturnert
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload.PrisinformasjonSattPaVent
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload.PrisinformasjonTilBehandling
-import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelsePayload.PrisinformasjonTilBehandlingPayload
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1.PrisinformasjonBesluttetPayload
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1.PrisinformasjonGodkjent
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1.PrisinformasjonReturnert
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1.PrisinformasjonSattPaVent
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1.PrisinformasjonTilBehandling
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1.PrisinformasjonTilBehandling.Payload
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Tilskudd.Tilskuddstype
 import no.nav.amt.lib.utils.objectMapper
 import org.junit.jupiter.api.Test
@@ -35,30 +35,58 @@ class EnkeltplassHendelsePayloadTest {
                 {
                   "totrinnskontrollId": "$totrinnskontrollId",
                   "prisinformasjon": { "type": "Anskaffelse", "pris": 4200 },
-                  "behandletAv": { "type": "NAV_ANSATT", "navIdent": "A123456" },
+                  "behandletAv": "A123456",
                   "behandletBegrunnelse": null
                 }
                 """.trimIndent(),
         )
 
-        objectMapper.readValue<EnkeltplassHendelsePayload>(json) shouldBe PrisinformasjonTilBehandling(
+        objectMapper.readValue<EnkeltplassHendelseV1>(json) shouldBe PrisinformasjonTilBehandling(
             hendelseId = hendelseId,
             gjennomforingId = gjennomforingId,
             tidspunkt = tidspunkt,
-            payload = PrisinformasjonTilBehandlingPayload(
+            payload = Payload(
                 totrinnskontrollId = totrinnskontrollId,
                 prisinformasjon = Prisinformasjon.Anskaffelse(4200),
-                behandletAv = HendelseAgent.NavAnsatt("A123456"),
+                behandletAv = "A123456",
                 behandletBegrunnelse = null,
             ),
         )
     }
 
     @Test
+    fun `deserialiserer prisinformasjon opprettet`() {
+        val json = hendelseJson(
+            "PrisinformasjonOpprettet",
+            """
+            {
+              "totrinnskontrollId": "$totrinnskontrollId",
+              "prisinformasjon": { "type": "Anskaffelse", "pris": 4200 },
+              "opprettetAv": "A123456",
+              "opprettetBegrunnelse": "Overført fra Arena"
+            }
+            """.trimIndent(),
+        )
+
+        objectMapper.readValue<EnkeltplassHendelseV1>(json) shouldBe
+            EnkeltplassHendelseV1.PrisinformasjonOpprettet(
+                hendelseId = hendelseId,
+                gjennomforingId = gjennomforingId,
+                tidspunkt = tidspunkt,
+                payload = EnkeltplassHendelseV1.PrisinformasjonOpprettet.Payload(
+                    totrinnskontrollId = totrinnskontrollId,
+                    prisinformasjon = Prisinformasjon.Anskaffelse(4200),
+                    opprettetAv = "A123456",
+                    opprettetBegrunnelse = "Overført fra Arena",
+                ),
+            )
+    }
+
+    @Test
     fun `deserialiserer godkjenning med ulike ansatte og null beslutningsbegrunnelse`() {
         val json = hendelseJson("PrisinformasjonGodkjent", besluttetPayloadJson())
 
-        objectMapper.readValue<EnkeltplassHendelsePayload>(json) shouldBe PrisinformasjonGodkjent(
+        objectMapper.readValue<EnkeltplassHendelseV1>(json) shouldBe PrisinformasjonGodkjent(
             hendelseId = hendelseId,
             gjennomforingId = gjennomforingId,
             tidspunkt = tidspunkt,
@@ -73,7 +101,7 @@ class EnkeltplassHendelsePayloadTest {
             besluttetPayloadJson(besluttetBegrunnelse = "\"Trenger dokumentasjon\""),
         )
 
-        objectMapper.readValue<EnkeltplassHendelsePayload>(json) shouldBe PrisinformasjonSattPaVent(
+        objectMapper.readValue<EnkeltplassHendelseV1>(json) shouldBe PrisinformasjonSattPaVent(
             hendelseId = hendelseId,
             gjennomforingId = gjennomforingId,
             tidspunkt = tidspunkt,
@@ -91,11 +119,15 @@ class EnkeltplassHendelsePayloadTest {
             ),
         )
 
-        objectMapper.readValue<EnkeltplassHendelsePayload>(json) shouldBe PrisinformasjonReturnert(
+        objectMapper.readValue<EnkeltplassHendelseV1>(json) shouldBe PrisinformasjonReturnert(
             hendelseId = hendelseId,
             gjennomforingId = gjennomforingId,
             tidspunkt = tidspunkt,
-            payload = forventetBesluttetPayload().copy(
+            payload = EnkeltplassHendelseV1.PrisinformasjonReturnert.Payload(
+                totrinnskontrollId = totrinnskontrollId,
+                prisinformasjon = Prisinformasjon.Anskaffelse(4200),
+                behandletAv = "A123456",
+                behandletBegrunnelse = "Oppdatert pris",
                 besluttetAv = HendelseAgent.System("Tiltaksadministrasjon"),
                 besluttetBegrunnelse = "Erstattet av en nyere prisendring",
             ),
@@ -103,15 +135,23 @@ class EnkeltplassHendelsePayloadTest {
     }
 
     @Test
-    fun `deserialiserer systemgodkjenning ved migrering`() {
+    fun `deserialiserer opprettet prisinformasjon uten begrunnelse`() {
         val json = hendelseJson(
-            "PrisinformasjonGodkjent",
-            besluttetPayloadJson(besluttetAv = """{ "type": "SYSTEM", "system": "Tiltaksadministrasjon" }"""),
+            "PrisinformasjonOpprettet",
+            """
+            {
+              "totrinnskontrollId": "$totrinnskontrollId",
+              "prisinformasjon": { "type": "Anskaffelse", "pris": 4200 },
+              "opprettetAv": "A123456",
+              "opprettetBegrunnelse": null
+            }
+            """.trimIndent(),
         )
 
-        val hendelse = objectMapper.readValue<EnkeltplassHendelsePayload>(json).shouldBeInstanceOf<PrisinformasjonGodkjent>()
+        val hendelse = objectMapper.readValue<EnkeltplassHendelseV1>(json)
+        val opprettet = hendelse.shouldBeInstanceOf<EnkeltplassHendelseV1.PrisinformasjonOpprettet>()
 
-        hendelse.payload.besluttetAv shouldBe HendelseAgent.System("Tiltaksadministrasjon")
+        opprettet.payload.opprettetBegrunnelse shouldBe null
     }
 
     @Test
@@ -136,7 +176,7 @@ class EnkeltplassHendelsePayloadTest {
             ),
         )
 
-        val hendelse = objectMapper.readValue<EnkeltplassHendelsePayload>(json).shouldBeInstanceOf<PrisinformasjonGodkjent>()
+        val hendelse = objectMapper.readValue<EnkeltplassHendelseV1>(json).shouldBeInstanceOf<PrisinformasjonGodkjent>()
 
         hendelse.payload.prisinformasjon shouldBe Prisinformasjon.Tilskudd(
             tilskudd = mapOf(
@@ -159,7 +199,7 @@ class EnkeltplassHendelsePayloadTest {
             ),
         )
 
-        val hendelse = objectMapper.readValue<EnkeltplassHendelsePayload>(json).shouldBeInstanceOf<PrisinformasjonGodkjent>()
+        val hendelse = objectMapper.readValue<EnkeltplassHendelseV1>(json).shouldBeInstanceOf<PrisinformasjonGodkjent>()
 
         hendelse.payload.prisinformasjon shouldBe Prisinformasjon.IngenKostnader("Ingen utgifter")
     }
@@ -169,19 +209,19 @@ class EnkeltplassHendelsePayloadTest {
         val json = hendelseJson("UkjentHendelse", besluttetPayloadJson())
 
         shouldThrow<InvalidTypeIdException> {
-            objectMapper.readValue<EnkeltplassHendelsePayload>(json)
+            objectMapper.readValue<EnkeltplassHendelseV1>(json)
         }
     }
 
     @Test
     fun `avviser arrangør som agent`() {
         val json = hendelseJson(
-            "PrisinformasjonGodkjent",
+            "PrisinformasjonReturnert",
             besluttetPayloadJson(besluttetAv = """{ "type": "ARRANGOR" }"""),
         )
 
         shouldThrow<InvalidTypeIdException> {
-            objectMapper.readValue<EnkeltplassHendelsePayload>(json)
+            objectMapper.readValue<EnkeltplassHendelseV1>(json)
         }
     }
 
@@ -193,7 +233,7 @@ class EnkeltplassHendelsePayloadTest {
         )
 
         shouldThrow<InvalidTypeIdException> {
-            objectMapper.readValue<EnkeltplassHendelsePayload>(json)
+            objectMapper.readValue<EnkeltplassHendelseV1>(json)
         }
     }
 
@@ -214,7 +254,7 @@ class EnkeltplassHendelsePayloadTest {
         )
 
         shouldThrow<MismatchedInputException> {
-            objectMapper.readValue<EnkeltplassHendelsePayload>(json)
+            objectMapper.readValue<EnkeltplassHendelseV1>(json)
         }
     }
 
@@ -234,14 +274,14 @@ class EnkeltplassHendelsePayloadTest {
 
     private fun besluttetPayloadJson(
         prisinformasjon: String = """{ "type": "Anskaffelse", "pris": 4200 }""",
-        besluttetAv: String = """{ "type": "NAV_ANSATT", "navIdent": "B654321" }""",
+        besluttetAv: String = "\"B654321\"",
         besluttetBegrunnelse: String = "null",
     ): String =
         """
         {
           "totrinnskontrollId": "$totrinnskontrollId",
           "prisinformasjon": $prisinformasjon,
-          "behandletAv": { "type": "NAV_ANSATT", "navIdent": "A123456" },
+          "behandletAv": "A123456",
           "behandletBegrunnelse": "Oppdatert pris",
           "besluttetAv": $besluttetAv,
           "besluttetBegrunnelse": $besluttetBegrunnelse
@@ -251,9 +291,9 @@ class EnkeltplassHendelsePayloadTest {
     private fun forventetBesluttetPayload() = PrisinformasjonBesluttetPayload(
         totrinnskontrollId = totrinnskontrollId,
         prisinformasjon = Prisinformasjon.Anskaffelse(4200),
-        behandletAv = HendelseAgent.NavAnsatt("A123456"),
+        behandletAv = "A123456",
         behandletBegrunnelse = "Oppdatert pris",
-        besluttetAv = HendelseAgent.NavAnsatt("B654321"),
+        besluttetAv = "B654321",
         besluttetBegrunnelse = null,
     )
 }
