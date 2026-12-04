@@ -179,7 +179,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
         }
 
         @Test
-        fun `opprettet Arena-pris beholder nyere lokal prisendring`() = runTest {
+        fun `opprettet Arena-pris blir gjeldende og beholder nyere lokal prisendring`() = runTest {
             // Arrange
             val lokalPris = PrisinformasjonDto.Anskaffelse(pris = 13000, begrunnelse = "Nyere lokal pris")
             val lokalEndringId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
@@ -203,8 +203,30 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
             PrisinfoGjennomforingLinkRepository.hentPrisinformasjonIdForEndring(
                 gjennomforingId = gjennomforing.id,
             ) shouldBe lokalEndringId
-            PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe lokalPris
-            verifiserIngenManuelleSideeffekter()
+            val gjeldendePrisinfo = PrisinfoRepository
+                .hentPrisinfo(
+                    gjennomforingId = gjennomforing.id,
+                    rolle = PrisinfoDbo.Rolle.GJELDENDE,
+                )
+            gjeldendePrisinfo?.id shouldBe prisinfoId
+            PrisinfoRepository.hentPrisinfo(prisinformasjonId = lokalEndringId)?.status shouldBe
+                TotrinnskontrollStatus.SENDT
+            val arenaPrisDto = PrisinformasjonDto.Anskaffelse(pris = 12000, begrunnelse = "Første pris fra Arena")
+            PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe arenaPrisDto
+            verifiserIngenManuelleSideeffekter(prisendringPublisert = true)
+
+            // Trekk tilbake lokal prisendring og kontroller at Arena-prisen fortsatt er gjeldende.
+            PrisinfoRepoAdapter.tilbakekallPrisinfoEndring(gjennomforingId = gjennomforing.id) shouldBe lokalEndringId
+            PrisinfoGjennomforingLinkRepository.hentPrisinformasjonIdForEndring(
+                gjennomforingId = gjennomforing.id,
+            ) shouldBe null
+            val gjeldendePrisinfoEtterTilbakekall = PrisinfoRepository
+                .hentPrisinfo(
+                    gjennomforingId = gjennomforing.id,
+                    rolle = PrisinfoDbo.Rolle.GJELDENDE,
+                )
+            gjeldendePrisinfoEtterTilbakekall?.id shouldBe prisinfoId
+            PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe arenaPrisDto
         }
 
         @Test

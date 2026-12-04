@@ -26,6 +26,7 @@ import java.util.UUID
  * 1. `lagrePrisinfoForKladdOgUtkast()` → lagrer med rolle=ENDRING og status=KLADD_UTKAST (for statuser før SOKT_INN)
  * 2. `lagrePrisinfoEndring()` → lagrer med rolle=ENDRING og status=SENDT (for SOKT_INN og senere)
  * 3. `godkjennOkonomi()` → setter status=GODKJENT og flytter aktiv ENDRING-kobling til GJELDENDE.
+ *    Første Arena-pris kobles som GJELDENDE hvis ingen GJELDENDE-kobling finnes; ENDRING beholdes.
  *    Historiske godkjenninger flytter ikke koblinger.
  * 4. `hentPrisinfo()` → returnerer GJELDENDE dersom den finnes, ellers ENDRING
  */
@@ -370,9 +371,8 @@ object PrisinfoRepoAdapter {
             prisinformasjon = prisinformasjon,
         )
 
-        // Opprett første kopling mellom gjennomføring og prisinfo hvis prisinfo ikke finnes fra før
         if (eksisterendePrisinfo == null) {
-            PrisinfoGjennomforingLinkRepository.opprettForsteEndring(
+            PrisinfoGjennomforingLinkRepository.opprettForsteArenaPrisKobling(
                 gjennomforingId = gjennomforingId,
                 prisinformasjonId = prisinformasjonId,
             )
@@ -383,7 +383,7 @@ object PrisinfoRepoAdapter {
     /**
      * Godkjenner prisinfo. ENDRING flyttes til GJELDENDE.
      *
-     * @return `true` hvis aktiv ENDRING ble GJELDENDE.
+     * @return `true` hvis prisen er eller blir GJELDENDE.
      * @throws IllegalStateException hvis prisinfoen ikke finnes for gjennomføringen.
      */
     internal fun godkjennOkonomi(
@@ -404,16 +404,23 @@ object PrisinfoRepoAdapter {
             "Fant ikke prisinfo $prisinformasjonId for gjennomføring $gjennomforingId"
         }
 
-        // Bare prisen med ENDRING-koblingen kan erstatte GJELDENDE.
-        // Slettingen avgjør om godkjenningen gjelder aktiv eller historisk pris.
         val prisendringErAktiv = PrisinfoGjennomforingLinkRepository.delete(
             gjennomforingId = gjennomforingId,
             prisinformasjonId = prisinformasjonId,
             rolle = PrisinfoDbo.Rolle.ENDRING,
         ) > 0
 
-        // En historisk pris er nå godkjent, men skal ikke fortrenge gjeldende pris.
-        if (!prisendringErAktiv) return false
+        if (!prisendringErAktiv) {
+            // Første Arena-pris kan allerede være GJELDENDE ved siden av en lokal ENDRING.
+            val gjeldendePrisinfo = PrisinfoRepository
+                .hentPrisinfo(
+                    gjennomforingId = gjennomforingId,
+                    rolle = PrisinfoDbo.Rolle.GJELDENDE,
+                )
+
+            // Sammenlign ID-ene: bare true når gjeldende pris er den samme som prisen fra hendelsen.
+            return gjeldendePrisinfo?.id == prisinformasjonId
+        }
 
         // sett prisinfo som gjeldende for deltaker
         PrisinfoGjennomforingLinkRepository.upsert(
@@ -421,7 +428,6 @@ object PrisinfoRepoAdapter {
             prisinformasjonId = prisinformasjonId,
             rolle = PrisinfoDbo.Rolle.GJELDENDE,
         )
-
         return true
     }
 

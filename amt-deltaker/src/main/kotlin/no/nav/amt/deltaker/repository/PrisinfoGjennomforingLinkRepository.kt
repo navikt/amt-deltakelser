@@ -7,13 +7,10 @@ import java.util.UUID
 
 object PrisinfoGjennomforingLinkRepository {
     /**
-     * Oppretter ENDRING-koblingen for første Arena-pris hvis ingen ENDRING-kobling finnes.
-     * En eksisterende ENDRING-kobling beholdes, slik at en nyere lokal pris ikke erstattes.
-     *
-     * @param gjennomforingId Arena-enkeltplassen som skal få sin første priskobling.
-     * @param prisinformasjonId Den første pris-ID-en som skal kobles som ENDRING.
+     * Kobler første Arena-pris som GJELDENDE hvis ingen GJELDENDE-kobling finnes.
+     * En eventuell ENDRING-kobling beholdes.
      */
-    internal fun opprettForsteEndring(
+    internal fun opprettForsteArenaPrisKobling(
         gjennomforingId: UUID,
         prisinformasjonId: UUID,
     ) {
@@ -22,17 +19,11 @@ object PrisinfoGjennomforingLinkRepository {
                 queryOf(
                     """
                     INSERT INTO prisinformasjon_gjennomforing_link (gjennomforing_id, prisinformasjon_id, rolle)
-                    SELECT ?, ?, 'ENDRING'
-                    WHERE NOT EXISTS (
-                        SELECT 1
-                        FROM prisinformasjon_gjennomforing_link
-                        WHERE gjennomforing_id = ?
-                    )
+                    VALUES (?, ?, 'GJELDENDE')
                     ON CONFLICT (gjennomforing_id, rolle) DO NOTHING
                     """.trimIndent(),
                     gjennomforingId,
                     prisinformasjonId,
-                    gjennomforingId,
                 ),
             )
         }
