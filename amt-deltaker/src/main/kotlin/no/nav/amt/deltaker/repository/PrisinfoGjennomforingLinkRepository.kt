@@ -22,11 +22,17 @@ object PrisinfoGjennomforingLinkRepository {
                 queryOf(
                     """
                     INSERT INTO prisinformasjon_gjennomforing_link (gjennomforing_id, prisinformasjon_id, rolle)
-                    VALUES (?, ?, 'ENDRING')
+                    SELECT ?, ?, 'ENDRING'
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM prisinformasjon_gjennomforing_link
+                        WHERE gjennomforing_id = ?
+                    )
                     ON CONFLICT (gjennomforing_id, rolle) DO NOTHING
                     """.trimIndent(),
                     gjennomforingId,
                     prisinformasjonId,
+                    gjennomforingId,
                 ),
             )
         }
