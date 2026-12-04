@@ -25,7 +25,8 @@ import java.util.UUID
  * Prisinfo livssyklus:
  * 1. `lagrePrisinfoForKladdOgUtkast()` → lagrer med rolle=ENDRING og status=KLADD_UTKAST (for statuser før SOKT_INN)
  * 2. `lagrePrisinfoEndring()` → lagrer med rolle=ENDRING og status=SENDT (for SOKT_INN og senere)
- * 3. `godkjennOkonomi()` → sletter ENDRING-kobling, oppretter GJELDENDE-kobling og setter status=GODKJENT
+ * 3. `godkjennOkonomi()` → setter status=GODKJENT og flytter aktiv ENDRING-kobling til GJELDENDE.
+ *    Historiske godkjenninger flytter ikke koblinger.
  * 4. `hentPrisinfo()` → returnerer GJELDENDE dersom den finnes, ellers ENDRING
  */
 object PrisinfoRepoAdapter {
@@ -91,7 +92,7 @@ object PrisinfoRepoAdapter {
      * basert på `prisinfoJsonSubtype` (Anskaffelse | Tilskudd | IngenKostnader).
      *
      * @param gjennomforingId Gjennomføring-ID
-     * @param rolle Spesifiserer hvilken rolle prisinfo skal hentes for. Hvis `null`, hentes GJELDENDE, ellers ENDRING.
+     * @param rolle Rollen som skal hentes. Hvis `null`, velges GJELDENDE hvis den finnes, ellers ENDRING.
      * @return [PrisinformasjonDto], eller `null` hvis ingen finnes
      * @throws IllegalStateException hvis påkrevd felt mangler (f.eks. `anskaffelsePris` for Anskaffelse)
      */

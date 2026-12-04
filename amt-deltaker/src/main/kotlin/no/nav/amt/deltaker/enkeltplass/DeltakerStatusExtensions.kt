@@ -10,6 +10,7 @@ import java.time.LocalDate
  *
  * @receiver Enkeltplassdeltakeren med startdato og sluttdato.
  * @return Deltakerstatusen som gjelder på dagens dato etter økonomigodkjenning.
+ * @throws IllegalArgumentException hvis gjeldende status ikke er `SOKT_INN`.
  * @throws IllegalStateException hvis startdato eller sluttdato mangler.
  */
 internal fun Deltaker.statusEtterGodkjentEnkeltplassOkonomi(): DeltakerStatus.Type {

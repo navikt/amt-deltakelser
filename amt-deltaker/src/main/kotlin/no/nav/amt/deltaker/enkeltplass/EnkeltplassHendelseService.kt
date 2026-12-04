@@ -27,6 +27,7 @@ class EnkeltplassHendelseService(
      * Godkjenningshendelser krever at enkeltplassdeltakeren finnes for gjennomføringen.
      *
      * @param hendelse Status- eller godkjenningshendelsen som skal behandles.
+     * @throws NoSuchElementException hvis en godkjenningshendelse mangler enkeltplassdeltaker for gjennomføringen.
      */
     suspend fun behandleHendelse(hendelse: EnkeltplassHendelseV1) {
         when (hendelse) {

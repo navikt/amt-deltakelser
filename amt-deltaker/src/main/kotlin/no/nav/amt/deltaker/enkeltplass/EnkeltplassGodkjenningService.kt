@@ -44,20 +44,17 @@ class EnkeltplassGodkjenningService(
      *   - Manuell Komet-godkjenning for `SOKT_INN`: fatter vedtak, oppdaterer deltakerstatus
      *     og publiserer hendelse for vedtaksutkast.
      *   - Annen manuell godkjenning: publiserer prisendringshendelse.
-     *   - Systemgodkjenning: tillates bare for bekreftet Arena-migrering og publiserer prisendringshendelse
-     *     uten vedtak eller statusendring.
-     * - `HISTORISK_PRIS_GODKJENT`: lagrer godkjenningen uten hovedvedtak, statusendring eller publisering.
+     *   - Systemgodkjenning: tillates bare for bekreftet Arena-migrering og publiserer prisendringshendelse.
+     * - `HISTORISK_PRIS_GODKJENT`: lagrer godkjenningen uten hovedvedtak, deltakerstatusendring eller publisering.
      * - `ALLEREDE_GODKJENT`: idempotent no-op, ingen ny lagring eller publisering.
-     *
-     * Særregler:
-     * - Førstegangsgodkjenning for Komet-deltaker i `IKKE_AKTUELL` ignoreres når vedtak ikke er fattet.
-     * - For Komet `SOKT_INN` kreves startdato, sluttdato og eksisterende, ikke-avbrutt vedtak uten `fattet`.
      *
      * @param deltaker Enkeltplassdeltakeren som prisen gjelder for.
      * @param payload Godkjenningsbeslutning med prisinnhold, behandler og beslutter.
-     * @throws IllegalArgumentException hvis aktørene ikke oppfyller kontrakten for manuell godkjenning
-     * eller Arena-migrering, prisinnholdet er ugyldig, eller prisen tilhører annen gjennomføring.
-     * @throws IllegalStateException hvis påkrevde datoer eller vedtak mangler, eller vedtaket er avbrutt.
+     * @throws IllegalArgumentException hvis payloaden ikke er `PrisinformasjonGodkjent` eller
+     * `PrisinformasjonOpprettet`, prisen tilhører en annen gjennomføring, vedtaket allerede er fattet, eller en
+     * ukjent pris-ID ikke er første pris på en Arena-enkeltplass.
+     * @throws IllegalStateException hvis godkjenning av en deltaker med status `SOKT_INN` mangler start- eller
+     * sluttdato, vedtaket mangler eller er avbrutt.
      */
     suspend fun godkjennPrisinformasjon(
         deltaker: Deltaker,
@@ -195,7 +192,7 @@ class EnkeltplassGodkjenningService(
     }
 
     /**
-     * Håndterer systemgodkjenning for bekreftet Arena-migrering uten vedtak eller statusendring.
+     * Håndterer systemgodkjenning for bekreftet Arena-migrering uten hovedvedtak eller deltakerstatusendring.
      */
     private suspend fun behandlePrisinfoOpprettet(
         deltaker: Deltaker,
