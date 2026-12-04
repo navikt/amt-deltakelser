@@ -10,7 +10,7 @@ import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
-import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService.Companion.toMulighetsrommetKategorisering
+import no.nav.amt.deltaker.enkeltplass.GjennomforingRequestProducerService.Companion.toMulighetsrommetKategorisering
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestPayload
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
 import no.nav.amt.deltaker.kafka.AmtGjennomforingProducer
@@ -48,7 +48,7 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.util.UUID
 
-class GjennomforingProducerServiceTest {
+class GjennomforingRequestProducerServiceTest {
     private val navEnhetRepository = mockk<NavEnhetRepository>()
     private val navAnsattRepository = mockk<NavAnsattRepository>()
     private val vedtakService = mockk<VedtakService>()
@@ -57,7 +57,7 @@ class GjennomforingProducerServiceTest {
     private val gjennomforingRepository = mockk<GjennomforingRepository>()
     private val amtGjennomforingProducer = mockk<AmtGjennomforingProducer>(relaxed = true)
 
-    private val sut = GjennomforingProducerService(
+    private val sut = GjennomforingRequestProducerService(
         navEnhetRepository = navEnhetRepository,
         navAnsattRepository = navAnsattRepository,
         vedtakService = vedtakService,
@@ -67,7 +67,7 @@ class GjennomforingProducerServiceTest {
     )
 
     private val enkeltplassGjennomforingService = EnkeltplassGjennomforingService(
-        gjennomforingProducerService = sut,
+        gjennomforingRequestProducerService = sut,
         deltakerService = deltakerService,
     )
 
@@ -123,7 +123,7 @@ class GjennomforingProducerServiceTest {
             PrisinfoRepoAdapter.lagrePrisinfoForKladdOgUtkast(any(), any())
         } returns totrinnsIdInTest
         every {
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(any(), any(), any())
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(any(), any(), any())
         } returns totrinnsIdInTest
         every {
             PrisinfoRepoAdapter.validerPrisinfoTypeKanEndres(any(), any(), any())

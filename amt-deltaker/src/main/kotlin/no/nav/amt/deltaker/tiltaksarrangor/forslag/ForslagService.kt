@@ -5,7 +5,7 @@ import no.nav.amt.deltaker.navansatt.NavAnsattService
 import no.nav.amt.deltaker.navenhet.NavEnhetService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorMeldingProducer
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.utils.database.Database
 import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
@@ -21,7 +21,7 @@ class ForslagService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    fun upsertAndProduce(forslag: Forslag) {
+    fun upsertAndProduce(forslag: ForslagFraTiltaksarrangor) {
         val erOppdatert = forslagRepository.upsert(forslag)
 
         if (!erOppdatert) {
@@ -30,13 +30,13 @@ class ForslagService(
         }
 
         when (forslag.status) {
-            is Forslag.Status.Godkjent,
-            Forslag.Status.VenterPaSvar,
+            is ForslagFraTiltaksarrangor.Status.Godkjent,
+            ForslagFraTiltaksarrangor.Status.VenterPaSvar,
             -> Unit
 
-            is Forslag.Status.Avvist,
-            is Forslag.Status.Erstattet,
-            is Forslag.Status.Tilbakekalt,
+            is ForslagFraTiltaksarrangor.Status.Avvist,
+            is ForslagFraTiltaksarrangor.Status.Erstattet,
+            is ForslagFraTiltaksarrangor.Status.Tilbakekalt,
             -> {
                 val deltaker = deltakerService.getOrThrow(forslag.deltakerId)
                 deltakerProducerService.produce(deltaker, publiserTilDeltakerV1 = false, publiserTilDeltakerEksternV1 = false)
@@ -56,8 +56,8 @@ class ForslagService(
         val opprinneligForslag = forslagRepository.getOrThrow(forslagId)
 
         val avvistForslag = opprinneligForslag.copy(
-            status = Forslag.Status.Avvist(
-                avvistAv = Forslag.NavAnsatt(
+            status = ForslagFraTiltaksarrangor.Status.Avvist(
+                avvistAv = ForslagFraTiltaksarrangor.NavAnsatt(
                     id = navAnsatt.id,
                     enhetId = navEnhet.id,
                 ),
@@ -77,11 +77,11 @@ class ForslagService(
         forslagId: UUID,
         godkjentAvAnsattId: UUID,
         godkjentAvEnhetId: UUID,
-    ): Forslag {
+    ): ForslagFraTiltaksarrangor {
         val opprinneligForslag = forslagRepository.getOrThrow(forslagId)
         val godkjentForslag = opprinneligForslag.copy(
-            status = Forslag.Status.Godkjent(
-                godkjentAv = Forslag.NavAnsatt(
+            status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(
                     id = godkjentAvAnsattId,
                     enhetId = godkjentAvEnhetId,
                 ),

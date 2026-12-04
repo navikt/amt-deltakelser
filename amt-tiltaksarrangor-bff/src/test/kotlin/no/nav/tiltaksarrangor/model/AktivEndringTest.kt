@@ -2,7 +2,7 @@ package no.nav.tiltaksarrangor.model
 
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.tiltaksarrangor.consumer.model.EndringsmeldingType
 import no.nav.tiltaksarrangor.consumer.model.Innhold
 import no.nav.tiltaksarrangor.testutils.getEndringsmelding
@@ -46,7 +46,7 @@ class AktivEndringTest {
         val forslag = getForslag(deltakerId)
         val eldreForslag = getForslag(deltakerId).copy(
             opprettet = LocalDateTime.now().minusWeeks(1),
-            endring = Forslag.Deltakelsesmengde(
+            endring = ForslagFraTiltaksarrangor.Deltakelsesmengde(
                 deltakelsesprosent = 50,
                 dagerPerUke = 2,
                 gyldigFra = LocalDate.now(),

@@ -24,6 +24,11 @@ import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 import java.util.UUID
 
+/*
+    Service for håndtering av faktiske iverksatte endringer på deltaker
+    (i motsetning til forslag som skal godkjennes før de trer i kraft, et forslag
+    kan godkjennes og blir da en DeltakerEndring)
+ */
 class DeltakerEndringService(
     private val deltakerEndringRepository: DeltakerEndringRepository,
     private val navAnsattRepository: NavAnsattRepository,
@@ -81,6 +86,9 @@ class DeltakerEndringService(
 
         val behandletTidspunkt = if (endringResultat.erFremtidigEndring) null else LocalDateTime.now()
 
+        // Av en eller annen grunn så upserter vi også enkeltplass endringforslag til denne
+        // tabellen selv om den ellers bare skal omfatte faktiske, godkjente endringer eller
+        // endringer som ikke må godkjennes
         deltakerEndringRepository.upsert(
             deltakerEndring = deltakerEndring,
             behandletTidspunkt = behandletTidspunkt,

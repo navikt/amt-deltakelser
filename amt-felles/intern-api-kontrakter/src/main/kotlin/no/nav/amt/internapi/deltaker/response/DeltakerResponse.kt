@@ -1,6 +1,6 @@
 package no.nav.amt.internapi.deltaker.response
 
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.ImportertFraArena
@@ -28,7 +28,7 @@ data class DeltakerResponse(
     val soktInnDato: LocalDate?, // tiltakskoordinator trenger
     val deltakelsesmengder: DeltakelsesmengderResponse?, // veileder trenger
     val erLaastForEndringer: Boolean,
-    val endringsforslagFraArrangor: List<Forslag>,
+    val endringsforslagFraArrangor: List<ForslagFraTiltaksarrangor>,
     val sisteVurdering: VurderingResponse?,
     val importertFraArena: ImportertFraArena?,
 )
