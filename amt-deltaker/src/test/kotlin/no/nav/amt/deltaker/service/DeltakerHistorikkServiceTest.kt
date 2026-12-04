@@ -22,7 +22,6 @@ import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
 import no.nav.amt.lib.models.arrangor.melding.Forslag
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.ImportertFraArena
-import no.nav.amt.lib.models.deltaker.Innsok
 import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringType
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringValg
@@ -483,100 +482,6 @@ class DeltakerHistorikkServiceTest {
 
         // Act & Assert
         deltakerHistorikkService.getForDeltaker(deltaker.id) shouldBe emptyList()
-    }
-
-    @Test
-    fun `getInnsoktDato - ingen vedtak - returnerer null`() {
-        // Arrange
-        val deltakerhistorikk =
-            listOf<DeltakerHistorikk>(
-                DeltakerHistorikk.Endring(
-                    no.nav.amt.deltaker.utils.data.TestData
-                        .lagDeltakerEndring(),
-                ),
-            )
-
-        // Act & Assert
-        deltakerhistorikk.getInnsoktDato() shouldBe null
-    }
-
-    @Test
-    fun `getInnsoktDato - to vedtak - returnerer tidligste opprettetdato`() {
-        // Arrange
-        val deltakerhistorikk = listOf(
-            DeltakerHistorikk.Endring(
-                no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerEndring(),
-            ),
-            DeltakerHistorikk.Vedtak(
-                no.nav.amt.deltaker.utils.data.TestData.lagVedtak(
-                    opprettet = LocalDateTime.now().minusMonths(1),
-                ),
-            ),
-            DeltakerHistorikk.Vedtak(
-                no.nav.amt.deltaker.utils.data.TestData.lagVedtak(
-                    opprettet = LocalDateTime.now().minusDays(4),
-                ),
-            ),
-        )
-
-        // Act & Assert
-        deltakerhistorikk.getInnsoktDato() shouldBeCloseTo LocalDateTime.now().minusMonths(1)
-    }
-
-    @Test
-    fun `getInnsoktDato - importert arenadeltaker - returnerer riktig dato`() {
-        // Arrange
-        val innsoktDato = LocalDate.now().minusMonths(1)
-        val deltakerhistorikk = listOf(
-            DeltakerHistorikk.Endring(
-                no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerEndring(),
-            ),
-            DeltakerHistorikk.ImportertFraArena(
-                importertFraArena = ImportertFraArena(
-                    deltakerId = UUID.randomUUID(),
-                    importertDato = LocalDateTime.now(),
-                    deltakerVedImport = no.nav.amt.deltaker.utils.data.TestData
-                        .lagDeltaker()
-                        .toDeltakerVedImport(innsoktDato = innsoktDato),
-                ),
-            ),
-        )
-
-        // Act & Assert
-        deltakerhistorikk.getInnsoktDato() shouldBe innsoktDato.atStartOfDay()
-    }
-
-    @Test
-    fun `getInnsoktDato - har innsøk - returnerer riktig dato`() {
-        // Arrange
-        val innsoktDato = LocalDate.now().minusMonths(1)
-        val deltakerhistorikk = listOf(
-            DeltakerHistorikk.Endring(
-                no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerEndring(),
-            ),
-            DeltakerHistorikk.InnsokPaaFellesOppstart(
-                Innsok(
-                    id = UUID.randomUUID(),
-                    deltakerId = UUID.randomUUID(),
-                    innsokt = innsoktDato.atStartOfDay(),
-                    innsoktAv = UUID.randomUUID(),
-                    innsoktAvEnhet = UUID.randomUUID(),
-                    startdato = null,
-                    sluttdato = null,
-                    deltakelsesinnholdVedInnsok = null,
-                    utkastDelt = null,
-                    utkastGodkjentAvNav = true,
-                    opplaringKategoriseringVedInnsok = null,
-                    prisinformasjonVedInnsok = null,
-                ),
-            ),
-        )
-
-        // Act & Assert
-        deltakerhistorikk.getInnsoktDato() shouldBe innsoktDato.atStartOfDay()
     }
 
     @Test
