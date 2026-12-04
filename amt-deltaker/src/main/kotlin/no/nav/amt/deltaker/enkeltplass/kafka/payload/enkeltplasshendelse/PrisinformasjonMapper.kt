@@ -11,7 +11,11 @@ import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
  * @return Intern prisinformasjon med hendelsens verdier og oppgitt begrunnelse.
  */
 internal fun Prisinformasjon.toDto(begrunnelse: String?): PrisinformasjonDto = when (this) {
-    is Prisinformasjon.Anskaffelse -> PrisinformasjonDto.Anskaffelse(pris = pris, begrunnelse = begrunnelse)
+    is Prisinformasjon.Anskaffelse -> PrisinformasjonDto.Anskaffelse(
+        pris = pris,
+        begrunnelse = begrunnelse,
+    )
+
     is Prisinformasjon.Tilskudd -> PrisinformasjonDto.Tilskudd(
         tilskudd = tilskudd
             .map { (type, pris) -> PrisinformasjonDto.Tilskudd.TilskuddInfo(type = type, pris = pris) }

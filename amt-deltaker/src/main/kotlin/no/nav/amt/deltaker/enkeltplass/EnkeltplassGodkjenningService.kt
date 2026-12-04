@@ -135,7 +135,8 @@ class EnkeltplassGodkjenningService(
         val (behandler, behandlerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = besluttetPayload.behandletAv)
         val (godkjenner, godkjennerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = besluttetPayload.besluttetAv)
 
-        fun lagreOgGodkjennPrisinformasjonInner() = PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
+        // samler felles lagring og godkjenning for begge statusløpene
+        fun lagreOgGodkjennPrisinformasjon() = PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
             deltaker = deltaker,
             prisinformasjonId = besluttetPayload.totrinnskontrollId,
             prisinformasjon = prisinformasjonDto,
@@ -150,7 +151,7 @@ class EnkeltplassGodkjenningService(
                 deltaker = deltaker,
                 beforeUpsert = { deltakerForGodkjenning ->
                     // null hopper over deltakeroppdateringen, men beholder prisgodkjenningen i transaksjonen.
-                    when (lagreOgGodkjennPrisinformasjonInner()) {
+                    when (lagreOgGodkjennPrisinformasjon()) {
                         PrisgodkjenningResultat.ALLEREDE_GODKJENT,
                         PrisgodkjenningResultat.HISTORISK_PRIS_GODKJENT,
                         -> null
@@ -181,7 +182,7 @@ class EnkeltplassGodkjenningService(
         } else {
             // denne løypa trigger endringsvedtak
             Database.transaction {
-                if (lagreOgGodkjennPrisinformasjonInner() == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) {
+                if (lagreOgGodkjennPrisinformasjon() == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) {
                     publiserPrisendringshendelse(
                         deltaker = deltaker,
                         prisinformasjonDto = prisinformasjonDto,
