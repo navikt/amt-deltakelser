@@ -435,6 +435,7 @@ object PrisinfoRepoAdapter {
         prisinfoId: UUID,
         prisinformasjon: PrisinformasjonDto,
     ) {
+        // bare Tilskudd har prisbeløp som lagres som separate rader i prisinformasjon_belop
         if (prisinformasjon !is Tilskudd) return
 
         PrisinfoBelopRepository.lagrePrisinfoBelop(
