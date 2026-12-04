@@ -1,7 +1,7 @@
 package no.nav.amt.deltaker.enkeltplass.kafka
 
 import no.nav.amt.deltaker.Environment
-import no.nav.amt.deltaker.enkeltplass.EnkeltplassPrisinformasjonService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassHendelseService
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
 import no.nav.amt.deltaker.utils.buildManagedKafkaConsumer
 import no.nav.amt.lib.kafka.Consumer
@@ -13,10 +13,10 @@ import java.util.UUID
  * Leser enkeltplasshendelser fra Mulighetsrommet og deserialiserer dem med Jackson.
  * Delegerer behandlingen til tjenestelaget og lar feil gå videre til Kafka-consumerens feilhåndtering.
  *
- * @param enkeltplassPrisinformasjonService Behandler statusendringer og godkjent prisinformasjon.
+ * @param enkeltplassHendelseService Behandler statusendringer og godkjent prisinformasjon.
  */
 class EnkeltplassHendelseConsumer(
-    private val enkeltplassPrisinformasjonService: EnkeltplassPrisinformasjonService,
+    private val enkeltplassHendelseService: EnkeltplassHendelseService,
 ) : Consumer<UUID, String?> {
     private val consumer = buildManagedKafkaConsumer(
         topic = Environment.ENKELTPLASS_HENDELSE_TOPIC,
@@ -36,7 +36,7 @@ class EnkeltplassHendelseConsumer(
     ) {
         requireNotNull(value) { "Tombstone er ikke støttet. Key: $key" }
 
-        enkeltplassPrisinformasjonService.behandleHendelse(
+        enkeltplassHendelseService.behandleHendelse(
             hendelse = objectMapper.readValue<EnkeltplassHendelseV1>(content = value),
         )
     }

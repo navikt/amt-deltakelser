@@ -7,7 +7,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
-import no.nav.amt.deltaker.enkeltplass.EnkeltplassPrisinformasjonService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassHendelseService
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -18,8 +18,8 @@ import tools.jackson.databind.exc.MismatchedInputException
 import java.util.UUID
 
 class EnkeltplassHendelseConsumerTest {
-    private val service = mockk<EnkeltplassPrisinformasjonService>(relaxed = true)
-    private val consumer = EnkeltplassHendelseConsumer(enkeltplassPrisinformasjonService = service)
+    private val service = mockk<EnkeltplassHendelseService>(relaxed = true)
+    private val consumer = EnkeltplassHendelseConsumer(enkeltplassHendelseService = service)
     private val hendelseId = UUID.randomUUID()
     private val gjennomforingId = UUID.randomUUID()
     private val prisinfoId = UUID.randomUUID()

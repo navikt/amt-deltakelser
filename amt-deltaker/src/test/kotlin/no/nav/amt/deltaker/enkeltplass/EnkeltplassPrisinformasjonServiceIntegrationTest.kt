@@ -63,7 +63,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
     private val prisinfoId = UUID.randomUUID()
     private val pris = PrisinformasjonDto.Anskaffelse(pris = 12000, begrunnelse = "Endret pris")
     private val service by lazy {
-        EnkeltplassPrisinformasjonService(
+        EnkeltplassHendelseService(
             deltakerRepository = deltakerRepository,
             godkjenningService = EnkeltplassGodkjenningService(
                 deltakerService = deltakerService,

@@ -13,6 +13,10 @@ import java.time.LocalDate
  * @throws IllegalStateException hvis startdato eller sluttdato mangler.
  */
 internal fun Deltaker.statusEtterGodkjentEnkeltplassOkonomi(): DeltakerStatus.Type {
+    require(this.status.type == DeltakerStatus.Type.SOKT_INN) {
+        "Denne metoden krever at eksisterende status er SOKT_INN. Status er ${this.status.type.name}, deltaker ${this.id}"
+    }
+
     val idag = LocalDate.now()
     val startdato = this.startdato ?: error("Startdato mangler for deltaker $id")
     val sluttdato = this.sluttdato ?: error("Sluttdato mangler for deltaker $id")

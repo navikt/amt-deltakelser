@@ -19,7 +19,6 @@ import no.nav.amt.lib.models.person.NavAnsatt
 import no.nav.amt.lib.models.person.NavEnhet
 import no.nav.amt.lib.utils.database.Database
 import org.slf4j.LoggerFactory
-import java.util.UUID
 
 /**
  * Lagrer prisgodkjenninger og håndterer tilhørende vedtak, statusendringer og hendelser.
@@ -121,25 +120,6 @@ class EnkeltplassGodkjenningService(
     }
 
     /**
-     * Lagrer prisinnhold og godkjenner innenfor transaksjonen som eies av kalleren.
-     * Resultatet styrer hvilke sideeffekter som skal kjøres videre.
-     */
-    private fun lagreOgGodkjennPrisinformasjon(
-        deltaker: Deltaker,
-        prisinformasjonId: UUID,
-        prisinformasjonDto: PrisinformasjonDto,
-        godkjentAv: UUID,
-        godkjentAvEnhet: UUID,
-    ): PrisgodkjenningResultat = PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
-        deltaker = deltaker,
-        prisinformasjonId = prisinformasjonId,
-        prisinformasjon = prisinformasjonDto,
-        begrunnelse = prisinformasjonDto.begrunnelse,
-        godkjentAv = godkjentAv,
-        godkjentAvEnhet = godkjentAvEnhet,
-    )
-
-    /**
      * Håndterer manuell godkjenning fra Modia med vedtak/statusoppdatering eller prisendringshendelse.
      */
     private suspend fun behandleGodkjentPrisinfo(
@@ -155,10 +135,11 @@ class EnkeltplassGodkjenningService(
         val (behandler, behandlerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = besluttetPayload.behandletAv)
         val (godkjenner, godkjennerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = besluttetPayload.besluttetAv)
 
-        fun lagreOgGodkjennPrisinformasjon(): PrisgodkjenningResultat = lagreOgGodkjennPrisinformasjon(
+        fun lagreOgGodkjennPrisinformasjonInner() = PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
             deltaker = deltaker,
             prisinformasjonId = besluttetPayload.totrinnskontrollId,
-            prisinformasjonDto = prisinformasjonDto,
+            prisinformasjon = prisinformasjonDto,
+            begrunnelse = prisinformasjonDto.begrunnelse,
             godkjentAv = godkjenner.id,
             godkjentAvEnhet = godkjennerEnhet.id,
         )
@@ -169,7 +150,7 @@ class EnkeltplassGodkjenningService(
                 deltaker = deltaker,
                 beforeUpsert = { deltakerForGodkjenning ->
                     // null hopper over deltakeroppdateringen, men beholder prisgodkjenningen i transaksjonen.
-                    when (lagreOgGodkjennPrisinformasjon()) {
+                    when (lagreOgGodkjennPrisinformasjonInner()) {
                         PrisgodkjenningResultat.ALLEREDE_GODKJENT,
                         PrisgodkjenningResultat.HISTORISK_PRIS_GODKJENT,
                         -> null
@@ -200,7 +181,7 @@ class EnkeltplassGodkjenningService(
         } else {
             // denne løypa trigger endringsvedtak
             Database.transaction {
-                if (lagreOgGodkjennPrisinformasjon() == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) {
+                if (lagreOgGodkjennPrisinformasjonInner() == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) {
                     publiserPrisendringshendelse(
                         deltaker = deltaker,
                         prisinformasjonDto = prisinformasjonDto,
@@ -220,16 +201,15 @@ class EnkeltplassGodkjenningService(
         prisinformasjonOpprettet: EnkeltplassHendelseV1.PrisinformasjonOpprettet,
     ) {
         val opprettetPayload = prisinformasjonOpprettet.payload
-
         val prisinformasjonDto = opprettetPayload.prisinformasjon.toDto(begrunnelse = opprettetPayload.opprettetBegrunnelse)
-
         val (behandler, behandlerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = opprettetPayload.opprettetAv)
 
         Database.transaction {
-            val resultat = lagreOgGodkjennPrisinformasjon(
+            val resultat = PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
                 deltaker = deltaker,
                 prisinformasjonId = opprettetPayload.totrinnskontrollId,
-                prisinformasjonDto = prisinformasjonDto,
+                prisinformasjon = prisinformasjonDto,
+                begrunnelse = prisinformasjonDto.begrunnelse,
                 godkjentAv = behandler.id, // fordi godkjenner ikke er en person, bruker vi behandler her
                 godkjentAvEnhet = behandlerEnhet.id,
             )

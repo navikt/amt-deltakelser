@@ -19,7 +19,7 @@ import java.util.UUID
  * @param gjennomforingRepository Henter tiltakstypen før Arena-import vurderes.
  * @param unleashToggle Bruker samme tiltakstypefilter som innlesingen av Arena-deltakere.
  */
-class EnkeltplassPrisinformasjonService(
+class EnkeltplassHendelseService(
     private val deltakerRepository: DeltakerRepository,
     private val godkjenningService: EnkeltplassGodkjenningService,
     private val gjennomforingRepository: GjennomforingRepository,

@@ -3,9 +3,12 @@ package no.nav.amt.deltaker.enkeltplass
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltaker
+import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerStatus
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.time.LocalDate
 
 class DeltakerStatusExtensionsTest {
@@ -119,6 +122,24 @@ class DeltakerStatusExtensionsTest {
             // Assert
             exception.message shouldBe "Sluttdato mangler for deltaker ${deltakerInTest.id}"
         }
+
+        @ParameterizedTest
+        @EnumSource(value = DeltakerStatus.Type::class, mode = EnumSource.Mode.EXCLUDE, names = ["SOKT_INN"])
+        fun `kaster feil når gjeldende status ikke er SOKT_INN`(status: DeltakerStatus.Type) {
+            // Arrange
+            val deltakerInTest = lagDeltakerForNyStatus().copy(
+                status = lagDeltakerStatus(statusType = status),
+            )
+
+            // Act
+            val exception = shouldThrow<IllegalArgumentException> {
+                deltakerInTest.statusEtterGodkjentEnkeltplassOkonomi()
+            }
+
+            // Assert
+            exception.message shouldBe
+                "Denne metoden krever at eksisterende status er SOKT_INN. Status er ${status.name}, deltaker ${deltakerInTest.id}"
+        }
     }
 
     private companion object {
@@ -128,6 +149,7 @@ class DeltakerStatusExtensionsTest {
         ) = lagDeltaker(
             startdato = startdato,
             sluttdato = sluttdato,
+            status = lagDeltakerStatus(statusType = DeltakerStatus.Type.SOKT_INN),
         )
     }
 }

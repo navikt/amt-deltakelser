@@ -53,7 +53,7 @@ class EnkeltplassPrisinformasjonServiceTest {
         ),
         kilde = Kilde.ARENA,
     )
-    private val service = EnkeltplassPrisinformasjonService(
+    private val service = EnkeltplassHendelseService(
         deltakerRepository = deltakerRepository,
         godkjenningService = godkjenningService,
         gjennomforingRepository = gjennomforingRepository,

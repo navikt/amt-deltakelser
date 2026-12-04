@@ -33,7 +33,7 @@ import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClie
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassGodkjenningService
-import no.nav.amt.deltaker.enkeltplass.EnkeltplassPrisinformasjonService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassHendelseService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassDeltakerConsumer
@@ -440,7 +440,7 @@ fun Application.module() {
         distribuerEndringService = distribuerEndringService,
         navAnsattService = navAnsattService,
     )
-    val enkeltplassPrisinformasjonService = EnkeltplassPrisinformasjonService(
+    val enkeltplassHendelseService = EnkeltplassHendelseService(
         deltakerRepository = deltakerRepository,
         godkjenningService = enkeltplassGodkjenningService,
         gjennomforingRepository = gjennomforingRepository,
@@ -522,7 +522,7 @@ fun Application.module() {
             unleashToggle,
             deltakerProducerService,
         ),
-        EnkeltplassHendelseConsumer(enkeltplassPrisinformasjonService = enkeltplassPrisinformasjonService),
+        EnkeltplassHendelseConsumer(enkeltplassHendelseService = enkeltplassHendelseService),
         ArrangorMeldingConsumer(
             endringFraArrangorService,
             forslagRepository,
