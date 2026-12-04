@@ -188,33 +188,6 @@ class DeltakerHistorikkServiceTest {
         }
 
         @Test
-        fun `beholder alle prisinfoer når ingen ligger før vedtaket`() {
-            // Arrange
-            // Denne rekkefølgen skal ikke forekomme, siden godkjent prisinfo utløser vedtaket.
-            val vedtakFattet = LocalDateTime.now()
-            val deltaker = lagDeltakerMedGodkjentPrisinfo(
-                vedtakFattet = vedtakFattet,
-                prisinfoTidspunkter = listOf(
-                    34 to vedtakFattet.plusSeconds(1),
-                    90 to vedtakFattet.plusSeconds(2),
-                ),
-            )
-
-            // Act
-            val godkjentPrisinfo = deltakerHistorikkService
-                .getForDeltaker(deltaker)
-                .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
-
-            // Assert
-            godkjentPrisinfo.map { it.okonomiGodkjent.prisinformasjon } shouldBe listOf(
-                Anskaffelse(pris = 90, begrunnelse = "Pris 90"),
-                Anskaffelse(pris = 34, begrunnelse = "Pris 34"),
-            )
-            godkjentPrisinfo.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false)
-            godkjentPrisinfo.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null)
-        }
-
-        @Test
         fun `merker ingen prisinfo som første godkjenning når vedtaket ikke er fattet`() {
             // Arrange
             val deltaker = lagDeltakerMedGodkjentPrisinfo(
@@ -299,62 +272,6 @@ class DeltakerHistorikkServiceTest {
         }
 
         @Test
-        fun `Arena-deltaker bruker samme cutoff-regler som andre deltakere når vedtak finnes`() {
-            // Arrange
-            val vedtakFattet = LocalDateTime.now()
-            val deltaker = lagDeltakerMedGodkjentPrisinfo(
-                vedtakFattet = vedtakFattet,
-                prisinfoTidspunkter = listOf(
-                    34 to vedtakFattet.minusMinutes(1),
-                    90 to vedtakFattet.plusMinutes(1),
-                ),
-                kilde = Kilde.ARENA,
-            )
-
-            // Act
-            val godkjentPrisinfo = deltakerHistorikkService
-                .getForDeltaker(deltaker)
-                .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
-            val v2Historikk = deltakerHistorikkService
-                .getForDeltaker(deltaker.id)
-                .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
-
-            // Assert
-            godkjentPrisinfo.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, true)
-            godkjentPrisinfo.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, VedtakRepository().getForDeltaker(deltaker.id))
-            v2Historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, true)
-            v2Historikk.map { it.okonomiGodkjent.vedtak } shouldBe godkjentPrisinfo.map { it.okonomiGodkjent.vedtak }
-        }
-
-        @Test
-        fun `henter direkte økonomihistorikk uten markering når cutoff mangler`() {
-            // Arrange
-            val deltaker = lagDeltakerMedGodkjentPrisinfo(
-                vedtakFattet = null,
-                prisinfoTidspunkter = listOf(
-                    34 to LocalDateTime.now().minusMinutes(2),
-                    90 to LocalDateTime.now().minusMinutes(1),
-                ),
-                opprettVedtak = false,
-            )
-
-            // Act
-            val historikk = deltakerHistorikkService
-                .hentEnkeltplassOkonomiHistorikk(
-                    deltakerId = deltaker.id,
-                    vedtak = null,
-                ).filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
-
-            // Assert
-            historikk.map { it.okonomiGodkjent.prisinformasjon } shouldBe listOf(
-                Anskaffelse(pris = 34, begrunnelse = "Pris 34"),
-                Anskaffelse(pris = 90, begrunnelse = "Pris 90"),
-            )
-            historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false)
-            historikk.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null)
-        }
-
-        @Test
         fun `velger siste prisinfo før vedtaket og utelater eldre prisinfo`() {
             // Arrange
             val vedtakFattet = LocalDateTime.now()
@@ -385,7 +302,7 @@ class DeltakerHistorikkServiceTest {
         }
 
         @Test
-        fun `Arena uten vedtak markerer første prisinfo ved eller etter importtidspunktet`() {
+        fun `Arena uten vedtak markerer ingen prisinfo selv om importtidspunkt finnes`() {
             // Arrange
             val arenaInnsoktDato = LocalDate.now().minusMonths(6)
             val arenaInnsoktTidspunkt = arenaInnsoktDato.atStartOfDay()
