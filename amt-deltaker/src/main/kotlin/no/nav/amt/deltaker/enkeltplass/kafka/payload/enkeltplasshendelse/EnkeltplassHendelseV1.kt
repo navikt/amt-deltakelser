@@ -26,7 +26,7 @@ sealed interface EnkeltplassHendelseV1 {
      * Prisforslag sendt til behandling.
      *
      * @param hendelseId Unik ID for hendelsen.
-     * @param gjennomforingId Enkeltplassen som prisinformasjonen gjelder.
+     * @param gjennomforingId ID for gjennomføringen.
      * @param tidspunkt Tidspunktet behandlingen ble registrert i Mulighetsrommet.
      * @param payload Prisforslaget og opplysninger om behandleren.
      */
@@ -48,7 +48,7 @@ sealed interface EnkeltplassHendelseV1 {
      * Godkjent prisinformasjon, inkludert godkjenninger ved Arena-migrering.
      *
      * @param hendelseId Unik ID for hendelsen.
-     * @param gjennomforingId Enkeltplassen som prisinformasjonen gjelder.
+     * @param gjennomforingId ID for gjennomføringen.
      * @param tidspunkt Tidspunktet godkjenningen ble registrert i Mulighetsrommet.
      * @param payload Godkjent prisinnhold og opplysninger om behandler og beslutter.
      */
@@ -63,7 +63,7 @@ sealed interface EnkeltplassHendelseV1 {
      * Systemopprettet prisinformasjon ved bekreftet Arena-migrering.
      *
      * @param hendelseId Unik ID for hendelsen.
-     * @param gjennomforingId Enkeltplassen som prisinformasjonen gjelder.
+     * @param gjennomforingId ID for gjennomføringen.
      * @param tidspunkt Tidspunktet opprettelsen ble registrert i Mulighetsrommet.
      * @param payload Prisinnhold, ID og opplysninger om hvem som opprettet prisinformasjonen.
      */
@@ -85,7 +85,7 @@ sealed interface EnkeltplassHendelseV1 {
      * Prisforslag satt på vent av beslutteren.
      *
      * @param hendelseId Unik ID for hendelsen.
-     * @param gjennomforingId Enkeltplassen som prisinformasjonen gjelder.
+     * @param gjennomforingId ID for gjennomføringen.
      * @param tidspunkt Tidspunktet beslutningen ble registrert i Mulighetsrommet.
      * @param payload Prisforslaget og opplysninger om beslutningen.
      */
@@ -100,7 +100,7 @@ sealed interface EnkeltplassHendelseV1 {
      * Prisforslag returnert til behandleren.
      *
      * @param hendelseId Unik ID for hendelsen.
-     * @param gjennomforingId Enkeltplassen som prisinformasjonen gjelder.
+     * @param gjennomforingId ID for gjennomføringen.
      * @param tidspunkt Tidspunktet returen ble registrert i Mulighetsrommet.
      * @param payload Prisforslaget og opplysninger om beslutningen.
      */
