@@ -219,6 +219,7 @@ class EnkeltplassApiTest : IntegrationTestBase() {
             every { importertFraArenaRepository.getForDeltaker(deltakerInTest.id) } returns null
             every { endringFraTiltakskoordinatorRepository.getForDeltaker(deltakerInTest.id) } returns emptyList()
             every { deltakerRepository.getSoktInnDato(any()) } returns null
+            every { deltakerRepository.get(deltakerInTest.id) } returns deltakerInTest
 
             // Act
             val response = withTestApplicationContext { client ->

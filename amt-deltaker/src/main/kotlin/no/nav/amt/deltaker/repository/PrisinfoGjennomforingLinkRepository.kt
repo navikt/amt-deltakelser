@@ -6,6 +6,37 @@ import no.nav.amt.lib.utils.database.Database
 import java.util.UUID
 
 object PrisinfoGjennomforingLinkRepository {
+    /**
+     * Kobler første Arena-pris som GJELDENDE hvis ingen GJELDENDE-kobling finnes.
+     * En eventuell ENDRING-kobling beholdes.
+     */
+    internal fun opprettForsteArenaPrisKobling(
+        gjennomforingId: UUID,
+        prisinformasjonId: UUID,
+    ) {
+        Database.query { session ->
+            session.update(
+                queryOf(
+                    """
+                    INSERT INTO prisinformasjon_gjennomforing_link (
+                        gjennomforing_id, 
+                        prisinformasjon_id, 
+                        rolle
+                    )
+                    VALUES (
+                        ?, 
+                        ?, 
+                        'GJELDENDE'
+                    )
+                    ON CONFLICT (gjennomforing_id, rolle) DO NOTHING
+                    """.trimIndent(),
+                    gjennomforingId,
+                    prisinformasjonId,
+                ),
+            )
+        }
+    }
+
     fun upsert(
         gjennomforingId: UUID,
         prisinformasjonId: UUID,
@@ -15,8 +46,16 @@ object PrisinfoGjennomforingLinkRepository {
             session.update(
                 queryOf(
                     """
-                    INSERT INTO prisinformasjon_gjennomforing_link (gjennomforing_id, prisinformasjon_id, rolle)
-                    VALUES (?, ?, ?)
+                    INSERT INTO prisinformasjon_gjennomforing_link (
+                        gjennomforing_id, 
+                        prisinformasjon_id, 
+                        rolle
+                    )
+                    VALUES (
+                        ?, 
+                        ?, 
+                        ?
+                    )
                     ON CONFLICT (gjennomforing_id, rolle)
                     DO UPDATE 
                     SET 
@@ -37,7 +76,9 @@ object PrisinfoGjennomforingLinkRepository {
                 """
                 SELECT prisinformasjon_id 
                 FROM prisinformasjon_gjennomforing_link
-                WHERE gjennomforing_id = ? AND rolle = ?
+                WHERE 
+                    gjennomforing_id = ? 
+                    AND rolle = ?
                 """.trimIndent(),
                 gjennomforingId,
                 PrisinfoDbo.Rolle.ENDRING.name,

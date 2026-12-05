@@ -1,18 +1,18 @@
 package no.nav.amt.deltaker.repository
 
+import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo
 import no.nav.amt.deltaker.repository.dbo.Priskomponent
 import no.nav.amt.internapi.deltaker.request.EndretPrisinfoRequest
-import no.nav.amt.lib.models.deltaker.ANSKAFFELSE_SUB_TYPE
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
-import no.nav.amt.lib.models.deltaker.INGENKOSTNADER_SUB_TYPE
+import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.OkonomiGodkjentForHistorikk
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Anskaffelse
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.IngenKostnader
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Tilskudd
-import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Tilskudd.TilskuddInfo
 import no.nav.amt.lib.models.deltaker.TILSKUDD_SUB_TYPE
+import no.nav.amt.lib.models.deltakerliste.GjennomforingType
 import java.util.UUID
 
 /**
@@ -20,12 +20,14 @@ import java.util.UUID
  *
  * Ansvaret er å:
  * - Konvertere mellom `PrisinformasjonDto` og `PrisinfoDbo`
- * - Håndtere to-trinns godkjenning av prisinfo (ENDRING → GJELDENDE)
+ * - Håndtere persistenssteg i to-trinns godkjenning av prisinfo (ENDRING → GJELDENDE)
  *
  * Prisinfo livssyklus:
  * 1. `lagrePrisinfoForKladdOgUtkast()` → lagrer med rolle=ENDRING og status=KLADD_UTKAST (for statuser før SOKT_INN)
  * 2. `lagrePrisinfoEndring()` → lagrer med rolle=ENDRING og status=SENDT (for SOKT_INN og senere)
- * 3. `godkjennOkonomi()` → sletter ENDRING-kobling, oppretter GJELDENDE-kobling og setter status=GODKJENT
+ * 3. `godkjennOkonomi()` → setter status=GODKJENT og flytter aktiv ENDRING-kobling til GJELDENDE.
+ *    Første Arena-pris kobles som GJELDENDE hvis ingen GJELDENDE-kobling finnes; ENDRING beholdes.
+ *    Historiske godkjenninger flytter ikke koblinger.
  * 4. `hentPrisinfo()` → returnerer GJELDENDE dersom den finnes, ellers ENDRING
  */
 object PrisinfoRepoAdapter {
@@ -34,65 +36,34 @@ object PrisinfoRepoAdapter {
         ?.hentBelopOgKonverterTilDto()
 
     /**
-     * Godkjenner prisinfo for økonomi.
-     *
-     * Utfører tre steg:
-     * 1. Setter status på prisinfo til GODKJENT og lagrer hvem som godkjente
-     * 2. Sletter ENDRING-koblingen mellom gjennomføring og prisinfo
-     * 3. Oppretter GJELDENDE-kobling mellom gjennomføring og prisinfo
-     *
-     * @param gjennomforingId ID til gjennomføringen prisinfo tilhører
-     * @param prisinformasjonId ID til prisinfoen som skal godkjennes
-     * @param godkjentAv ID til Nav-ansatt som godkjente prisinfoen
-     * @param godkjentAvEnhet ID til Nav-enheten som godkjente prisinfoen
-     * @return `true` hvis prisinfoen er aktiv ENDRING, `false` hvis den er historisk
-     * @throws IllegalStateException hvis prisinfoen ikke finnes for gjennomføringen
+     * Resultatet av prisgodkjenning brukt av kallere som trenger å skille sideeffekter.
      */
-    fun godkjennOkonomi(
-        gjennomforingId: UUID,
-        prisinformasjonId: UUID,
-        godkjentAv: UUID,
-        godkjentAvEnhet: UUID,
-    ): Boolean {
-        // alltid godkjenn prisendring
-        val prisinfoFinnes = PrisinfoRepository.settGodkjent(
-            gjennomforingId = gjennomforingId,
-            prisinformasjonId = prisinformasjonId,
-            godkjentAv = godkjentAv,
-            godkjentAvEnhet = godkjentAvEnhet,
-        )
-
-        check(prisinfoFinnes) {
-            "Fant ikke prisinfo $prisinformasjonId for gjennomføring $gjennomforingId"
-        }
-
-        // fjern lenking fra deltaker til aktiv prisendring, ny lenking til GJELDENDE
-        // settes inn nedenfor
-        val prisendringErAktiv = PrisinfoGjennomforingLinkRepository.delete(
-            gjennomforingId = gjennomforingId,
-            prisinformasjonId = prisinformasjonId,
-            rolle = PrisinfoDbo.Rolle.ENDRING,
-        ) > 0
-
-        // hvis dette ikke er nyeste prisendring, returner
-        if (!prisendringErAktiv) return false
-
-        // sett prisinfo som gjeldende for deltaker
-        PrisinfoGjennomforingLinkRepository.upsert(
-            gjennomforingId = gjennomforingId,
-            prisinformasjonId = prisinformasjonId,
-            rolle = PrisinfoDbo.Rolle.GJELDENDE,
-        )
-
-        return true
+    enum class PrisgodkjenningResultat {
+        ALLEREDE_GODKJENT,
+        HISTORISK_PRIS_GODKJENT,
+        GJELDENDE_PRIS_GODKJENT,
     }
 
+    /**
+     * Henter prisinfo for alle roller for gjennomføringen.
+     *
+     * @param gjennomforingId ID-en til gjennomføringen.
+     * @return Prisinfo per rolle, konvertert til DTO.
+     */
     fun hentPrisinfoMap(gjennomforingId: UUID): Map<PrisinfoDbo.Rolle, PrisinformasjonDto> = PrisinfoRepository
         .hentPrisinfoMap(gjennomforingId)
         .mapValues { (_, prisinfo) -> prisinfo.hentBelopOgKonverterTilDto() }
 
+    /**
+     * Henter godkjente priser til historikken, sortert etter sist endret med eldste først.
+     * Arena-import inngår med migreringsbehandler og enhet som godkjenner.
+     *
+     * @param deltakerId Deltakeren som prishistorikken skal hentes for.
+     * @return Godkjenninger med prisinnhold og godkjenner, eldste endring først.
+     */
     fun hentGodkjentPrisinfoForHistorikkEldsteForst(deltakerId: UUID): List<OkonomiGodkjentForHistorikk> {
-        val godkjente = PrisinfoRepository.hentGodkjentPrisinfoForDeltakerEldsteForst(deltakerId)
+        val godkjente = PrisinfoRepository
+            .hentGodkjentPrisinfoForDeltakerEldsteForst(deltakerId = deltakerId)
 
         // Hent tilskuddsbeløp i batch for å kunne effektivt lage Dto nedenfor
         val tilskuddIder = godkjente
@@ -101,7 +72,7 @@ object PrisinfoRepoAdapter {
             .map { it.id }
 
         val belopPerPrisinfo: Map<UUID, List<Priskomponent>> =
-            PrisinfoBelopRepository.hentPrisinfoBelop(tilskuddIder)
+            PrisinfoBelopRepository.hentPrisinfoBelop(prisinformasjonIder = tilskuddIder)
 
         return godkjente.map {
             OkonomiGodkjentForHistorikk(
@@ -110,7 +81,7 @@ object PrisinfoRepoAdapter {
                 sistEndretAvNavEnhetId = it.godkjentAvNavEnhetId,
                 erForsteGodkjenning = false, // settes i DeltakerHistorikkService
                 prisinformasjon = it.prisinfo
-                    .toPrisinformasjonDto(belopPerPrisinfo[it.prisinfo.id].orEmpty()),
+                    .toPrisinformasjonDto(belop = belopPerPrisinfo[it.prisinfo.id].orEmpty()),
             )
         }
     }
@@ -122,7 +93,7 @@ object PrisinfoRepoAdapter {
      * basert på `prisinfoJsonSubtype` (Anskaffelse | Tilskudd | IngenKostnader).
      *
      * @param gjennomforingId Gjennomføring-ID
-     * @param rolle Spesifiserer hvilken rolle prisinfo skal hentes for. Hvis `null`, hentes GJELDENDE, ellers ENDRING.
+     * @param rolle Rollen som skal hentes. Hvis `null`, velges GJELDENDE hvis den finnes, ellers ENDRING.
      * @return [PrisinformasjonDto], eller `null` hvis ingen finnes
      * @throws IllegalStateException hvis påkrevd felt mangler (f.eks. `anskaffelsePris` for Anskaffelse)
      */
@@ -175,12 +146,7 @@ object PrisinfoRepoAdapter {
         }
 
         PrisinfoBelopRepository.deleteForPrisinfo(faktiskPrisinfoId)
-        if (prisinformasjon is Tilskudd) {
-            PrisinfoBelopRepository.lagrePrisinfoBelop(
-                prisinformasjonId = faktiskPrisinfoId,
-                belop = prisinformasjon.toPriskomponentSet(),
-            )
-        }
+        lagreTilskuddsbelop(faktiskPrisinfoId, prisinformasjon)
 
         return faktiskPrisinfoId
     }
@@ -218,12 +184,10 @@ object PrisinfoRepoAdapter {
             rolle = PrisinfoDbo.Rolle.ENDRING,
         )
 
-        if (prisinformasjon is Tilskudd) {
-            PrisinfoBelopRepository.lagrePrisinfoBelop(
-                prisinformasjonId = nyPrisinfoId,
-                belop = prisinformasjon.toPriskomponentSet(),
-            )
-        }
+        lagreTilskuddsbelop(
+            prisinfoId = nyPrisinfoId,
+            prisinformasjon = prisinformasjon,
+        )
 
         return nyPrisinfoId
     }
@@ -283,9 +247,7 @@ object PrisinfoRepoAdapter {
         return prisinformasjonId
     }
 
-    /**
-     * Henter tilskuddsbeløp der det er relevant (databasekall) og konverterer til DTO.
-     */
+    /** Henter tilskuddsbeløp separat før konvertering til DTO. */
     private fun PrisinfoDbo.hentBelopOgKonverterTilDto(): PrisinformasjonDto = toPrisinformasjonDto(
         if (prisinfoJsonSubtype == TILSKUDD_SUB_TYPE) {
             PrisinfoBelopRepository.hentPrisinfoBelop(id)
@@ -293,92 +255,6 @@ object PrisinfoRepoAdapter {
             emptyList()
         },
     )
-
-    fun PrisinfoDbo.toPrisinformasjonDto(belop: List<Priskomponent>): PrisinformasjonDto = when (prisinfoJsonSubtype) {
-        ANSKAFFELSE_SUB_TYPE -> Anskaffelse(
-            this.anskaffelsePris
-                ?: throw IllegalStateException("Anskaffelsepris kan ikke være null"),
-            begrunnelse = this.begrunnelse,
-        )
-
-        TILSKUDD_SUB_TYPE -> Tilskudd(
-            tilleggsopplysninger = this.tilleggsopplysninger,
-            begrunnelse = this.begrunnelse,
-            tilskudd = belop
-                .map {
-                    TilskuddInfo(
-                        type = it.type,
-                        pris = it.pris,
-                    )
-                }.sortedBy { it.type.sortOrder },
-        )
-
-        INGENKOSTNADER_SUB_TYPE -> IngenKostnader(
-            tilleggsopplysninger = this.tilleggsopplysninger.orEmpty(),
-            begrunnelse = this.begrunnelse.orEmpty(),
-        )
-
-        else -> throw IllegalStateException("Ukjent prisinfoJsonSubtype: ${this.prisinfoJsonSubtype}")
-    }
-
-    /**
-     * Konverterer liste av tilskuddskomponenter fra DTO til dbo.
-     *
-     * Brukes internt for å lagre tilskuddsinformasjon i `prisinfo_belop`-tabellen.
-     *
-     * @return Sett av `Priskomponent`
-     */
-    internal fun Tilskudd.toPriskomponentSet(): Set<Priskomponent> = this.tilskudd
-        .map {
-            Priskomponent(
-                type = it.type,
-                pris = it.pris,
-            )
-        }.toSet()
-
-    /**
-     * Konverterer prisinformasjon fra DTO til database-format (DBO).
-     *
-     * Håndterer tre typer prisinfo:
-     * - **Anskaffelse:** Lagrer `anskaffelsePris`
-     * - **Tilskudd:** Lagrer `tilleggsopplysninger` (beløpene lagres separat via `lagrePrisinfoBelop`)
-     * - **IngenKostnader:** Lagrer tilleggsopplysninger
-     *
-     * @return [PrisinfoDbo]
-     */
-    internal fun PrisinformasjonDto.toPrisinfoDbo(
-        prisinfoId: UUID,
-        gjennomforingId: UUID,
-        status: PrisinfoDbo.TotrinnskontrollStatus = PrisinfoDbo.TotrinnskontrollStatus.KLADD_UTKAST,
-        begrunnelse: String? = null,
-    ): PrisinfoDbo = when (this) {
-        is Anskaffelse -> PrisinfoDbo(
-            id = prisinfoId,
-            gjennomforingId = gjennomforingId,
-            status = status,
-            begrunnelse = begrunnelse,
-            prisinfoJsonSubtype = ANSKAFFELSE_SUB_TYPE,
-            anskaffelsePris = this.pris,
-        )
-
-        is Tilskudd -> PrisinfoDbo(
-            id = prisinfoId,
-            gjennomforingId = gjennomforingId,
-            status = status,
-            begrunnelse = begrunnelse,
-            prisinfoJsonSubtype = TILSKUDD_SUB_TYPE,
-            tilleggsopplysninger = this.tilleggsopplysninger,
-        )
-
-        is IngenKostnader -> PrisinfoDbo(
-            id = prisinfoId,
-            gjennomforingId = gjennomforingId,
-            status = status,
-            begrunnelse = begrunnelse,
-            prisinfoJsonSubtype = INGENKOSTNADER_SUB_TYPE,
-            tilleggsopplysninger = this.tilleggsopplysninger,
-        )
-    }
 
     /**
      * Sjekker om en prisinfo-endring er identisk med lagret data.
@@ -405,9 +281,170 @@ object PrisinfoRepoAdapter {
                 rolle = PrisinfoDbo.Rolle.GJELDENDE,
             )
 
-        return eksisterendePrisinfo?.utenBegrunnelse()?.sanitize() == endringRequest.prisinfo.utenBegrunnelse().sanitize()
+        return eksisterendePrisinfo
+            ?.utenBegrunnelse()
+            ?.sanitize() == endringRequest.prisinfo.utenBegrunnelse().sanitize()
     }
 
+    /**
+     * Lagrer og godkjenner prisinfo i transaksjonen som eies av kallstedet.
+     * Allerede godkjente priser endres ikke, og historiske godkjenninger flytter ikke aktive koblinger.
+     *
+     * @throws IllegalArgumentException hvis prisen tilhører en annen gjennomføring, eller en ukjent
+     * pris-ID ikke gjelder første pris på en Arena-enkeltplass.
+     * @throws IllegalStateException hvis prisen eller koblingen ikke kan godkjennes.
+     */
+    internal fun lagreOgGodkjennPrisinformasjon(
+        deltaker: Deltaker,
+        prisinformasjonId: UUID,
+        prisinformasjon: PrisinformasjonDto,
+        begrunnelse: String?,
+        godkjentAv: UUID,
+        godkjentAvEnhet: UUID,
+    ): PrisgodkjenningResultat {
+        val prisLagret = lagrePrisinfoForGodkjenning(
+            deltaker = deltaker,
+            prisinformasjonId = prisinformasjonId,
+            prisinformasjon = prisinformasjon,
+            begrunnelse = begrunnelse,
+        )
+        if (!prisLagret) return PrisgodkjenningResultat.ALLEREDE_GODKJENT
+
+        return if (
+            godkjennOkonomi(
+                gjennomforingId = deltaker.gjennomforing.id,
+                prisinformasjonId = prisinformasjonId,
+                godkjentAv = godkjentAv,
+                godkjentAvEnhet = godkjentAvEnhet,
+            )
+        ) {
+            PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT
+        } else {
+            PrisgodkjenningResultat.HISTORISK_PRIS_GODKJENT
+        }
+    }
+
+    /**
+     * Erstatter prisinnhold uten å flytte aktive koblinger for kjente pris-ID-er.
+     * Ukjent ID godtas bare for Arena-enkeltplasser. En eksisterende ENDRING-kobling beholdes.
+     *
+     * @return `false` hvis prisen allerede er GODKJENT og derfor ikke endres, ellers `true` etter lagring.
+     * @throws IllegalArgumentException hvis prisen tilhører en annen gjennomføring, eller ukjent ID ikke
+     * tilhører en Arena-enkeltplass.
+     */
+    internal fun lagrePrisinfoForGodkjenning(
+        deltaker: Deltaker,
+        prisinformasjonId: UUID,
+        prisinformasjon: PrisinformasjonDto,
+        begrunnelse: String?,
+    ): Boolean {
+        val gjennomforingId = deltaker.gjennomforing.id
+        val eksisterendePrisinfo = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinformasjonId)
+
+        if (eksisterendePrisinfo == null) {
+            require(deltaker.kilde == Kilde.ARENA && deltaker.gjennomforing.gjennomforingstype == GjennomforingType.Enkeltplass) {
+                "Ukjent pris-ID kan bare opprettes for en Arena-enkeltplass: $gjennomforingId"
+            }
+        } else {
+            require(eksisterendePrisinfo.gjennomforingId == gjennomforingId) {
+                "Prisinformasjon $prisinformasjonId tilhører en annen gjennomføring"
+            }
+        }
+
+        // En godkjent prisinfo skal være immutable. Ikke overskriv pris eller attribusjon ved replay.
+        if (eksisterendePrisinfo?.status == PrisinfoDbo.TotrinnskontrollStatus.GODKJENT) return false
+
+        PrisinfoRepository.upsertPrisinfo(
+            prisinfoDbo = prisinformasjon.toPrisinfoDbo(
+                prisinfoId = prisinformasjonId,
+                gjennomforingId = gjennomforingId,
+                status = PrisinfoDbo.TotrinnskontrollStatus.TIL_BEHANDLING,
+                begrunnelse = begrunnelse,
+            ),
+        )
+
+        // Fjern gamle komponenter også når pristypen har endret seg fra Tilskudd.
+        PrisinfoBelopRepository.deleteForPrisinfo(prisinfoId = prisinformasjonId)
+
+        lagreTilskuddsbelop(
+            prisinfoId = prisinformasjonId,
+            prisinformasjon = prisinformasjon,
+        )
+
+        if (eksisterendePrisinfo == null) {
+            PrisinfoGjennomforingLinkRepository.opprettForsteArenaPrisKobling(
+                gjennomforingId = gjennomforingId,
+                prisinformasjonId = prisinformasjonId,
+            )
+        }
+        return true
+    }
+
+    /**
+     * Godkjenner prisinfo. ENDRING flyttes til GJELDENDE.
+     *
+     * @return `true` hvis prisen er eller blir GJELDENDE.
+     * @throws IllegalStateException hvis prisinfoen ikke finnes for gjennomføringen.
+     */
+    internal fun godkjennOkonomi(
+        gjennomforingId: UUID,
+        prisinformasjonId: UUID,
+        godkjentAv: UUID,
+        godkjentAvEnhet: UUID,
+    ): Boolean {
+        // alltid godkjenn prisendring
+        val prisinfoFinnes = PrisinfoRepository.settGodkjent(
+            gjennomforingId = gjennomforingId,
+            prisinformasjonId = prisinformasjonId,
+            godkjentAv = godkjentAv,
+            godkjentAvEnhet = godkjentAvEnhet,
+        )
+
+        check(prisinfoFinnes) {
+            "Fant ikke prisinfo $prisinformasjonId for gjennomføring $gjennomforingId"
+        }
+
+        val prisendringErAktiv = PrisinfoGjennomforingLinkRepository.delete(
+            gjennomforingId = gjennomforingId,
+            prisinformasjonId = prisinformasjonId,
+            rolle = PrisinfoDbo.Rolle.ENDRING,
+        ) > 0
+
+        if (!prisendringErAktiv) {
+            // Første Arena-pris kan allerede være GJELDENDE ved siden av en lokal ENDRING.
+            val gjeldendePrisinfo = PrisinfoRepository
+                .hentPrisinfo(
+                    gjennomforingId = gjennomforingId,
+                    rolle = PrisinfoDbo.Rolle.GJELDENDE,
+                )
+
+            // Sammenlign ID-ene: bare true når gjeldende pris er den samme som prisen fra hendelsen.
+            return gjeldendePrisinfo?.id == prisinformasjonId
+        }
+
+        // sett prisinfo som gjeldende for deltaker
+        PrisinfoGjennomforingLinkRepository.upsert(
+            gjennomforingId = gjennomforingId,
+            prisinformasjonId = prisinformasjonId,
+            rolle = PrisinfoDbo.Rolle.GJELDENDE,
+        )
+        return true
+    }
+
+    private fun lagreTilskuddsbelop(
+        prisinfoId: UUID,
+        prisinformasjon: PrisinformasjonDto,
+    ) {
+        // bare Tilskudd har prisbeløp som lagres som separate rader i prisinformasjon_belop
+        if (prisinformasjon !is Tilskudd) return
+
+        PrisinfoBelopRepository.lagrePrisinfoBelop(
+            prisinformasjonId = prisinfoId,
+            belop = prisinformasjon.toPriskomponentSet(),
+        )
+    }
+
+    /** Fjerner begrunnelsen før prisinnhold sammenlignes. */
     private fun PrisinformasjonDto.utenBegrunnelse(): PrisinformasjonDto = when (this) {
         is Anskaffelse -> copy(begrunnelse = null)
         is Tilskudd -> copy(begrunnelse = null)

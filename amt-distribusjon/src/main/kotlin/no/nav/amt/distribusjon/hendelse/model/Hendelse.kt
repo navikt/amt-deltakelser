@@ -35,7 +35,7 @@ data class Hendelse(
         is HendelseType.EnkeltplassEndrePrisinfo,
         -> true
 
-        is HendelseType.EnkeltplassOkonomiGodkjennUtkast, // hovedvedtak
+        is HendelseType.EnkeltplassOkonomiGodkjennUtkast,
         is HendelseType.EnkeltplassTilbakekallPrisendring,
         is HendelseType.InnbyggerGodkjennUtkast,
         is HendelseType.NavGodkjennUtkast,

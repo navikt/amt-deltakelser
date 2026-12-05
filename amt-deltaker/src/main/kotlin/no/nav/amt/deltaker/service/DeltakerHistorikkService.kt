@@ -176,10 +176,10 @@ class DeltakerHistorikkService(
      * prisinfoene uten markering.
      *
      * @param deltakerId ID-en til deltakeren
-     * @param vedtak det lagrede vedtaket som knyttes til førstegangsgodkjenningen
+     * @param vedtak vedtaket som eventuelt knyttes til førstegangsgodkjenningen; kan være `null`
      * @return Prisinfoer som skal vises i historikken
      */
-    private fun hentEnkeltplassOkonomiHistorikk(
+    internal fun hentEnkeltplassOkonomiHistorikk(
         deltakerId: UUID,
         vedtak: Vedtak?,
     ): List<DeltakerHistorikk> {
