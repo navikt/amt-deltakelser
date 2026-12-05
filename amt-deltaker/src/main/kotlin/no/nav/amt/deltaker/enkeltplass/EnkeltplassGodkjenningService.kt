@@ -127,11 +127,11 @@ class EnkeltplassGodkjenningService(
             deltakerService.upsertAndProduceDeltakerConditionally(
                 deltaker = deltaker,
                 beforeUpsert = { deltakerForGodkjenning ->
-                    // null hopper over deltakeroppdateringen, men beholder prisgodkjenningen i transaksjonen.
+                    // selv om det tidligere i flyten er sjekket om prisinfo er godkjent, kan status være endret
                     when (lagreOgGodkjennPrisinformasjon()) {
                         PrisgodkjenningResultat.ALLEREDE_GODKJENT,
                         PrisgodkjenningResultat.HISTORISK_PRIS_GODKJENT,
-                        -> null
+                        -> null // hopper over deltakeroppdateringen og afterUpsert
 
                         PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT -> {
                             vedtakService.godkjentOkonomiFattVedtak(
@@ -140,6 +140,7 @@ class EnkeltplassGodkjenningService(
                                 sistEndretAvEnhet = behandlerEnhet,
                             )
 
+                            // endre status fra SOKT_INN til en av VENTER_PA_OPPSTART, DELTAR eller FULLFORT
                             deltakerForGodkjenning.copy(
                                 status = DeltakerUtils.nyDeltakerStatus(
                                     type = deltakerForGodkjenning.statusEtterGodkjentEnkeltplassOkonomi(),
@@ -180,7 +181,7 @@ class EnkeltplassGodkjenningService(
     ) {
         val opprettetPayload = prisinformasjonOpprettet.payload
         val prisinformasjonDto = opprettetPayload.prisinformasjon.toDto(begrunnelse = opprettetPayload.opprettetBegrunnelse)
-        val (behandler, behandlerEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = opprettetPayload.opprettetAv)
+        val (opprettetAv, opprettetAvEnhet) = navAnsattService.hentNavAnsattOgEnhet(navIdent = opprettetPayload.opprettetAv)
 
         Database.transaction {
             val resultat = PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
@@ -188,16 +189,17 @@ class EnkeltplassGodkjenningService(
                 prisinformasjonId = opprettetPayload.totrinnskontrollId,
                 prisinformasjon = prisinformasjonDto,
                 begrunnelse = prisinformasjonDto.begrunnelse,
-                godkjentAv = behandler.id, // fordi godkjenner ikke er en person, bruker vi behandler her
-                godkjentAvEnhet = behandlerEnhet.id,
+                // fordi godkjenner ikke er en person i denne flyten, bruker vi ansatt som opprettet prisinfo i tiltaksadmin
+                godkjentAv = opprettetAv.id,
+                godkjentAvEnhet = opprettetAvEnhet.id,
             )
 
             if (resultat == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) {
                 publiserPrisendringshendelse(
                     deltaker = deltaker,
                     prisinformasjonDto = prisinformasjonDto,
-                    behandler = behandler,
-                    behandlerEnhet = behandlerEnhet,
+                    behandler = opprettetAv,
+                    behandlerEnhet = opprettetAvEnhet,
                 )
             }
         }
