@@ -1,8 +1,8 @@
 package no.nav.amt.deltaker.enkeltplass
 
-import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestPayload
-import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestPayload.UpsertEnkeltplass
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.gjennomforingrequest.GjennomforingRequestPayload
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.gjennomforingrequest.GjennomforingRequestPayload.UpsertEnkeltplass
 import no.nav.amt.deltaker.kafka.AmtGjennomforingProducer
 import no.nav.amt.deltaker.kafka.toAmtGjennomforingPayload
 import no.nav.amt.deltaker.model.Deltaker
@@ -69,14 +69,14 @@ class GjennomforingProducerService(
     }
 
     /**
-     * Sender endringsforespørsel til totrinnskontroll
-     * slik at ekstern behandler kan godkjenne eller returnere endringen.
+     * Sender prisendringsforespørsel til totrinnskontroll, slik at ekstern behandler kan godkjenne eller returnere den.
+     * Pristypen kan bare endres når deltakelsen har status `UTKAST_TIL_PAMELDING` eller `SOKT_INN`.
      *
-     * @param totrinnskontrollId ID for totrinnskontroll som skal sendes .
-     * @param gjennomforingId gjennomføring-ID som prisinformasjonen skal knyttes til.
+     * @param totrinnskontrollId ID-en til totrinnskontrollen som skal sendes.
+     * @param gjennomforingId Gjennomføring-ID-en som prisinformasjonen skal knyttes til.
      * @param begrunnelse Begrunnelsen for prisendringen.
      * @param endretAvNavIdent Nav-ident for saksbehandleren som utfører endringen.
-     *   at prisinfo-typen kun kan endres i UTKAST_TIL_PAMELDING/SOKT_INN.
+     * @throws IllegalStateException hvis prisinfo mangler for gjennomføringen.
      */
     fun produserPrisinfoEndring(
         totrinnskontrollId: UUID,
@@ -126,8 +126,7 @@ class GjennomforingProducerService(
     }
 
     /**
-     * Fjerner kopling mellom gjennomføring og prisinfo, og produserer melding til Mulighetsrommet
-     * om tilbakekalling av prisendring.
+     * Publiserer forespørsel til Mulighetsrommet om å tilbakekalle en prisendring.
      *
      * @param gjennomforingId Gjennomføring-ID
      * @param totrinnskontrollId Totrinnskontroll-ID

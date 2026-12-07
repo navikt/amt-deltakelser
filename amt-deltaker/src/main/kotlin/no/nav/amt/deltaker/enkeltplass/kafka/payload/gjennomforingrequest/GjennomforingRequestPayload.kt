@@ -1,4 +1,4 @@
-package no.nav.amt.deltaker.enkeltplass.kafka
+package no.nav.amt.deltaker.enkeltplass.kafka.payload.gjennomforingrequest
 
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
