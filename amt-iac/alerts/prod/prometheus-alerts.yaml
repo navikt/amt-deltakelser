@@ -175,7 +175,7 @@ spec:
               sum by(group, topic) (
                 kafka_consumergroup_group_lag{
                   group="amt-deltaker-consumer",
-                  topic=~"team-mulighetsrommet\\.totrinnskontroll-v2",
+                  topic=~"team-mulighetsrommet\\.totrinnskontroll-v1|team-mulighetsrommet\\.totrinnskontroll-v2",
                   client_id!="unknown"
                 }
               )
