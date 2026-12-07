@@ -15,7 +15,7 @@ import no.nav.amt.deltaker.bff.utils.TestData.lagDeltakerStatus
 import no.nav.amt.deltaker.bff.utils.TestData.lagForslag
 import no.nav.amt.deltaker.bff.utils.TestData.lagGjennomforingResponse
 import no.nav.amt.deltaker.bff.utils.TestData.lagNavBrukerResponse
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
@@ -181,15 +181,15 @@ class ResponseBuilderTest {
 
         @Test
         fun `filtrerer kun aktive forslag (VenterPaSvar)`() {
-            val aktivtForslag = lagForslag(status = Forslag.Status.VenterPaSvar)
+            val aktivtForslag = lagForslag(status = ForslagFraTiltaksarrangor.Status.VenterPaSvar)
             val godkjentForslag = lagForslag(
-                status = Forslag.Status.Godkjent(
-                    godkjentAv = Forslag.NavAnsatt(id = UUID.randomUUID(), enhetId = UUID.randomUUID()),
+                status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                    godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(id = UUID.randomUUID(), enhetId = UUID.randomUUID()),
                     godkjent = LocalDateTime.now(),
                 ),
             )
             val tilbakekaltForslag = lagForslag(
-                status = Forslag.Status.Tilbakekalt(
+                status = ForslagFraTiltaksarrangor.Status.Tilbakekalt(
                     tilbakekaltAvArrangorAnsattId = UUID.randomUUID(),
                     tilbakekalt = LocalDateTime.now(),
                 ),

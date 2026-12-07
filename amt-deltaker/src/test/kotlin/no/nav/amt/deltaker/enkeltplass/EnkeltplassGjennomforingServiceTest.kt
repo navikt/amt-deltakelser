@@ -34,10 +34,10 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class EnkeltplassGjennomforingServiceTest {
-    private val gjennomforingProducerService = mockk<GjennomforingProducerService>(relaxed = true)
+    private val gjennomforingRequestProducerService = mockk<GjennomforingRequestProducerService>(relaxed = true)
     private val deltakerService = mockk<DeltakerService>()
     private val service = EnkeltplassGjennomforingService(
-        gjennomforingProducerService = gjennomforingProducerService,
+        gjennomforingRequestProducerService = gjennomforingRequestProducerService,
         deltakerService = deltakerService,
     )
 
@@ -73,7 +73,7 @@ class EnkeltplassGjennomforingServiceTest {
             )
         } just runs
         every {
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltaker.gjennomforing.id,
                 prisinformasjon = prisinfo,
                 begrunnelse = begrunnelse,
@@ -99,12 +99,12 @@ class EnkeltplassGjennomforingServiceTest {
                 nyPrisinformasjon = prisinfo,
                 deltakerStatus = DeltakerStatus.Type.DELTAR,
             )
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltaker.gjennomforing.id,
                 prisinformasjon = prisinfo,
                 begrunnelse = begrunnelse,
             )
-            gjennomforingProducerService.produserPrisinfoEndring(
+            gjennomforingRequestProducerService.produserPrisinfoEndring(
                 totrinnskontrollId = prisinfoId,
                 gjennomforingId = deltaker.gjennomforing.id,
                 endretAvNavIdent = endretAv,
@@ -142,10 +142,10 @@ class EnkeltplassGjennomforingServiceTest {
         }
 
         verify(exactly = 0) {
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(any(), any(), any())
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(any(), any(), any())
         }
         verify(exactly = 0) {
-            gjennomforingProducerService.produserPrisinfoEndring(any(), any(), any(), any())
+            gjennomforingRequestProducerService.produserPrisinfoEndring(any(), any(), any(), any())
         }
     }
 
@@ -171,10 +171,10 @@ class EnkeltplassGjennomforingServiceTest {
             PrisinfoRepoAdapter.validerPrisinfoTypeKanEndres(any(), any(), any())
         }
         verify(exactly = 0) {
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(any(), any(), any())
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(any(), any(), any())
         }
         verify(exactly = 0) {
-            gjennomforingProducerService.produserPrisinfoEndring(any(), any(), any(), any())
+            gjennomforingRequestProducerService.produserPrisinfoEndring(any(), any(), any(), any())
         }
     }
 
@@ -209,7 +209,7 @@ class EnkeltplassGjennomforingServiceTest {
                 ),
                 valgteSertifiseringer = sertifiseringer,
             )
-            gjennomforingProducerService.publiserEndretInnhold(
+            gjennomforingRequestProducerService.publiserEndretInnhold(
                 gjennomforingId = deltaker.gjennomforing.id,
                 endretAvNavIdent = navAnsatt.navIdent,
             )
@@ -246,7 +246,7 @@ class EnkeltplassGjennomforingServiceTest {
                 valgteVerdier = null,
                 valgteSertifiseringer = null,
             )
-            gjennomforingProducerService.publiserEndretInnhold(
+            gjennomforingRequestProducerService.publiserEndretInnhold(
                 gjennomforingId = deltaker.gjennomforing.id,
                 endretAvNavIdent = "Z123456",
             )
@@ -255,7 +255,7 @@ class EnkeltplassGjennomforingServiceTest {
                 valgteVerdier = emptySet(),
                 valgteSertifiseringer = emptySet(),
             )
-            gjennomforingProducerService.publiserEndretInnhold(
+            gjennomforingRequestProducerService.publiserEndretInnhold(
                 gjennomforingId = deltaker.gjennomforing.id,
                 endretAvNavIdent = "Z123456",
             )
@@ -280,7 +280,7 @@ class EnkeltplassGjennomforingServiceTest {
             OpplaringKategoriseringRepoAdapter.lagreOpplaringKategoriseringValg(any(), any(), any())
         }
         verify(exactly = 0) {
-            gjennomforingProducerService.publiserEndretInnhold(any(), any())
+            gjennomforingRequestProducerService.publiserEndretInnhold(any(), any())
         }
     }
 
@@ -307,7 +307,7 @@ class EnkeltplassGjennomforingServiceTest {
             OpplaringKategoriseringRepoAdapter.lagreOpplaringKategoriseringValg(any(), any(), any())
         }
         verify(exactly = 0) {
-            gjennomforingProducerService.publiserEndretInnhold(any(), any())
+            gjennomforingRequestProducerService.publiserEndretInnhold(any(), any())
         }
     }
 
@@ -340,7 +340,7 @@ class EnkeltplassGjennomforingServiceTest {
             PrisinfoRepoAdapter.tilbakekallPrisinfoEndring(
                 gjennomforingId = funnetDeltaker.gjennomforing.id,
             )
-            gjennomforingProducerService.produserTilbakekallPrisendring(
+            gjennomforingRequestProducerService.produserTilbakekallPrisendring(
                 gjennomforingId = funnetDeltaker.gjennomforing.id,
                 totrinnskontrollId = lagretId,
                 endretAvNavIdent = endretAv,
@@ -371,7 +371,7 @@ class EnkeltplassGjennomforingServiceTest {
         }
 
         verify(exactly = 0) {
-            gjennomforingProducerService.produserTilbakekallPrisendring(any(), any(), any())
+            gjennomforingRequestProducerService.produserTilbakekallPrisendring(any(), any(), any())
         }
     }
 
@@ -390,7 +390,7 @@ class EnkeltplassGjennomforingServiceTest {
             PrisinfoRepoAdapter.validerPrisinfoTypeKanEndres(any(), any(), any())
         }
         verify(exactly = 0) {
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(any(), any(), any())
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(any(), any(), any())
         }
         verify(exactly = 0) {
             PrisinfoRepoAdapter.tilbakekallPrisinfoEndring(any())
@@ -399,13 +399,13 @@ class EnkeltplassGjennomforingServiceTest {
             OpplaringKategoriseringRepoAdapter.lagreOpplaringKategoriseringValg(any(), any(), any())
         }
         verify(exactly = 0) {
-            gjennomforingProducerService.produserPrisinfoEndring(any(), any(), any(), any())
+            gjennomforingRequestProducerService.produserPrisinfoEndring(any(), any(), any(), any())
         }
         verify(exactly = 0) {
-            gjennomforingProducerService.publiserEndretInnhold(any(), any())
+            gjennomforingRequestProducerService.publiserEndretInnhold(any(), any())
         }
         verify(exactly = 0) {
-            gjennomforingProducerService.produserTilbakekallPrisendring(any(), any(), any())
+            gjennomforingRequestProducerService.produserTilbakekallPrisendring(any(), any(), any())
         }
     }
 

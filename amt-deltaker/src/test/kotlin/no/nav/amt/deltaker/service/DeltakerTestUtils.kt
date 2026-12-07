@@ -2,7 +2,7 @@ package no.nav.amt.deltaker.service
 
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.DeltakerVedVedtak
@@ -157,36 +157,36 @@ object DeltakerTestUtils {
     }
 
     fun sammenlignForslagStatus(
-        a: Forslag.Status,
-        b: Forslag.Status,
+        a: ForslagFraTiltaksarrangor.Status,
+        b: ForslagFraTiltaksarrangor.Status,
     ) {
         when (a) {
-            is Forslag.Status.VenterPaSvar -> {
-                b as Forslag.Status.VenterPaSvar
+            is ForslagFraTiltaksarrangor.Status.VenterPaSvar -> {
+                b as ForslagFraTiltaksarrangor.Status.VenterPaSvar
                 a shouldBe b
             }
 
-            is Forslag.Status.Avvist -> {
-                b as Forslag.Status.Avvist
+            is ForslagFraTiltaksarrangor.Status.Avvist -> {
+                b as ForslagFraTiltaksarrangor.Status.Avvist
                 a.avvist shouldBeCloseTo b.avvist
                 a.avvistAv shouldBe b.avvistAv
                 a.begrunnelseFraNav shouldBe b.begrunnelseFraNav
             }
 
-            is Forslag.Status.Godkjent -> {
-                b as Forslag.Status.Godkjent
+            is ForslagFraTiltaksarrangor.Status.Godkjent -> {
+                b as ForslagFraTiltaksarrangor.Status.Godkjent
                 a.godkjent shouldBeCloseTo b.godkjent
                 a.godkjentAv shouldBe b.godkjentAv
             }
 
-            is Forslag.Status.Tilbakekalt -> {
-                b as Forslag.Status.Tilbakekalt
+            is ForslagFraTiltaksarrangor.Status.Tilbakekalt -> {
+                b as ForslagFraTiltaksarrangor.Status.Tilbakekalt
                 a.tilbakekalt shouldBeCloseTo b.tilbakekalt
                 a.tilbakekaltAvArrangorAnsattId shouldBe b.tilbakekaltAvArrangorAnsattId
             }
 
-            is Forslag.Status.Erstattet -> {
-                b as Forslag.Status.Erstattet
+            is ForslagFraTiltaksarrangor.Status.Erstattet -> {
+                b as ForslagFraTiltaksarrangor.Status.Erstattet
                 a.erstattetMedForslagId shouldBe b.erstattetMedForslagId
                 a.erstattet shouldBeCloseTo b.erstattet
             }

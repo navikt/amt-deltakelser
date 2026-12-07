@@ -19,7 +19,7 @@ import no.nav.amt.deltaker.tiltaksarrangor.vurdering.VurderingRepository
 import no.nav.amt.deltaker.utils.data.TestRepository
 import no.nav.amt.deltaker.veileder.InnsokRepository
 import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.ImportertFraArena
 import no.nav.amt.lib.models.deltaker.Kilde
@@ -286,7 +286,7 @@ class DeltakerHistorikkServiceTest {
 
             // Act
             val historikk = deltakerHistorikkService
-                .hentEnkeltplassOkonomiHistorikk(
+                .hentGodkjentOkonomiHistorikk(
                     deltakerId = deltaker.id,
                     vedtak = vedtak,
                 ).filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
@@ -319,7 +319,7 @@ class DeltakerHistorikkServiceTest {
 
             // Act
             val historikk = deltakerHistorikkService
-                .hentEnkeltplassOkonomiHistorikk(
+                .hentGodkjentOkonomiHistorikk(
                     deltakerId = deltaker.id,
                     vedtak = null,
                 ).filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
@@ -381,7 +381,7 @@ class DeltakerHistorikkServiceTest {
             }
 
             prisinfoTidspunkter.forEach { (pris, tidspunkt) ->
-                val prisinfoId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+                val prisinfoId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                     gjennomforingId = gjennomforing.id,
                     prisinformasjon = Anskaffelse(pris = pris),
                     begrunnelse = "Pris $pris",
@@ -430,7 +430,7 @@ class DeltakerHistorikkServiceTest {
         )
         val forslag = no.nav.amt.deltaker.utils.data.TestData.lagForslag(
             deltakerId = deltaker.id,
-            status = Forslag.Status.Tilbakekalt(
+            status = ForslagFraTiltaksarrangor.Status.Tilbakekalt(
                 tilbakekaltAvArrangorAnsattId = UUID.randomUUID(),
                 tilbakekalt = LocalDateTime.now().minusDays(15),
             ),

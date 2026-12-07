@@ -10,7 +10,7 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
-import no.nav.amt.deltaker.api.response.GjennomforingPrisinformasjon
+import no.nav.amt.deltaker.api.response.PrisinformasjonResponseBuilder
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.navansatt.NavAnsattService
 import no.nav.amt.deltaker.navenhet.NavEnhetService
@@ -30,7 +30,7 @@ import no.nav.amt.internapi.deltaker.response.NavVeilederResponse
 import no.nav.amt.internapi.deltaker.response.VisningsnavnResponse
 import no.nav.amt.internapi.deltaker.response.VurderingResponse
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
@@ -456,14 +456,14 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
         every { vurderingRepository.getForDeltaker(deltaker.id) } returns listOf(vurdering)
 
         val expectedForslag = listOf(
-            Forslag(
+            ForslagFraTiltaksarrangor(
                 id = UUID.randomUUID(),
                 deltakerId = deltaker.id,
                 opprettetAvArrangorAnsattId = UUID.randomUUID(),
                 opprettet = LocalDateTime.now(),
                 begrunnelse = "~begrunnelse~",
-                endring = Forslag.ForlengDeltakelse(LocalDate.now().plusWeeks(2)),
-                status = Forslag.Status.VenterPaSvar,
+                endring = ForslagFraTiltaksarrangor.ForlengDeltakelse(LocalDate.now().plusWeeks(2)),
+                status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
             ),
         )
 
@@ -675,6 +675,11 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
     @Nested
     inner class FinnPrisinfoTests {
         private val gjennomforingId = UUID.randomUUID()
+        private val gjennomforing = lagDeltakerliste(
+            id = gjennomforingId,
+            gjennomforingstype = GjennomforingType.Enkeltplass,
+            tiltakstype = lagTiltakstype(tiltakskode = Tiltakskode.ARBEIDSMARKEDSOPPLAERING),
+        )
         private val gjeldendePrisinfo = Anskaffelse(pris = 10000)
         private val endringPrisinfo = Anskaffelse(pris = 12000)
 
@@ -690,7 +695,7 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
             every { PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId) } returns emptyMap()
 
             // Act
-            val funnet = GjennomforingPrisinformasjon.finnPrisInfo(gjennomforingId)
+            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(gjennomforing)
 
             // Assert
             funnet shouldBe null
@@ -704,14 +709,32 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
             } returns mapOf(PrisinfoDbo.Rolle.ENDRING to endringPrisinfo)
 
             // Act
-            val funnet = GjennomforingPrisinformasjon.finnPrisInfo(
-                gjennomforingId,
+            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(
+                gjennomforing,
                 DeltakerStatus.Type.UTKAST_TIL_PAMELDING,
             )
 
             // Assert
             funnet?.aktiv shouldBe endringPrisinfo
             funnet?.tilGodkjenning shouldBe null
+        }
+
+        @Test
+        fun `kun ENDRING finnes med status IKKE_AKTUELL - returnerer endringen som aktiv prisinfo`() {
+            // Arrange
+            every {
+                PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
+            } returns mapOf(PrisinfoDbo.Rolle.ENDRING to endringPrisinfo)
+
+            // Act
+            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(
+                gjennomforing,
+                DeltakerStatus.Type.IKKE_AKTUELL,
+            )
+
+            // Assert
+            funnet.shouldNotBeNull().aktiv shouldBe endringPrisinfo
+            funnet.tilGodkjenning shouldBe null
         }
 
         @Test
@@ -722,9 +745,10 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
             } returns mapOf(PrisinfoDbo.Rolle.ENDRING to endringPrisinfo)
 
             // Act
-            val funnet = GjennomforingPrisinformasjon.finnPrisInfo(
-                gjennomforingId,
-                DeltakerStatus.Type.DELTAR,
+            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(
+                gjennomforing = gjennomforing,
+                deltakerStatus = DeltakerStatus.Type.DELTAR,
+                includePrisinfo = true,
             )
 
             // Assert
@@ -740,7 +764,7 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
             } returns mapOf(PrisinfoDbo.Rolle.GJELDENDE to gjeldendePrisinfo)
 
             // Act
-            val funnet = GjennomforingPrisinformasjon.finnPrisInfo(gjennomforingId)
+            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(gjennomforing)
 
             // Assert
             funnet!!.aktiv shouldBe gjeldendePrisinfo
@@ -758,7 +782,7 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
             )
 
             // Act
-            val funnet = GjennomforingPrisinformasjon.finnPrisInfo(gjennomforingId)
+            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(gjennomforing)
 
             // Assert
             funnet!!.aktiv shouldBe gjeldendePrisinfo

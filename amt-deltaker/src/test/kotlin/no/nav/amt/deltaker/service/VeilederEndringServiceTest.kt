@@ -45,7 +45,7 @@ import no.nav.amt.internapi.deltaker.request.StartdatoRequest
 import no.nav.amt.internapi.deltaker.request.TilbakekaltPrisendringRequest
 import no.nav.amt.internapi.enkeltplass.OpplaringKategoriseringResponse
 import no.nav.amt.internapi.hendelse.HendelseType
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
@@ -108,7 +108,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
             deltakerRepository.get(deltaker.id).shouldNotBeNull().sistEndret shouldBeCloseTo deltaker.sistEndret
             deltakerEndringRepository.getForDeltaker(deltaker.id).shouldBeEmpty()
             assertSoftly(forslagRepository.getOrThrow(forslag.id)) {
-                it.status.shouldBeInstanceOf<Forslag.Status.Godkjent>()
+                it.status.shouldBeInstanceOf<ForslagFraTiltaksarrangor.Status.Godkjent>()
             }
         }
 
@@ -202,7 +202,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
             )
             TestRepository.insertAll(deltaker, vedtak)
             val prisinfo = PrisinformasjonDto.Anskaffelse(pris = 5000)
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltaker.gjennomforing.id,
                 prisinformasjon = prisinfo,
                 begrunnelse = "Begrunnelse",
@@ -250,7 +250,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
             )
             TestRepository.insertAll(deltaker, vedtak)
             val gammelPrisinfo = PrisinformasjonDto.Anskaffelse(pris = 5000)
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltaker.gjennomforing.id,
                 prisinformasjon = gammelPrisinfo,
                 begrunnelse = "Begrunnelse",
@@ -303,7 +303,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
             )
             TestRepository.insertAll(deltaker, vedtak)
             val prisinfoTilGodkjenning = PrisinformasjonDto.Anskaffelse(pris = 6000)
-            val prisinformasjonId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val prisinformasjonId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltaker.gjennomforing.id,
                 prisinformasjon = prisinfoTilGodkjenning,
                 begrunnelse = "Begrunnelse",

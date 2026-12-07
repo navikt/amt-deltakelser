@@ -16,11 +16,11 @@ import no.nav.amt.lib.models.person.NavAnsatt
 import java.util.UUID
 
 class EnkeltplassGjennomforingService(
-    private val gjennomforingProducerService: GjennomforingProducerService,
+    private val gjennomforingRequestProducerService: GjennomforingRequestProducerService,
     private val deltakerService: DeltakerService,
 ) {
     /**
-     * Utfører endringer på gjennomføring der requesten tillsier at det vil være nødvendig
+     * Utfører endringer på gjennomføring der requesten tilsier at det vil være nødvendig
      * Upserter endringen i database og publiserer endringen videre
      */
     fun utforEndring(
@@ -29,10 +29,10 @@ class EnkeltplassGjennomforingService(
         kategoriseringForTiltak: OpplaringKategoriseringResponse?,
         navAnsatt: NavAnsatt,
     ): UUID? {
-        // Denne beregningen bør flyttes til beregnUpdateResult(som også har en gjennomføring på deltakeren)
         // årsaken til when-uttrykket her er at prisendringer må påføres prisinformasjonId
         return when (endringRequest) {
             is EndretOpplaringKategoriseringRequest -> {
+                // Endring iverksettes rett på deltaker
                 lagreEndretInnhold(
                     gjennomforingId = deltaker.gjennomforing.id,
                     kodeverkValg = endringRequest.kodeverkValg(),
@@ -69,7 +69,8 @@ class EnkeltplassGjennomforingService(
 
     /**
      * Prisinfo lagres med status [no.nav.amt.deltaker.repository.dbo.PrisinfoDbo.TotrinnskontrollStatus.SENDT]
-     * og kobles til gjennomføringen som ENDRING. Deretter publiseres melding for totrinnskontroll
+     * og kobles til gjennomføringen som ENDRING.
+     * Endring av prisinfo må godkjennes i tiltaksadministrasjon og det mottas da en totrinnskontroll melding
      */
     fun lagrePrisEndring(
         gjennomforingId: UUID,
@@ -84,12 +85,12 @@ class EnkeltplassGjennomforingService(
             deltakerStatus = deltakerStatus,
         )
 
-        val totrinnskontrollId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+        val totrinnskontrollId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
             gjennomforingId = gjennomforingId,
             prisinformasjon = prisinfo,
             begrunnelse = begrunnelse,
         )
-        gjennomforingProducerService.produserPrisinfoEndring(
+        gjennomforingRequestProducerService.produserPrisinfoEndring(
             totrinnskontrollId = totrinnskontrollId,
             gjennomforingId = gjennomforingId,
             endretAvNavIdent = endretAvNavIdent,
@@ -126,7 +127,7 @@ class EnkeltplassGjennomforingService(
             valgteSertifiseringer = sertifiseringValg?.let { opplaringKategoriseringValg.valgteSertifiseringer },
         )
 
-        gjennomforingProducerService.publiserEndretInnhold(
+        gjennomforingRequestProducerService.publiserEndretInnhold(
             gjennomforingId = gjennomforingId,
             endretAvNavIdent = endretAvNavIdent,
         )
@@ -147,7 +148,7 @@ class EnkeltplassGjennomforingService(
         val gjennomforingId = deltaker.gjennomforing.id
         val prisinformasjonId = PrisinfoRepoAdapter.tilbakekallPrisinfoEndring(gjennomforingId = gjennomforingId)
 
-        gjennomforingProducerService.produserTilbakekallPrisendring(
+        gjennomforingRequestProducerService.produserTilbakekallPrisendring(
             gjennomforingId = gjennomforingId,
             totrinnskontrollId = prisinformasjonId,
             endretAvNavIdent = endretAvNavIdent,

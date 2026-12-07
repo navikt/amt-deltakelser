@@ -9,7 +9,7 @@ import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.internapi.hendelse.InnholdDto
 import no.nav.amt.internapi.hendelse.UtkastDto
 import no.nav.amt.lib.models.arrangor.melding.EndringAarsak
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringValg
@@ -174,7 +174,7 @@ object HendelseTypeData {
         gyldigFra: LocalDate = LocalDate.now(),
         begrunnelseFraNav: String? = "begrunnelse",
         begrunnelseFraArrangor: String? = "Begrunnelse fra arrangør",
-        endringFraForslag: Forslag.Endring? = Forslag.Deltakelsesmengde(50, 3, LocalDate.now()),
+        endringFraForslag: ForslagFraTiltaksarrangor.Endring? = ForslagFraTiltaksarrangor.Deltakelsesmengde(50, 3, LocalDate.now()),
         pavirkerPris: Boolean = false,
     ) = HendelseType.EndreDeltakelsesmengde(
         deltakelsesprosent,
@@ -191,7 +191,7 @@ object HendelseTypeData {
         sluttdato: LocalDate? = null,
         begrunnelseFraNav: String? = "begrunnelse",
         begrunnelseFraArrangor: String? = "Begrunnelse fra arrangør",
-        endringFraForslag: Forslag.Endring? = Forslag.Startdato(LocalDate.now().plusDays(5), null),
+        endringFraForslag: ForslagFraTiltaksarrangor.Endring? = ForslagFraTiltaksarrangor.Startdato(LocalDate.now().plusDays(5), null),
         pavirkerPris: Boolean = false,
     ) = HendelseType.EndreStartdato(startdato, sluttdato, pavirkerPris, begrunnelseFraNav, begrunnelseFraArrangor, endringFraForslag)
 
@@ -199,14 +199,14 @@ object HendelseTypeData {
         sluttdato: LocalDate = LocalDate.now().plusDays(7),
         begrunnelseFraNav: String? = "begrunnelse",
         begrunnelseFraArrangor: String? = "Begrunnelse fra arrangør",
-        endringFraForslag: Forslag.Endring? = Forslag.Sluttdato(sluttdato),
+        endringFraForslag: ForslagFraTiltaksarrangor.Endring? = ForslagFraTiltaksarrangor.Sluttdato(sluttdato),
     ) = HendelseType.EndreSluttdato(sluttdato, begrunnelseFraNav, begrunnelseFraArrangor, endringFraForslag)
 
     fun forlengDeltakelse(
         sluttdato: LocalDate = LocalDate.now().plusMonths(2),
         begrunnelseFraNav: String? = "begrunnelse",
         begrunnelseFraArrangor: String? = "Begrunnelse fra arrangør",
-        endringFraForslag: Forslag.Endring? = Forslag.ForlengDeltakelse(sluttdato),
+        endringFraForslag: ForslagFraTiltaksarrangor.Endring? = ForslagFraTiltaksarrangor.ForlengDeltakelse(sluttdato),
         pavirkerPris: Boolean = false,
     ) = HendelseType.ForlengDeltakelse(sluttdato, pavirkerPris, begrunnelseFraNav, begrunnelseFraArrangor, endringFraForslag)
 
@@ -214,7 +214,7 @@ object HendelseTypeData {
         aarsak: DeltakerEndring.Aarsak = DeltakerEndring.Aarsak(DeltakerEndring.Aarsak.Type.FATT_JOBB, null),
         begrunnelseFraNav: String? = "begrunnelse",
         begrunnelseFraArrangor: String? = "Begrunnelse fra arrangør",
-        endringFraForslag: Forslag.Endring? = Forslag.IkkeAktuell(EndringAarsak.FattJobb),
+        endringFraForslag: ForslagFraTiltaksarrangor.Endring? = ForslagFraTiltaksarrangor.IkkeAktuell(EndringAarsak.FattJobb),
     ) = HendelseType.IkkeAktuell(aarsak, begrunnelseFraNav, begrunnelseFraArrangor, endringFraForslag)
 
     fun avsluttDeltakelse(
@@ -222,7 +222,13 @@ object HendelseTypeData {
         sluttdato: LocalDate = LocalDate.now().plusDays(7),
         begrunnelseFraNav: String? = "begrunnelse",
         begrunnelseFraArrangor: String? = "Begrunnelse fra arrangør",
-        endringFraForslag: Forslag.Endring? = Forslag.AvsluttDeltakelse(sluttdato, EndringAarsak.FattJobb, true, null),
+        endringFraForslag: ForslagFraTiltaksarrangor.Endring? =
+            ForslagFraTiltaksarrangor.AvsluttDeltakelse(
+                sluttdato,
+                EndringAarsak.FattJobb,
+                true,
+                null,
+            ),
         harFullfort: Boolean? = true,
     ) = HendelseType.AvsluttDeltakelse(
         aarsak = aarsak,
@@ -238,7 +244,13 @@ object HendelseTypeData {
         sluttdato: LocalDate = LocalDate.now().plusDays(7),
         begrunnelseFraNav: String? = "begrunnelse",
         begrunnelseFraArrangor: String? = "Begrunnelse fra arrangør",
-        endringFraForslag: Forslag.Endring? = Forslag.AvsluttDeltakelse(sluttdato, EndringAarsak.FattJobb, true, null),
+        endringFraForslag: ForslagFraTiltaksarrangor.Endring? =
+            ForslagFraTiltaksarrangor.AvsluttDeltakelse(
+                sluttdato,
+                EndringAarsak.FattJobb,
+                true,
+                null,
+            ),
         harFullfort: Boolean? = true,
     ) = HendelseType.EndreAvslutning(
         aarsak = aarsak,
@@ -253,7 +265,7 @@ object HendelseTypeData {
         aarsak: DeltakerEndring.Aarsak = DeltakerEndring.Aarsak(DeltakerEndring.Aarsak.Type.ANNET, "Noe annet"),
         begrunnelseFraNav: String? = "begrunnelse",
         begrunnelseFraArrangor: String? = "Begrunnelse fra arrangør",
-        endringFraForslag: Forslag.Endring? = Forslag.Sluttarsak(EndringAarsak.Annet("annet")),
+        endringFraForslag: ForslagFraTiltaksarrangor.Endring? = ForslagFraTiltaksarrangor.Sluttarsak(EndringAarsak.Annet("annet")),
     ) = HendelseType.EndreSluttarsak(aarsak, begrunnelseFraNav, begrunnelseFraArrangor, endringFraForslag)
 
     fun enkeltplassEndrePrisinfo(

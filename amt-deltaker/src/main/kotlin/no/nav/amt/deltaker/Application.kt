@@ -35,7 +35,7 @@ import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassGodkjenningService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassHendelseService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
-import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
+import no.nav.amt.deltaker.enkeltplass.GjennomforingRequestProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassDeltakerConsumer
 import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassHendelseConsumer
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
@@ -367,7 +367,7 @@ fun Application.module() {
         deltakerHistorikkService = deltakerHistorikkService,
     )
 
-    val gjennomforingProducerService = GjennomforingProducerService(
+    val gjennomforingRequestProducerService = GjennomforingRequestProducerService(
         navAnsattRepository = navAnsattRepository,
         navEnhetRepository = navEnhetRepository,
         vedtakService = vedtakService,
@@ -377,7 +377,7 @@ fun Application.module() {
     )
 
     val enkeltplassGjennomforingService = EnkeltplassGjennomforingService(
-        gjennomforingProducerService = gjennomforingProducerService,
+        gjennomforingRequestProducerService = gjennomforingRequestProducerService,
         deltakerService = deltakerService,
     )
 
@@ -431,7 +431,7 @@ fun Application.module() {
         deltakerProducerService = deltakerProducerService,
         innsokService = innsokService,
         distribuerEndringService = distribuerEndringService,
-        gjennomforingProducerService = gjennomforingProducerService,
+        gjennomforingRequestProducerService = gjennomforingRequestProducerService,
     )
 
     val enkeltplassGodkjenningService = EnkeltplassGodkjenningService(
@@ -452,7 +452,7 @@ fun Application.module() {
         vedtakService = vedtakService,
         distribuerEndringService = distribuerEndringService,
         innsokService = innsokService,
-        gjennomforingProducerService = gjennomforingProducerService,
+        gjennomforingRequestProducerService = gjennomforingRequestProducerService,
     )
 
     val deltakerLaaseService = DeltakerLaaseService(

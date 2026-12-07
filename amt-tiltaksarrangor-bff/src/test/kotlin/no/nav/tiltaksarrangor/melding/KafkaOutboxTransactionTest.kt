@@ -5,7 +5,7 @@ import io.micrometer.core.instrument.MeterRegistry
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.common.job.leader_election.LeaderElectionClient
 import no.nav.common.kafka.producer.KafkaProducerClient
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
@@ -73,7 +73,7 @@ class KafkaOutboxTransactionTest(
                 Triple(
                     rs.getString("topic"),
                     rs.getBytes("key").toString(Charsets.UTF_8),
-                    objectMapper.readValue<Forslag>(rs.getBytes("value").toString(Charsets.UTF_8)),
+                    objectMapper.readValue<ForslagFraTiltaksarrangor>(rs.getBytes("value").toString(Charsets.UTF_8)),
                 )
             }.single()
 

@@ -124,7 +124,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
             // Arrange
             val kometDeltaker = deltaker.copy(kilde = Kilde.KOMET)
             deltakerRepository.upsert(deltaker = kometDeltaker)
-            val lokalId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val lokalId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = gjennomforing.id,
                 prisinformasjon = pris,
                 begrunnelse = "Endret pris",
@@ -182,7 +182,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
         fun `opprettet Arena-pris blir gjeldende og beholder nyere lokal prisendring`() = runTest {
             // Arrange
             val lokalPris = PrisinformasjonDto.Anskaffelse(pris = 13000, begrunnelse = "Nyere lokal pris")
-            val lokalEndringId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val lokalEndringId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = gjennomforing.id,
                 prisinformasjon = lokalPris,
                 begrunnelse = "Nyere lokal pris",
@@ -233,7 +233,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
         fun `opprettet Arena-pris erstatter ikke nyere godkjent lokal pris`() = runTest {
             // Arrange
             val lokalPris = PrisinformasjonDto.Anskaffelse(pris = 13000)
-            val lokalEndringId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val lokalEndringId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = gjennomforing.id,
                 prisinformasjon = lokalPris,
                 begrunnelse = "Nyere lokal pris",
@@ -344,7 +344,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
                     ),
                 )
             }
-            val nyEndringId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val nyEndringId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = gjennomforing.id,
                 prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 200),
                 begrunnelse = "Nyere",
