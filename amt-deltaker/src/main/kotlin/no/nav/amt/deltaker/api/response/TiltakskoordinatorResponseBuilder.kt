@@ -12,7 +12,6 @@ import no.nav.amt.internapi.tiltakskoordinator.response.DeltakerOppdateringFeilk
 import no.nav.amt.internapi.tiltakskoordinator.response.DeltakerOppdateringResponse
 import no.nav.amt.internapi.tiltakskoordinator.response.DeltakerlisteFilterCountsResponse
 import no.nav.amt.internapi.tiltakskoordinator.response.TiltakskoordinatorDeltakerIListeResponse
-import no.nav.amt.internapi.tiltakskoordinator.response.TiltakskoordinatorNavBrukerResponse
 import java.net.SocketException
 import java.sql.SQLException
 import java.util.UUID
@@ -63,7 +62,7 @@ class TiltakskoordinatorResponseBuilder(
             totalCount = rows.size,
             pageSize = rows.size,
             data = rows.map { row ->
-                buildDeltakerResponse(
+                TiltakskoordinatorDeltakerMapper.build(
                     deltaker = row,
                     deltakerIdToErLaastForEndringerMap = deltakerIdToErLaastForEndringerMap,
                     erDigitalFallbackMap = erDigitalFallbackMap,
@@ -97,50 +96,13 @@ class TiltakskoordinatorResponseBuilder(
         return deltakere.map { deltaker ->
             DeltakerOppdateringResponse(
                 feilkode = feilkoder[deltaker.id]?.toOppdateringFeilkode(),
-                deltaker = buildDeltakerResponse(
+                deltaker = TiltakskoordinatorDeltakerMapper.build(
                     deltaker = deltaker,
                     deltakerIdToErLaastForEndringerMap = deltakerIdToErLaastForEndringerMap,
                     erDigitalFallbackMap = erDigitalMap,
                 ),
             )
         }
-    }
-
-    private fun buildDeltakerResponse(
-        deltaker: TiltakskoordinatorDeltakerRow,
-        deltakerIdToErLaastForEndringerMap: Map<UUID, Boolean>,
-        erDigitalFallbackMap: Map<String, Boolean>?,
-    ): TiltakskoordinatorDeltakerIListeResponse {
-        val erDigital = deltaker.erDigitalCached
-            ?: erDigitalFallbackMap?.get(deltaker.personident)
-            ?: true
-
-        val ikkeDigitalOgManglerAdresse = !(erDigital || deltaker.harAdresse)
-
-        val erLaastForEndringer = deltakerIdToErLaastForEndringerMap[deltaker.id]
-            ?: throw NoSuchElementException("Fant ikke deltaker-id ${deltaker.id} i map")
-
-        return TiltakskoordinatorDeltakerIListeResponse(
-            id = deltaker.id,
-            status = deltaker.status,
-            navBruker = TiltakskoordinatorNavBrukerResponse(
-                personident = deltaker.personident,
-                fornavn = deltaker.fornavn,
-                mellomnavn = deltaker.mellomnavn,
-                etternavn = deltaker.etternavn,
-                erSkjermet = deltaker.erSkjermet,
-                adressebeskyttelse = deltaker.adressebeskyttelse,
-                navEnhet = deltaker.navEnhetNavn,
-                ikkeDigitalOgManglerAdresse = ikkeDigitalOgManglerAdresse,
-            ),
-            startdato = deltaker.startdato,
-            sluttdato = deltaker.sluttdato,
-            soktInnDato = deltaker.soktInnDato,
-            erManueltDeltMedArrangor = deltaker.erManueltDeltMedArrangor,
-            harAktivtForslag = deltaker.harAktivtForslag,
-            sisteVurderingstype = deltaker.sisteVurderingstype,
-            kanEndres = !erLaastForEndringer,
-        )
     }
 
     /**
