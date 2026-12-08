@@ -5,6 +5,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.distribusjon.IntegrationTestBase
@@ -451,6 +452,35 @@ class VarselServiceTest : IntegrationTestBase() {
 
     @Nested
     inner class SendVentendeVarslerTests {
+        @Test
+        fun `sendVentendeVarsler - feil i outbox ruller tilbake bare det feilende varselet`() {
+            // Arrange
+            val aktivBeskjed = Varselsdata.beskjed(
+                status = Varsel.Status.AKTIV,
+                aktivFra = nowUTC().minusDays(1),
+            )
+            val feilendeBeskjed = Varselsdata.beskjed(
+                deltakerId = aktivBeskjed.deltakerId,
+                aktivFra = nowUTC().minusMinutes(5),
+            )
+            val annenBeskjed = Varselsdata.beskjed(aktivFra = nowUTC().minusMinutes(5))
+            listOf(aktivBeskjed, feilendeBeskjed, annenBeskjed).forEach(varselRepository::upsert)
+            val lagretAktivBeskjed = varselRepository.get(aktivBeskjed.id).shouldNotBeNull()
+            val lagretFeilendeBeskjed = varselRepository.get(feilendeBeskjed.id).shouldNotBeNull()
+            every {
+                outboxService.insertRecord(feilendeBeskjed.id, any(), any(), any())
+            } throws IllegalStateException("Simulert feil ved opprettelse av outbox-melding")
+
+            // Act
+            varselService.sendVentendeVarsler()
+
+            // Assert
+            varselRepository.get(aktivBeskjed.id) shouldBe lagretAktivBeskjed
+            varselRepository.get(feilendeBeskjed.id) shouldBe lagretFeilendeBeskjed
+            varselRepository.get(annenBeskjed.id).shouldNotBeNull().status shouldBe Varsel.Status.AKTIV
+            verify(exactly = 1) { outboxService.insertRecord(annenBeskjed.id, any(), any(), any()) }
+        }
+
         @Test
         fun `sendVentendeVarsler - varsler er klare for sending - sender`() = runTest {
             // Arrange

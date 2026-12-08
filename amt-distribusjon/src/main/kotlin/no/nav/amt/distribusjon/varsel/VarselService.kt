@@ -1,5 +1,6 @@
 package no.nav.amt.distribusjon.varsel
 
+import kotlinx.coroutines.CancellationException
 import no.nav.amt.distribusjon.digitalbruker.DigitalBrukerService
 import no.nav.amt.distribusjon.hendelse.HendelseRepository
 import no.nav.amt.distribusjon.hendelse.model.Hendelse
@@ -315,8 +316,14 @@ class VarselService(
             "Det finnes flere enn et ventende varsel for en eller flere deltakere"
         }
 
-        Database.transaction {
-            varsler.forEach { sendVarsel(it) }
+        varsler.forEach { varsel ->
+            try {
+                Database.transaction { sendVarsel(varsel) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.error("Kunne ikke sende varsel ${varsel.id} for deltaker ${varsel.deltakerId}. Forsøker igjen ved neste kjøring.", e)
+            }
         }
     }
 
