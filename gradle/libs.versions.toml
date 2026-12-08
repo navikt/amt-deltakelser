@@ -1,6 +1,6 @@
 [versions]
 java-version = "25"
-kotlin-version = "2.4.21"
+kotlin-version = "2.5.0"
 ktor-version = "3.6.2"
 logback-version = "1.6.8"
 slf4j-version = "2.0.20"
