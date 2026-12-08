@@ -27,8 +27,9 @@ import no.nav.amt.deltaker.auth.TilgangskontrollService
 import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClient
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerCacheRepository
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
-import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
+import no.nav.amt.deltaker.enkeltplass.GjennomforingRequestProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
 import no.nav.amt.deltaker.innbygger.DistribuerEndringProducer
 import no.nav.amt.deltaker.innbygger.NavBrukerRepository
@@ -52,6 +53,7 @@ import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.TiltakskoordinatorViewRepository
 import no.nav.amt.deltaker.repository.VedtakRepository
+import no.nav.amt.deltaker.service.DeltakerEndringBeregner
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
@@ -148,15 +150,21 @@ abstract class IntegrationTestBase {
         InnsokService(repository = innsokRepository)
     }
 
-    protected open val gjennomforingProducerService: GjennomforingProducerService by lazy {
-        GjennomforingProducerService(
+    protected open val gjennomforingRequestProducerService: GjennomforingRequestProducerService by lazy {
+        GjennomforingRequestProducerService(
             navAnsattRepository = navAnsattRepository,
             navEnhetRepository = navEnhetRepository,
             vedtakService = vedtakService,
             gjennomforingRequestProducer = gjennomforingRequestProducer,
-            deltakerService = deltakerService,
             gjennomforingRepository = gjennomforingRepository,
             amtGjennomforingProducer = amtGjennomforingProducer,
+        )
+    }
+
+    protected open val enkeltplassGjennomforingService: EnkeltplassGjennomforingService by lazy {
+        EnkeltplassGjennomforingService(
+            gjennomforingRequestProducerService = gjennomforingRequestProducerService,
+            deltakerService = deltakerService,
         )
     }
 
@@ -168,7 +176,7 @@ abstract class IntegrationTestBase {
             vedtakService = vedtakService,
             distribuerEndringService = distribuerEndringService,
             innsokService = innsokService,
-            gjennomforingProducerService = gjennomforingProducerService,
+            gjennomforingRequestProducerService = gjennomforingRequestProducerService,
         )
     }
 
@@ -284,10 +292,13 @@ abstract class IntegrationTestBase {
             deltakerService = deltakerService,
             deltakerRepository = deltakerRepository,
             deltakerEndringService = deltakerEndringService,
-            deltakerHistorikkService = deltakerHistorikkService,
+            deltakerEndringBeregner = DeltakerEndringBeregner(
+                deltakerEndringService = deltakerEndringService,
+                deltakerHistorikkService = deltakerHistorikkService,
+            ),
             navAnsattService = navAnsattService,
             unleashToggle = unleashToggle,
-            gjennomforingProducerService = gjennomforingProducerService,
+            enkeltplassGjennomforingService = enkeltplassGjennomforingService,
             opplaringKategoriseringClient = opplaringKategoriseringClient,
         )
     }
@@ -347,7 +358,7 @@ abstract class IntegrationTestBase {
             deltakerProducerService = deltakerProducerService,
             innsokService = innsokService,
             distribuerEndringService = distribuerEndringService,
-            gjennomforingProducerService = gjennomforingProducerService,
+            gjennomforingRequestProducerService = gjennomforingRequestProducerService,
         )
     }
 
@@ -490,7 +501,7 @@ abstract class IntegrationTestBase {
                     forslagService = forslagService,
                     forslagRepository = forslagRepository,
                     ulestHendelseRepository = ulestHendelseRepository,
-                    gjennomforingProducerService = gjennomforingProducerService,
+                    enkeltplassGjennomforingService = enkeltplassGjennomforingService,
                 )
                 setUpTestRoute()
 

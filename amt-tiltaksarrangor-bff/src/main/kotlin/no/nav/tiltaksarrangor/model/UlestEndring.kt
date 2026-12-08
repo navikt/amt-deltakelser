@@ -1,8 +1,8 @@
 package no.nav.tiltaksarrangor.model
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo
-import no.nav.amt.lib.models.arrangor.melding.Forslag
-import no.nav.amt.lib.models.arrangor.melding.Forslag.Status
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor.Status
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.tiltaksarrangor.model.Oppdatering.DeltMedArrangor
 import no.nav.tiltaksarrangor.model.Oppdatering.TildeltPlass
@@ -63,7 +63,7 @@ data class UlestEndring(
     }
 }
 
-private fun Forslag.getNavAnsattForEndring(): Forslag.NavAnsatt = when (val status = this.status) {
+private fun ForslagFraTiltaksarrangor.getNavAnsattForEndring(): ForslagFraTiltaksarrangor.NavAnsatt = when (val status = this.status) {
     is Status.Avvist -> status.avvistAv
     is Status.Godkjent,
     is Status.Erstattet,
@@ -79,7 +79,7 @@ sealed interface Oppdatering {
     ) : Oppdatering
 
     data class AvvistForslag(
-        val forslag: Forslag,
+        val forslag: ForslagFraTiltaksarrangor,
     ) : Oppdatering
 
     data class NavBrukerEndring(

@@ -139,7 +139,7 @@ class DeltakerResponseBuilder(
         includePrisinfo: Boolean,
         deltakerStatus: DeltakerStatus.Type? = null,
     ): GjennomforingResponse {
-        val prisinformasjon = GjennomforingPrisinformasjon.hent(
+        val prisinformasjon = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(
             gjennomforing = gjennomforing,
             includePrisinfo = includePrisinfo,
             deltakerStatus = deltakerStatus,

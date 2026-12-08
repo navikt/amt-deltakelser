@@ -31,11 +31,14 @@ import no.nav.amt.deltaker.application.plugins.configureSerialization
 import no.nav.amt.deltaker.auth.TilgangskontrollService
 import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClient
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassGodkjenningService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassHendelseService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
-import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
+import no.nav.amt.deltaker.enkeltplass.GjennomforingRequestProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassDeltakerConsumer
+import no.nav.amt.deltaker.enkeltplass.kafka.EnkeltplassHendelseConsumer
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
-import no.nav.amt.deltaker.enkeltplass.kafka.TotrinnskontrollConsumer
 import no.nav.amt.deltaker.innbygger.DistribuerEndringProducer
 import no.nav.amt.deltaker.innbygger.NavBrukerConsumer
 import no.nav.amt.deltaker.innbygger.NavBrukerRepository
@@ -66,6 +69,7 @@ import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.TiltakskoordinatorViewRepository
 import no.nav.amt.deltaker.repository.VedtakRepository
+import no.nav.amt.deltaker.service.DeltakerEndringBeregner
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
@@ -363,24 +367,31 @@ fun Application.module() {
         deltakerHistorikkService = deltakerHistorikkService,
     )
 
-    val gjennomforingProducerService = GjennomforingProducerService(
+    val gjennomforingRequestProducerService = GjennomforingRequestProducerService(
         navAnsattRepository = navAnsattRepository,
         navEnhetRepository = navEnhetRepository,
         vedtakService = vedtakService,
         gjennomforingRequestProducer = gjennomforingRequestProducer,
-        deltakerService = deltakerService,
         gjennomforingRepository = gjennomforingRepository,
         amtGjennomforingProducer = amtGjennomforingProducer,
+    )
+
+    val enkeltplassGjennomforingService = EnkeltplassGjennomforingService(
+        gjennomforingRequestProducerService = gjennomforingRequestProducerService,
+        deltakerService = deltakerService,
     )
 
     val veilederEndringService = VeilederEndringService(
         deltakerService = deltakerService,
         deltakerRepository = deltakerRepository,
         deltakerEndringService = deltakerEndringService,
-        deltakerHistorikkService = deltakerHistorikkService,
+        deltakerEndringBeregner = DeltakerEndringBeregner(
+            deltakerEndringService = deltakerEndringService,
+            deltakerHistorikkService = deltakerHistorikkService,
+        ),
         navAnsattService = navAnsattService,
         unleashToggle = unleashToggle,
-        gjennomforingProducerService = gjennomforingProducerService,
+        enkeltplassGjennomforingService = enkeltplassGjennomforingService,
         opplaringKategoriseringClient = opplaringKategoriseringClient,
     )
 
@@ -420,7 +431,18 @@ fun Application.module() {
         deltakerProducerService = deltakerProducerService,
         innsokService = innsokService,
         distribuerEndringService = distribuerEndringService,
-        gjennomforingProducerService = gjennomforingProducerService,
+        gjennomforingRequestProducerService = gjennomforingRequestProducerService,
+    )
+
+    val enkeltplassGodkjenningService = EnkeltplassGodkjenningService(
+        deltakerService = deltakerService,
+        vedtakService = vedtakService,
+        distribuerEndringService = distribuerEndringService,
+        navAnsattService = navAnsattService,
+    )
+    val enkeltplassHendelseService = EnkeltplassHendelseService(
+        deltakerRepository = deltakerRepository,
+        godkjenningService = enkeltplassGodkjenningService,
     )
 
     val pameldingService = PameldingService(
@@ -430,7 +452,7 @@ fun Application.module() {
         vedtakService = vedtakService,
         distribuerEndringService = distribuerEndringService,
         innsokService = innsokService,
-        gjennomforingProducerService = gjennomforingProducerService,
+        gjennomforingRequestProducerService = gjennomforingRequestProducerService,
     )
 
     val deltakerLaaseService = DeltakerLaaseService(
@@ -498,13 +520,7 @@ fun Application.module() {
             unleashToggle,
             deltakerProducerService,
         ),
-        TotrinnskontrollConsumer(
-            deltakerRepository = deltakerRepository,
-            deltakerService = deltakerService,
-            vedtakService = vedtakService,
-            distribuerEndringService = distribuerEndringService,
-            navAnsattService = navAnsattService,
-        ),
+        EnkeltplassHendelseConsumer(enkeltplassHendelseService = enkeltplassHendelseService),
         ArrangorMeldingConsumer(
             endringFraArrangorService,
             forslagRepository,
@@ -551,7 +567,7 @@ fun Application.module() {
         forslagService = forslagService,
         forslagRepository = forslagRepository,
         ulestHendelseRepository = ulestHendelseRepository,
-        gjennomforingProducerService = gjennomforingProducerService,
+        enkeltplassGjennomforingService = enkeltplassGjennomforingService,
     )
     configureMonitoring()
 
