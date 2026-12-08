@@ -1,5 +1,6 @@
 package no.nav.amt.deltaker.service
 
+import no.nav.amt.deltaker.extensions.getForsteVedtakFattet
 import no.nav.amt.deltaker.extensions.skalInkluderesIHistorikk
 import no.nav.amt.deltaker.extensions.toVurderingFraArrangorData
 import no.nav.amt.deltaker.model.Deltaker
@@ -14,7 +15,6 @@ import no.nav.amt.deltaker.veileder.InnsokRepository
 import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.Vedtak
-import no.nav.amt.lib.models.deltaker.extensions.getInnsoktDatoFraImportertDeltaker
 import java.time.LocalDate
 import java.util.UUID
 
@@ -113,15 +113,7 @@ class DeltakerHistorikkService(
      * @param deltakerId ID-en til deltakeren
      * @return Datoen for søknaden eller det første vedtaket, eller `null` hvis ingen finnes
      */
-    fun getForsteVedtakFattet(deltakerId: UUID): LocalDate? {
-        val deltakerhistorikk = getForDeltaker(deltakerId)
-        deltakerhistorikk.getInnsoktDatoFraImportertDeltaker()?.let { return it }
-
-        val vedtak = deltakerhistorikk.filterIsInstance<DeltakerHistorikk.Vedtak>().map { it.vedtak }
-        val forsteVedtak = vedtak.minByOrNull { it.opprettet }
-
-        return forsteVedtak?.fattet?.toLocalDate()
-    }
+    fun getForsteVedtakFattet(deltakerId: UUID): LocalDate? = getForDeltaker(deltakerId).getForsteVedtakFattet()
 
     private val kjernehistorikkProviders = listOf<(UUID) -> List<DeltakerHistorikk>?>(
         // Denne inkluderer også foreslåtte enkeltplass prisendringer som ikke er godkjente og fremstiller det som "Endring"
