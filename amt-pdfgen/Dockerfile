@@ -1,5 +1,5 @@
 # Dockerfile
-FROM ghcr.io/navikt/pdfgen:2.1.7
+FROM ghcr.io/navikt/pdfgen:2.1.8
 
 ENV TZ="Europe/Oslo"
 
