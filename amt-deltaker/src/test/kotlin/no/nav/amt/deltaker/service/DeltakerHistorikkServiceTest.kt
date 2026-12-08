@@ -19,10 +19,10 @@ import no.nav.amt.deltaker.tiltaksarrangor.vurdering.VurderingRepository
 import no.nav.amt.deltaker.utils.data.TestRepository
 import no.nav.amt.deltaker.veileder.InnsokRepository
 import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.ImportertFraArena
-import no.nav.amt.lib.models.deltaker.Innsok
+import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringType
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringValg
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Anskaffelse
@@ -187,33 +187,6 @@ class DeltakerHistorikkServiceTest {
         }
 
         @Test
-        fun `beholder alle prisinfoer når ingen ligger før vedtaket`() {
-            // Arrange
-            // Denne rekkefølgen skal ikke forekomme, siden godkjent prisinfo utløser vedtaket.
-            val vedtakFattet = LocalDateTime.now()
-            val deltaker = lagDeltakerMedGodkjentPrisinfo(
-                vedtakFattet = vedtakFattet,
-                prisinfoTidspunkter = listOf(
-                    34 to vedtakFattet.plusSeconds(1),
-                    90 to vedtakFattet.plusSeconds(2),
-                ),
-            )
-
-            // Act
-            val godkjentPrisinfo = deltakerHistorikkService
-                .getForDeltaker(deltaker)
-                .filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
-
-            // Assert
-            godkjentPrisinfo.map { it.okonomiGodkjent.prisinformasjon } shouldBe listOf(
-                Anskaffelse(pris = 90, begrunnelse = "Pris 90"),
-                Anskaffelse(pris = 34, begrunnelse = "Pris 34"),
-            )
-            godkjentPrisinfo.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false)
-            godkjentPrisinfo.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null)
-        }
-
-        @Test
         fun `merker ingen prisinfo som første godkjenning når vedtaket ikke er fattet`() {
             // Arrange
             val deltaker = lagDeltakerMedGodkjentPrisinfo(
@@ -297,10 +270,76 @@ class DeltakerHistorikkServiceTest {
             godkjentPrisinfo.single { !it.okonomiGodkjent.erForsteGodkjenning }.okonomiGodkjent.vedtak shouldBe null
         }
 
+        @Test
+        fun `velger siste prisinfo før vedtaket og utelater eldre prisinfo`() {
+            // Arrange
+            val vedtakFattet = LocalDateTime.now()
+            val deltaker = lagDeltakerMedGodkjentPrisinfo(
+                vedtakFattet = vedtakFattet,
+                prisinfoTidspunkter = listOf(
+                    34 to vedtakFattet.minusMinutes(1),
+                    90 to vedtakFattet,
+                    120 to vedtakFattet.plusMinutes(1),
+                ),
+            )
+            val vedtak = VedtakRepository().getForDeltaker(deltaker.id).shouldNotBeNull()
+
+            // Act
+            val historikk = deltakerHistorikkService
+                .hentGodkjentOkonomiHistorikk(
+                    deltakerId = deltaker.id,
+                    vedtak = vedtak,
+                ).filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
+
+            // Assert
+            historikk.map { it.okonomiGodkjent.prisinformasjon } shouldBe listOf(
+                Anskaffelse(pris = 90, begrunnelse = "Pris 90"),
+                Anskaffelse(pris = 120, begrunnelse = "Pris 120"),
+            )
+            historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(true, false)
+            historikk.map { it.okonomiGodkjent.vedtak } shouldBe listOf(vedtak, null)
+        }
+
+        @Test
+        fun `Arena uten vedtak markerer ingen prisinfo selv om importtidspunkt finnes`() {
+            // Arrange
+            val arenaInnsoktDato = LocalDate.now().minusMonths(6)
+            val arenaInnsoktTidspunkt = arenaInnsoktDato.atStartOfDay()
+            val deltaker = lagDeltakerMedGodkjentPrisinfo(
+                vedtakFattet = null,
+                prisinfoTidspunkter = listOf(
+                    34 to arenaInnsoktTidspunkt.minusMinutes(1),
+                    90 to arenaInnsoktTidspunkt,
+                    120 to arenaInnsoktTidspunkt.plusMinutes(1),
+                ),
+                opprettVedtak = false,
+                kilde = Kilde.ARENA,
+                arenaInnsoktDato = arenaInnsoktDato,
+            )
+
+            // Act
+            val historikk = deltakerHistorikkService
+                .hentGodkjentOkonomiHistorikk(
+                    deltakerId = deltaker.id,
+                    vedtak = null,
+                ).filterIsInstance<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
+
+            // Assert
+            historikk.map { it.okonomiGodkjent.prisinformasjon } shouldBe listOf(
+                Anskaffelse(pris = 34, begrunnelse = "Pris 34"),
+                Anskaffelse(pris = 90, begrunnelse = "Pris 90"),
+                Anskaffelse(pris = 120, begrunnelse = "Pris 120"),
+            )
+            historikk.map { it.okonomiGodkjent.erForsteGodkjenning } shouldBe listOf(false, false, false)
+            historikk.map { it.okonomiGodkjent.vedtak } shouldBe listOf(null, null, null)
+        }
+
         private fun lagDeltakerMedGodkjentPrisinfo(
             vedtakFattet: LocalDateTime?,
             prisinfoTidspunkter: List<Pair<Int, LocalDateTime>>,
             opprettVedtak: Boolean = true,
+            kilde: Kilde = Kilde.KOMET,
+            arenaInnsoktDato: LocalDate? = null,
         ): Deltaker {
             val navEnhet = TestData.lagNavEnhet()
             navEnhetRepository.upsert(navEnhet)
@@ -313,8 +352,21 @@ class DeltakerHistorikkServiceTest {
                 gjennomforingstype = GjennomforingType.Enkeltplass,
             )
             val deltaker = no.nav.amt.deltaker.utils.data.TestData
-                .lagDeltaker(gjennomforing = gjennomforing)
+                .lagDeltaker(
+                    gjennomforing = gjennomforing,
+                    kilde = kilde,
+                )
             TestRepository.insert(deltaker)
+
+            if (kilde == Kilde.ARENA && arenaInnsoktDato != null) {
+                ImportertFraArenaRepository().upsert(
+                    ImportertFraArena(
+                        deltakerId = deltaker.id,
+                        importertDato = LocalDateTime.now(),
+                        deltakerVedImport = deltaker.toDeltakerVedImport(innsoktDato = arenaInnsoktDato),
+                    ),
+                )
+            }
 
             if (opprettVedtak) {
                 val vedtak = no.nav.amt.deltaker.utils.data.TestData.lagVedtak(
@@ -329,7 +381,7 @@ class DeltakerHistorikkServiceTest {
             }
 
             prisinfoTidspunkter.forEach { (pris, tidspunkt) ->
-                val prisinfoId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+                val prisinfoId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                     gjennomforingId = gjennomforing.id,
                     prisinformasjon = Anskaffelse(pris = pris),
                     begrunnelse = "Pris $pris",
@@ -378,7 +430,7 @@ class DeltakerHistorikkServiceTest {
         )
         val forslag = no.nav.amt.deltaker.utils.data.TestData.lagForslag(
             deltakerId = deltaker.id,
-            status = Forslag.Status.Tilbakekalt(
+            status = ForslagFraTiltaksarrangor.Status.Tilbakekalt(
                 tilbakekaltAvArrangorAnsattId = UUID.randomUUID(),
                 tilbakekalt = LocalDateTime.now().minusDays(15),
             ),
@@ -430,100 +482,6 @@ class DeltakerHistorikkServiceTest {
 
         // Act & Assert
         deltakerHistorikkService.getForDeltaker(deltaker.id) shouldBe emptyList()
-    }
-
-    @Test
-    fun `getInnsoktDato - ingen vedtak - returnerer null`() {
-        // Arrange
-        val deltakerhistorikk =
-            listOf<DeltakerHistorikk>(
-                DeltakerHistorikk.Endring(
-                    no.nav.amt.deltaker.utils.data.TestData
-                        .lagDeltakerEndring(),
-                ),
-            )
-
-        // Act & Assert
-        deltakerhistorikk.getInnsoktDato() shouldBe null
-    }
-
-    @Test
-    fun `getInnsoktDato - to vedtak - returnerer tidligste opprettetdato`() {
-        // Arrange
-        val deltakerhistorikk = listOf(
-            DeltakerHistorikk.Endring(
-                no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerEndring(),
-            ),
-            DeltakerHistorikk.Vedtak(
-                no.nav.amt.deltaker.utils.data.TestData.lagVedtak(
-                    opprettet = LocalDateTime.now().minusMonths(1),
-                ),
-            ),
-            DeltakerHistorikk.Vedtak(
-                no.nav.amt.deltaker.utils.data.TestData.lagVedtak(
-                    opprettet = LocalDateTime.now().minusDays(4),
-                ),
-            ),
-        )
-
-        // Act & Assert
-        deltakerhistorikk.getInnsoktDato() shouldBeCloseTo LocalDateTime.now().minusMonths(1)
-    }
-
-    @Test
-    fun `getInnsoktDato - importert arenadeltaker - returnerer riktig dato`() {
-        // Arrange
-        val innsoktDato = LocalDate.now().minusMonths(1)
-        val deltakerhistorikk = listOf(
-            DeltakerHistorikk.Endring(
-                no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerEndring(),
-            ),
-            DeltakerHistorikk.ImportertFraArena(
-                importertFraArena = ImportertFraArena(
-                    deltakerId = UUID.randomUUID(),
-                    importertDato = LocalDateTime.now(),
-                    deltakerVedImport = no.nav.amt.deltaker.utils.data.TestData
-                        .lagDeltaker()
-                        .toDeltakerVedImport(innsoktDato = innsoktDato),
-                ),
-            ),
-        )
-
-        // Act & Assert
-        deltakerhistorikk.getInnsoktDato() shouldBe innsoktDato.atStartOfDay()
-    }
-
-    @Test
-    fun `getInnsoktDato - har innsøk - returnerer riktig dato`() {
-        // Arrange
-        val innsoktDato = LocalDate.now().minusMonths(1)
-        val deltakerhistorikk = listOf(
-            DeltakerHistorikk.Endring(
-                no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerEndring(),
-            ),
-            DeltakerHistorikk.InnsokPaaFellesOppstart(
-                Innsok(
-                    id = UUID.randomUUID(),
-                    deltakerId = UUID.randomUUID(),
-                    innsokt = innsoktDato.atStartOfDay(),
-                    innsoktAv = UUID.randomUUID(),
-                    innsoktAvEnhet = UUID.randomUUID(),
-                    startdato = null,
-                    sluttdato = null,
-                    deltakelsesinnholdVedInnsok = null,
-                    utkastDelt = null,
-                    utkastGodkjentAvNav = true,
-                    opplaringKategoriseringVedInnsok = null,
-                    prisinformasjonVedInnsok = null,
-                ),
-            ),
-        )
-
-        // Act & Assert
-        deltakerhistorikk.getInnsoktDato() shouldBe innsoktDato.atStartOfDay()
     }
 
     @Test

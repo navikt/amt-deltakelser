@@ -2,7 +2,7 @@ package no.nav.amt.internapi.hendelse
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerEndring.Aarsak
@@ -23,7 +23,7 @@ sealed interface HendelseType {
     sealed interface HendelseMedForslag : HendelseType {
         val begrunnelseFraNav: String?
         val begrunnelseFraArrangor: String?
-        val endringFraForslag: Forslag.Endring?
+        val endringFraForslag: ForslagFraTiltaksarrangor.Endring?
     }
 
     sealed interface HendelseSystemKanOpprette : HendelseType
@@ -117,7 +117,7 @@ sealed interface HendelseType {
         val pavirkerPris: Boolean = false,
         override val begrunnelseFraNav: String?,
         override val begrunnelseFraArrangor: String?,
-        override val endringFraForslag: Forslag.Endring?,
+        override val endringFraForslag: ForslagFraTiltaksarrangor.Endring?,
     ) : HendelseMedForslag
 
     data class EndreStartdato(
@@ -126,14 +126,14 @@ sealed interface HendelseType {
         val pavirkerPris: Boolean = false,
         override val begrunnelseFraNav: String?,
         override val begrunnelseFraArrangor: String?,
-        override val endringFraForslag: Forslag.Endring?,
+        override val endringFraForslag: ForslagFraTiltaksarrangor.Endring?,
     ) : HendelseMedForslag
 
     data class EndreSluttdato(
         val sluttdato: LocalDate,
         override val begrunnelseFraNav: String?,
         override val begrunnelseFraArrangor: String?,
-        override val endringFraForslag: Forslag.Endring?,
+        override val endringFraForslag: ForslagFraTiltaksarrangor.Endring?,
     ) : HendelseMedForslag
 
     data class ForlengDeltakelse(
@@ -141,14 +141,14 @@ sealed interface HendelseType {
         val pavirkerPris: Boolean = false,
         override val begrunnelseFraNav: String?,
         override val begrunnelseFraArrangor: String?,
-        override val endringFraForslag: Forslag.Endring?,
+        override val endringFraForslag: ForslagFraTiltaksarrangor.Endring?,
     ) : HendelseMedForslag
 
     data class IkkeAktuell(
         val aarsak: Aarsak,
         override val begrunnelseFraNav: String?,
         override val begrunnelseFraArrangor: String?,
-        override val endringFraForslag: Forslag.Endring?,
+        override val endringFraForslag: ForslagFraTiltaksarrangor.Endring?,
     ) : HendelseMedForslag
 
     data class AvsluttDeltakelse(
@@ -157,7 +157,7 @@ sealed interface HendelseType {
         val harFullfort: Boolean?,
         override val begrunnelseFraNav: String?,
         override val begrunnelseFraArrangor: String?,
-        override val endringFraForslag: Forslag.Endring?,
+        override val endringFraForslag: ForslagFraTiltaksarrangor.Endring?,
     ) : HendelseMedForslag
 
     data class EndreAvslutning(
@@ -166,7 +166,7 @@ sealed interface HendelseType {
         val sluttdato: LocalDate?,
         override val begrunnelseFraNav: String?,
         override val begrunnelseFraArrangor: String?,
-        override val endringFraForslag: Forslag.Endring?,
+        override val endringFraForslag: ForslagFraTiltaksarrangor.Endring?,
     ) : HendelseMedForslag
 
     data class AvbrytDeltakelse(
@@ -174,20 +174,20 @@ sealed interface HendelseType {
         val sluttdato: LocalDate,
         override val begrunnelseFraNav: String?,
         override val begrunnelseFraArrangor: String?,
-        override val endringFraForslag: Forslag.Endring?,
+        override val endringFraForslag: ForslagFraTiltaksarrangor.Endring?,
     ) : HendelseMedForslag
 
     data class EndreSluttarsak(
         val aarsak: Aarsak,
         override val begrunnelseFraNav: String?,
         override val begrunnelseFraArrangor: String?,
-        override val endringFraForslag: Forslag.Endring?,
+        override val endringFraForslag: ForslagFraTiltaksarrangor.Endring?,
     ) : HendelseMedForslag
 
     data class FjernOppstartsdato(
         override val begrunnelseFraNav: String?,
         override val begrunnelseFraArrangor: String?,
-        override val endringFraForslag: Forslag.Endring?,
+        override val endringFraForslag: ForslagFraTiltaksarrangor.Endring?,
     ) : HendelseMedForslag
 
     data class DeltakerSistBesokt(

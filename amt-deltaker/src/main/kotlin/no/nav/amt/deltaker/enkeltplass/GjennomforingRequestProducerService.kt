@@ -1,8 +1,8 @@
 package no.nav.amt.deltaker.enkeltplass
 
-import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestPayload
-import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestPayload.UpsertEnkeltplass
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.gjennomforingrequest.GjennomforingRequestPayload
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.gjennomforingrequest.GjennomforingRequestPayload.UpsertEnkeltplass
 import no.nav.amt.deltaker.kafka.AmtGjennomforingProducer
 import no.nav.amt.deltaker.kafka.toAmtGjennomforingPayload
 import no.nav.amt.deltaker.model.Deltaker
@@ -13,13 +13,9 @@ import no.nav.amt.deltaker.repository.OpplaringKategoriseringRepoAdapter
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
 import no.nav.amt.deltaker.repository.PrisinfoRepository
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo
-import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.VedtakService
-import no.nav.amt.internapi.enkeltplass.OpplaringKategoriseringResponse
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringValg
-import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
-import no.nav.amt.lib.models.deltakerliste.SertifiseringValg
 import java.util.UUID
 
 /**
@@ -27,12 +23,11 @@ import java.util.UUID
  *
  * Bygger opp korrekt payload basert på deltakerens status og sender til [GjennomforingRequestProducer].
  */
-class GjennomforingProducerService(
+class GjennomforingRequestProducerService(
     private val navEnhetRepository: NavEnhetRepository,
     private val navAnsattRepository: NavAnsattRepository,
     private val vedtakService: VedtakService,
     private val gjennomforingRequestProducer: GjennomforingRequestProducer,
-    private val deltakerService: DeltakerService,
     private val gjennomforingRepository: GjennomforingRepository,
     private val amtGjennomforingProducer: AmtGjennomforingProducer,
 ) {
@@ -74,38 +69,21 @@ class GjennomforingProducerService(
     }
 
     /**
-     * Lagrer ny prisinformasjon og sender endringsforespørsel til totrinnskontroll.
+     * Sender prisendringsforespørsel til totrinnskontroll, slik at ekstern behandler kan godkjenne eller returnere den.
+     * Pristypen kan bare endres når deltakelsen har status `UTKAST_TIL_PAMELDING` eller `SOKT_INN`.
      *
-     * Prisinfo lagres med status [no.nav.amt.deltaker.repository.dbo.PrisinfoDbo.TotrinnskontrollStatus.SENDT]
-     * og kobles til gjennomføringen som ENDRING. Deretter produseres en Kafka-melding
-     * med totrinnskontroll-ID slik at ekstern behandler kan godkjenne eller returnere endringen.
-     *
-     * @param gjennomforingId gjennomføring-ID som prisinformasjonen skal knyttes til.
-     * @param prisinfo Ny prisinformasjon som skal sendes til behandling.
+     * @param totrinnskontrollId ID-en til totrinnskontrollen som skal sendes.
+     * @param gjennomforingId Gjennomføring-ID-en som prisinformasjonen skal knyttes til.
      * @param begrunnelse Begrunnelsen for prisendringen.
      * @param endretAvNavIdent Nav-ident for saksbehandleren som utfører endringen.
-     * @param deltakerStatus Deltakerens status i skrivetransaksjonen, brukt for å håndheve
-     *   at prisinfo-typen kun kan endres i UTKAST_TIL_PAMELDING/SOKT_INN.
+     * @throws IllegalStateException hvis prisinfo mangler for gjennomføringen.
      */
-    fun lagreOgProduserPrisinfoEndring(
+    fun produserPrisinfoEndring(
+        totrinnskontrollId: UUID,
         gjennomforingId: UUID,
-        prisinfo: PrisinformasjonDto,
         begrunnelse: String,
         endretAvNavIdent: String,
-        deltakerStatus: DeltakerStatus.Type,
     ): UUID {
-        PrisinfoRepoAdapter.validerPrisinfoTypeKanEndres(
-            gjennomforingId = gjennomforingId,
-            nyPrisinformasjon = prisinfo,
-            deltakerStatus = deltakerStatus,
-        )
-
-        val totrinnskontrollId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
-            gjennomforingId = gjennomforingId,
-            prisinformasjon = prisinfo,
-            begrunnelse = begrunnelse,
-        )
-
         val endrePrisinfoPayload = GjennomforingRequestPayload.EnkeltplassEndrePrisinformasjon(
             gjennomforingId = gjennomforingId,
             totrinnskontroll = GjennomforingRequestPayload.Totrinnskontroll(
@@ -127,32 +105,15 @@ class GjennomforingProducerService(
     }
 
     /**
-     * Lagrer endringer i innhold/kodeverk og publiserer oppdatert kategorisering til Mulighetsrommet.
+     * Publiserer oppdatert kategorisering til Mulighetsrommet.
      *
      * @param gjennomforingId Gjennomføring-ID som kategorisering skal knyttes til.
-     * @param kodeverkValg Kodeverkverdier som skal lagres.
-     * @param sertifiseringValg Sertifiseringer som skal lagres.
-     * @param kategoriseringForTiltak Alle tilgjengelig kategoriseringsvalg for gjennomføringen.
      * @param endretAvNavIdent Nav-ident for veileder som registrerte endringen
      */
-    fun lagreOgProduserEnkeltplassEndreInnhold(
+    fun publiserEndretInnhold(
         gjennomforingId: UUID,
-        kodeverkValg: Set<UUID>?,
-        sertifiseringValg: Set<SertifiseringValg>?,
-        kategoriseringForTiltak: OpplaringKategoriseringResponse,
         endretAvNavIdent: String,
     ) {
-        val opplaringKategoriseringValg = kategoriseringForTiltak.toOpplaringKategoriseringValg(
-            kategoriseringValg = kodeverkValg ?: emptySet(),
-            sertifiseringValg = sertifiseringValg ?: emptySet(),
-        )
-
-        OpplaringKategoriseringRepoAdapter.lagreOpplaringKategoriseringValg(
-            gjennomforingId = gjennomforingId,
-            valgteVerdier = kodeverkValg?.let { opplaringKategoriseringValg.valgteKategoriseringer },
-            valgteSertifiseringer = sertifiseringValg?.let { opplaringKategoriseringValg.valgteSertifiseringer },
-        )
-
         val endreInnholdPayload = GjennomforingRequestPayload.EnkeltplassEndreInnhold(
             gjennomforingId = gjennomforingId,
             behandletAv = endretAvNavIdent,
@@ -165,31 +126,28 @@ class GjennomforingProducerService(
     }
 
     /**
-     * Fjerner kopling mellom gjennomføring og prisinfo, og produserer melding til Mulighetsrommet
-     * om tilbakekalling av prisendring.
+     * Publiserer forespørsel til Mulighetsrommet om å tilbakekalle en prisendring.
      *
-     * @param deltakerId Deltaker-ID
+     * @param gjennomforingId Gjennomføring-ID
+     * @param totrinnskontrollId Totrinnskontroll-ID
      * @param endretAvNavIdent Nav-ident for saksbehandleren som utfører endringen.
      */
     fun produserTilbakekallPrisendring(
-        deltakerId: UUID,
+        gjennomforingId: UUID,
+        totrinnskontrollId: UUID,
         endretAvNavIdent: String,
     ): UUID {
-        val gjennomforingId = deltakerService.getOrThrow(deltakerId).gjennomforing.id
-
-        val prisinformasjonId = PrisinfoRepoAdapter.tilbakekallPrisinfoEndring(gjennomforingId)
-
         val tilbakekallPrisinfoPayload = GjennomforingRequestPayload.EnkeltplassTilbakekallPrisinformasjon(
             gjennomforingId = gjennomforingId,
             totrinnskontroll = GjennomforingRequestPayload.Totrinnskontroll(
-                id = prisinformasjonId,
+                id = totrinnskontrollId,
                 behandletAv = endretAvNavIdent,
             ),
         )
 
         produserRequest(tilbakekallPrisinfoPayload)
 
-        return prisinformasjonId
+        return totrinnskontrollId
     }
 
     /**

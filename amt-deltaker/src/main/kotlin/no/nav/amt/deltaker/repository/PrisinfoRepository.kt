@@ -33,29 +33,6 @@ object PrisinfoRepository {
         }
     }
 
-    fun hentPrisinfoStatus(
-        gjennomforingId: UUID,
-        prisinformasjonId: UUID,
-    ): TotrinnskontrollStatus? {
-        val sql =
-            """
-            SELECT status 
-            FROM prisinformasjon
-            WHERE
-                id = ?
-                AND gjennomforing_id = ? 
-            """.trimIndent()
-
-        return Database.query { session ->
-            session.run(
-                queryOf(sql, prisinformasjonId, gjennomforingId)
-                    .map { row ->
-                        TotrinnskontrollStatus.valueOf(row.string("status"))
-                    }.asSingle,
-            )
-        }
-    }
-
     fun hentPrisinfo(
         gjennomforingId: UUID,
         rolle: PrisinfoDbo.Rolle,
@@ -115,6 +92,12 @@ object PrisinfoRepository {
         }
     }
 
+    /**
+     * Oppretter eller erstatter prisinnhold og status uten å endre hvilken gjennomføring prisen tilhører.
+     *
+     * @param prisinfoDbo Prisinnholdet og statusen som skal lagres med angitt ID og gjennomføring.
+     * @throws IllegalStateException hvis pris-ID-en allerede tilhører en annen gjennomføring.
+     */
     fun upsertPrisinfo(prisinfoDbo: PrisinfoDbo) {
         val sql =
             """
@@ -143,6 +126,7 @@ object PrisinfoRepository {
                 tilleggsopplysninger = EXCLUDED.tilleggsopplysninger,
                 begrunnelse = EXCLUDED.begrunnelse,
                 modified_at = now()
+            WHERE prisinformasjon.gjennomforing_id = EXCLUDED.gjennomforing_id
             """.trimIndent()
 
         val params = mapOf(
@@ -156,12 +140,22 @@ object PrisinfoRepository {
         )
 
         Database.query { session ->
-            session.update(
-                queryOf(sql, params),
-            )
+            check(
+                session.update(
+                    queryOf(sql, params),
+                ) == 1,
+            ) { "Prisinformasjon ${prisinfoDbo.id} tilhører en annen gjennomføring" }
         }
     }
 
+    /**
+     * Oppdaterer bare status for en eksisterende pris som ikke er GODKJENT.
+     *
+     * @param prisinformasjonId Prisen som skal få ny behandlingsstatus.
+     * @param status Ny status, som ikke kan være GODKJENT.
+     * @return Antall oppdaterte rader, eller 0 hvis prisen mangler eller allerede er godkjent.
+     * @throws IllegalArgumentException hvis ønsket status er GODKJENT.
+     */
     fun oppdaterStatusSomIkkeErGodkjent(
         prisinformasjonId: UUID,
         status: TotrinnskontrollStatus,
@@ -177,7 +171,9 @@ object PrisinfoRepository {
                     SET 
                         status = ?,
                         modified_at = now()
-                    WHERE id = ?
+                    WHERE 
+                        id = ? 
+                        AND status != 'GODKJENT'
                     """.trimIndent(),
                     status.name,
                     prisinformasjonId,
@@ -187,11 +183,14 @@ object PrisinfoRepository {
     }
 
     /**
-     * Setter prisinfo til GODKJENT hvis den tilhører gjennomføringen, og lagrer hvem som godkjente den.
+     * Setter GODKJENT med Nav-ansatt og enhet og oppdaterer en eventuell tidligere lagret godkjenner.
+     * Kalleren avgjør om en gjentatt godkjenningshendelse skal behandles.
      *
-     * Godkjenneren lagres per godkjenning fordi den ikke kan utledes i etterkant.
-     *
-     * @return `true` hvis prisinfo ble godkjent, ellers `false` hvis den ikke finnes for gjennomføringen.
+     * @param gjennomforingId Gjennomføringen som prisen må tilhøre.
+     * @param prisinformasjonId Prisen som skal settes til GODKJENT.
+     * @param godkjentAv ID-en til Nav-ansatt som godkjente prisen.
+     * @param godkjentAvEnhet ID-en til enheten som godkjenneren representerte.
+     * @return `true` hvis prisen finnes for gjennomføringen, også ved gjentatt godkjenning, ellers `false`.
      */
     fun settGodkjent(
         gjennomforingId: UUID,
@@ -242,7 +241,12 @@ object PrisinfoRepository {
         true
     }
 
-    /** Henter alle godkjente prisinfo for en deltaker, sortert med eldste godkjenning først. */
+    /**
+     * Henter godkjente priser for en enkeltplassdeltaker, eldste endringstidspunkt først.
+     *
+     * @param deltakerId Enkeltplassdeltakeren som godkjente priser skal hentes for.
+     * @return Godkjente priser med Nav-ansatt og enhet, eldste endring først.
+     */
     fun hentGodkjentPrisinfoForDeltakerEldsteForst(deltakerId: UUID): List<GodkjentPrisinfoDbo> {
         val sql =
             """
@@ -267,7 +271,9 @@ object PrisinfoRepository {
             WHERE 
                 deltaker.id = ?
                 AND prisinfo.status = 'GODKJENT'
-            ORDER BY prisinfo.modified_at, prisinfo.id
+            ORDER BY 
+                prisinfo.modified_at, 
+                prisinfo.id
             """.trimIndent()
 
         return Database.query { session ->

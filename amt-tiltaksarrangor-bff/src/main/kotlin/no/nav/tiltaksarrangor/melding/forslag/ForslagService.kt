@@ -1,6 +1,6 @@
 package no.nav.tiltaksarrangor.melding.forslag
 
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.tiltaksarrangor.melding.MeldingProducer
 import no.nav.tiltaksarrangor.melding.forslag.request.AvsluttDeltakelseRequest
 import no.nav.tiltaksarrangor.melding.forslag.request.DeltakelsesmengdeRequest
@@ -32,33 +32,42 @@ class ForslagService(
         request: ForslagRequest,
         ansatt: AnsattDbo,
         deltaker: DeltakerDbo,
-    ): Forslag {
+    ): ForslagFraTiltaksarrangor {
         val endring = when (request) {
-            is ForlengDeltakelseRequest -> Forslag.ForlengDeltakelse(request.sluttdato)
-            is AvsluttDeltakelseRequest -> Forslag.AvsluttDeltakelse(
+            is ForlengDeltakelseRequest -> ForslagFraTiltaksarrangor.ForlengDeltakelse(request.sluttdato)
+            is AvsluttDeltakelseRequest -> ForslagFraTiltaksarrangor.AvsluttDeltakelse(
                 request.sluttdato,
                 request.aarsak,
                 request.harDeltatt,
                 request.harFullfort,
             )
 
-            is IkkeAktuellRequest -> Forslag.IkkeAktuell(request.aarsak)
-            is DeltakelsesmengdeRequest -> Forslag.Deltakelsesmengde(request.deltakelsesprosent, request.dagerPerUke, request.gyldigFra)
-            is SluttdatoRequest -> Forslag.Sluttdato(request.sluttdato)
-            is SluttarsakRequest -> Forslag.Sluttarsak(request.aarsak)
-            is StartdatoRequest -> Forslag.Startdato(request.startdato, request.sluttdato)
-            is FjernOppstartsdatoRequest -> Forslag.FjernOppstartsdato
-            is EndreAvslutningRequest -> Forslag.EndreAvslutning(request.aarsak, request.harDeltatt, request.harFullfort, request.sluttdato)
+            is IkkeAktuellRequest -> ForslagFraTiltaksarrangor.IkkeAktuell(request.aarsak)
+            is DeltakelsesmengdeRequest -> ForslagFraTiltaksarrangor.Deltakelsesmengde(
+                request.deltakelsesprosent,
+                request.dagerPerUke,
+                request.gyldigFra,
+            )
+            is SluttdatoRequest -> ForslagFraTiltaksarrangor.Sluttdato(request.sluttdato)
+            is SluttarsakRequest -> ForslagFraTiltaksarrangor.Sluttarsak(request.aarsak)
+            is StartdatoRequest -> ForslagFraTiltaksarrangor.Startdato(request.startdato, request.sluttdato)
+            is FjernOppstartsdatoRequest -> ForslagFraTiltaksarrangor.FjernOppstartsdato
+            is EndreAvslutningRequest -> ForslagFraTiltaksarrangor.EndreAvslutning(
+                request.aarsak,
+                request.harDeltatt,
+                request.harFullfort,
+                request.sluttdato,
+            )
         }
 
-        val forslag = Forslag(
+        val forslag = ForslagFraTiltaksarrangor(
             id = UUID.randomUUID(),
             deltakerId = deltaker.id,
             opprettetAvArrangorAnsattId = ansatt.id,
             opprettet = LocalDateTime.now(),
             begrunnelse = request.begrunnelse,
             endring = endring,
-            status = Forslag.Status.VenterPaSvar,
+            status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
         )
 
         erstattVentendeForslagAvSammeType(forslag)
@@ -71,11 +80,11 @@ class ForslagService(
         return forslag
     }
 
-    private fun erstattVentendeForslagAvSammeType(forslag: Forslag) {
+    private fun erstattVentendeForslagAvSammeType(forslag: ForslagFraTiltaksarrangor) {
         val ventende = repository.getVentende(forslag) ?: return
 
         val erstattet = ventende.copy(
-            status = Forslag.Status.Erstattet(
+            status = ForslagFraTiltaksarrangor.Status.Erstattet(
                 erstattetMedForslagId = forslag.id,
                 erstattet = forslag.opprettet,
             ),
@@ -88,7 +97,9 @@ class ForslagService(
 
     fun get(id: UUID) = repository.get(id)
 
-    fun getAktiveForslag(deltakerId: UUID) = repository.getForDeltaker(deltakerId).filter { it.status is Forslag.Status.VenterPaSvar }
+    fun getAktiveForslag(deltakerId: UUID) = repository
+        .getForDeltaker(deltakerId)
+        .filter { it.status is ForslagFraTiltaksarrangor.Status.VenterPaSvar }
 
     fun delete(id: UUID) {
         val slettedeRader = repository.delete(id)
@@ -104,12 +115,12 @@ class ForslagService(
     ) {
         val opprinneligForslag = repository.get(id).getOrThrow()
 
-        require(opprinneligForslag.status is Forslag.Status.VenterPaSvar) {
+        require(opprinneligForslag.status is ForslagFraTiltaksarrangor.Status.VenterPaSvar) {
             "Kan ikke tilbakekalle forslag $id med status ${opprinneligForslag.status.javaClass.simpleName}"
         }
 
         val tilbakekaltForslag = opprinneligForslag.copy(
-            status = Forslag.Status.Tilbakekalt(
+            status = ForslagFraTiltaksarrangor.Status.Tilbakekalt(
                 tilbakekaltAvArrangorAnsattId = ansatt.id,
                 tilbakekalt = LocalDateTime.now(),
             ),
@@ -122,7 +133,7 @@ class ForslagService(
     }
 
     @Transactional
-    fun republiserForslag(forslag: Forslag) {
+    fun republiserForslag(forslag: ForslagFraTiltaksarrangor) {
         meldingProducer.produce(forslag)
     }
 }

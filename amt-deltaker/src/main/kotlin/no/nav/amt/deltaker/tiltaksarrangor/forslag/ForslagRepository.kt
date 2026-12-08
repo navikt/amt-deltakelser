@@ -3,7 +3,7 @@ package no.nav.amt.deltaker.tiltaksarrangor.forslag
 import kotliquery.Row
 import kotliquery.queryOf
 import no.nav.amt.deltaker.utils.prefixColumn
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.utils.database.Database
 import no.nav.amt.lib.utils.objectMapper
 import no.nav.amt.lib.utils.toPGObject
@@ -11,7 +11,7 @@ import tools.jackson.module.kotlin.readValue
 import java.util.UUID
 
 class ForslagRepository {
-    fun getForDeltaker(deltakerId: UUID): List<Forslag> {
+    fun getForDeltaker(deltakerId: UUID): List<ForslagFraTiltaksarrangor> {
         val sql =
             """
             SELECT 
@@ -36,7 +36,7 @@ class ForslagRepository {
         }
     }
 
-    fun getOrThrow(id: UUID): Forslag {
+    fun getOrThrow(id: UUID): ForslagFraTiltaksarrangor {
         val sql =
             """
             SELECT 
@@ -63,7 +63,7 @@ class ForslagRepository {
 
     /**
      * Setter inn forslaget. Ved ID-konflikt oppdateres raden bare hvis forslaget ikke har status
-     * [Forslag.Status.VenterPaSvar].
+     * [ForslagFraTiltaksarrangor.Status.VenterPaSvar].
      *
      * BFF-en genererer en ny UUID når et forslag opprettes. Et innkommende ventende forslag med en
      * ID som allerede finnes, behandles derfor som en duplikatlevering, ikke som en korrigering.
@@ -72,7 +72,7 @@ class ForslagRepository {
      * @return `true` hvis en rad ble satt inn eller oppdatert, ellers `false` hvis en ID-konflikt
      * gjorde at forslaget ble ignorert.
      */
-    fun upsert(forslag: Forslag): Boolean {
+    fun upsert(forslag: ForslagFraTiltaksarrangor): Boolean {
         val sql =
             """
             INSERT INTO forslag (
@@ -148,7 +148,7 @@ class ForslagRepository {
     companion object {
         private val col = prefixColumn("f")
 
-        fun rowMapper(row: Row): Forslag = Forslag(
+        fun rowMapper(row: Row): ForslagFraTiltaksarrangor = ForslagFraTiltaksarrangor(
             id = row.uuid(col("id")),
             deltakerId = row.uuid(col("deltaker_id")),
             opprettetAvArrangorAnsattId = row.uuid(col("arrangoransatt_id")),
