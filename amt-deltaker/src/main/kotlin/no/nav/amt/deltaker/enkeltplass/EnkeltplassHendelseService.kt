@@ -1,0 +1,99 @@
+package no.nav.amt.deltaker.enkeltplass
+
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.enkeltplasshendelse.EnkeltplassHendelseV1
+import no.nav.amt.deltaker.repository.DeltakerRepository
+import no.nav.amt.deltaker.repository.PrisinfoRepository
+import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo.TotrinnskontrollStatus
+import no.nav.amt.lib.utils.database.Database
+import org.slf4j.LoggerFactory
+import java.util.UUID
+
+/**
+ * Behandler prisinformasjonshendelser fra Mulighetsrommet.
+ * Oppdaterer status og ruter godkjenninger til godkjenningstjenesten.
+ *
+ * @param deltakerRepository Henter deltakeren som godkjent prisinformasjon tilhører.
+ * @param godkjenningService Håndterer manuelle godkjenninger og Arena-import med tilhørende sideeffekter.
+ */
+class EnkeltplassHendelseService(
+    private val deltakerRepository: DeltakerRepository,
+    private val godkjenningService: EnkeltplassGodkjenningService,
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    /**
+     * Oppdaterer status for ikke-godkjente hendelser.
+     * Når hendelsen er godkjent, delegeres lagring av pris og godkjenner til godkjenningstjenesten.
+     * Godkjenningshendelser krever at enkeltplassdeltakeren finnes for gjennomføringen.
+     *
+     * @param hendelse Status- eller godkjenningshendelsen som skal behandles.
+     * @throws NoSuchElementException hvis en godkjenningshendelse mangler enkeltplassdeltaker for gjennomføringen.
+     */
+    suspend fun behandleHendelse(hendelse: EnkeltplassHendelseV1) {
+        when (hendelse) {
+            is EnkeltplassHendelseV1.PrisinformasjonTilBehandling -> oppdaterStatus(
+                hendelse = hendelse,
+                prisinformasjonId = hendelse.payload.totrinnskontrollId,
+                status = TotrinnskontrollStatus.TIL_BEHANDLING,
+            )
+
+            is EnkeltplassHendelseV1.PrisinformasjonSattPaVent -> oppdaterStatus(
+                hendelse = hendelse,
+                prisinformasjonId = hendelse.payload.totrinnskontrollId,
+                status = TotrinnskontrollStatus.SATT_PA_VENT,
+            )
+
+            is EnkeltplassHendelseV1.PrisinformasjonReturnert -> oppdaterStatus(
+                hendelse = hendelse,
+                prisinformasjonId = hendelse.payload.totrinnskontrollId,
+                status = TotrinnskontrollStatus.RETURNERT,
+            )
+
+            is EnkeltplassHendelseV1.PrisinformasjonGodkjent,
+            is EnkeltplassHendelseV1.PrisinformasjonOpprettet,
+            -> godkjenningService.godkjennPrisinformasjon(
+                deltaker = deltakerRepository.getEnkeltplassdeltakerOrThrow(gjennomforingId = hendelse.gjennomforingId),
+                payload = hendelse,
+            )
+        }
+
+        log.info("Behandlet enkeltplasshendelse {} for gjennomføring {}", hendelse.hendelseId, hendelse.gjennomforingId)
+    }
+
+    /**
+     * Oppdaterer bare status i egen transaksjon. Ukjente pris-ID-er og godkjente priser endres ikke.
+     *
+     * @param hendelse Hendelsen med gjennomføringen som prisen skal tilhøre.
+     * @param prisinformasjonId Pris-ID-en fra totrinnskontrollen.
+     * @param status Ny behandlingsstatus, ikke GODKJENT.
+     * @throws IllegalArgumentException hvis en kjent pris tilhører en annen gjennomføring.
+     */
+    private fun oppdaterStatus(
+        hendelse: EnkeltplassHendelseV1,
+        prisinformasjonId: UUID,
+        status: TotrinnskontrollStatus,
+    ) {
+        Database.transaction {
+            val eksisterendePrisinfo = PrisinfoRepository.hentPrisinfo(prisinformasjonId = prisinformasjonId)
+            if (eksisterendePrisinfo == null) {
+                log.info(
+                    "Hopper over statushendelse {} for ukjent prisinfo {} på gjennomføring {} med status {}; pris lagres først ved godkjenning",
+                    hendelse.hendelseId,
+                    prisinformasjonId,
+                    hendelse.gjennomforingId,
+                    status,
+                )
+                return@transaction
+            }
+
+            require(eksisterendePrisinfo.gjennomforingId == hendelse.gjennomforingId) {
+                "Prisinformasjon $prisinformasjonId tilhører annen gjennomføring ${hendelse.gjennomforingId}"
+            }
+
+            PrisinfoRepository.oppdaterStatusSomIkkeErGodkjent(
+                prisinformasjonId = prisinformasjonId,
+                status = status,
+            )
+        }
+    }
+}

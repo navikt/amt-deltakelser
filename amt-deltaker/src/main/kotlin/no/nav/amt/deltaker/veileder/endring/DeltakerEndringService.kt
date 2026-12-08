@@ -14,6 +14,8 @@ import no.nav.amt.internapi.deltaker.request.EndringRequest
 import no.nav.amt.internapi.deltaker.request.EndringRequestMapper
 import no.nav.amt.internapi.deltaker.request.TilbakekaltPrisendringRequest
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
+import no.nav.amt.lib.models.deltaker.DeltakerEndring.Endring.EndrePrisinfo.Status
+import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengde
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengder
 import no.nav.amt.lib.models.person.NavAnsatt
@@ -22,6 +24,11 @@ import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 import java.util.UUID
 
+/*
+    Service for håndtering av faktiske iverksatte endringer på deltaker
+    (i motsetning til forslag som skal godkjennes før de trer i kraft, et forslag
+    kan godkjennes og blir da en DeltakerEndring)
+ */
 class DeltakerEndringService(
     private val deltakerEndringRepository: DeltakerEndringRepository,
     private val navAnsattRepository: NavAnsattRepository,
@@ -51,6 +58,7 @@ class DeltakerEndringService(
         endringRequest: EndringRequest,
         endringResultat: VellykketEndring,
         endretAvNavAnsatt: NavAnsatt,
+        prisinformasjonId: UUID? = null,
     ): DeltakerEndring {
         val navEnhet = navEnhetRepository.getOrThrow(endringRequest.endretAvEnhet)
 
@@ -64,7 +72,7 @@ class DeltakerEndringService(
             )
         }
 
-        val endring = hentEndringFraRequest(endringRequest, endringResultat.deltaker)
+        val endring = opprettModellFraRequest(endringRequest, endringResultat.deltaker, prisinformasjonId)
 
         val deltakerEndring = DeltakerEndring(
             id = UUID.randomUUID(),
@@ -78,6 +86,9 @@ class DeltakerEndringService(
 
         val behandletTidspunkt = if (endringResultat.erFremtidigEndring) null else LocalDateTime.now()
 
+        // Av en eller annen grunn så upserter vi også enkeltplass endringforslag til denne
+        // tabellen selv om den ellers bare skal omfatte faktiske, godkjente endringer eller
+        // endringer som ikke må godkjennes
         deltakerEndringRepository.upsert(
             deltakerEndring = deltakerEndring,
             behandletTidspunkt = behandletTidspunkt,
@@ -93,28 +104,39 @@ class DeltakerEndringService(
         return deltakerEndring
     }
 
-    fun hentEndringFraRequest(
+    fun opprettModellFraRequest(
         endringRequest: EndringRequest,
         deltaker: Deltaker,
+        prisinformasjonId: UUID? = null,
     ): DeltakerEndring.Endring {
         val opplaringKategoriseringValg = if (endringRequest is EndretOpplaringKategoriseringRequest) {
             OpplaringKategoriseringRepoAdapter.hentOpplaringKategoriseringValg(deltaker.gjennomforing.id)
         } else {
             null
         }
-        val prisinfo = if (endringRequest is TilbakekaltPrisendringRequest) {
-            endringRequest.prisinformasjonId?.let { PrisinfoRepoAdapter.hentPrisinfoById(it) }
-                ?: throw IllegalArgumentException("Fant ingen matchende prisinformasjon: ${endringRequest.prisinformasjonId}")
+        val prisinfoSomSkalTilbakekalles = if (endringRequest is TilbakekaltPrisendringRequest) {
+            prisinformasjonId?.let { PrisinfoRepoAdapter.hentPrisinfoById(it) }
+                ?: throw IllegalArgumentException("Fant ingen matchende prisinformasjon: $prisinformasjonId")
         } else {
             null
         }
 
-        return EndringRequestMapper.toEndring(
+        // Før vedtaket er fattet, inngår prisendringen i den opprinnelige godkjenningen av deltakelsen.
+        // Etter at vedtaket er fattet, må endringen godkjennes separat.
+        // Arena-deltakelser har ikke fattet vedtak, men skal behandles likt som de med fattet vedtak.
+        val prisinfoStatus = if (deltaker.vedtaksinformasjon?.fattet != null || deltaker.kilde == Kilde.ARENA) {
+            Status.SENDT_TIL_GODKJENNING
+        } else {
+            Status.ENDRET_DIREKTE
+        }
+
+        return EndringRequestMapper.toDeltakerEndring(
             request = endringRequest,
             tiltakstype = deltaker.gjennomforing.tiltakstype,
             opplaringKategoriseringValg = opplaringKategoriseringValg,
-            prisinfo = prisinfo,
-            vedtakFattet = deltaker.vedtaksinformasjon?.fattet,
+            prisinfoSomSkalTilbakekalles = prisinfoSomSkalTilbakekalles,
+            prisinfoStatus = prisinfoStatus,
+            prisinformasjonId = prisinformasjonId,
         )
     }
 

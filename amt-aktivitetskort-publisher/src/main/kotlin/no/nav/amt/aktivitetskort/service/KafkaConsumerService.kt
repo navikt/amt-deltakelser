@@ -19,6 +19,7 @@ import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.kafka.AmtGjennomforingPayload
 import no.nav.amt.lib.models.kafka.DeltakerKafkaPayload
 import no.nav.amt.lib.models.kafka.GjennomforingV2KafkaPayload.Companion.deltakerlisteTombstoneBlacklist
+import no.nav.amt.lib.spring.boot.client.exception.UpstreamServiceException
 import org.slf4j.LoggerFactory
 import org.springframework.dao.ConcurrencyFailureException
 import org.springframework.stereotype.Service
@@ -51,12 +52,18 @@ class KafkaConsumerService(
             log.info("Kan ikke lage aktivitetskort for deltaker ${deltakerPayload.id} med status ${deltakerPayload.status.type}")
             return
         }
-        val deltaker = amtDeltakerClient
-            .getDeltaker(deltakerPayload.id)
-            .let { Deltaker.fromDeltakerResponse(it) }
+        val deltakerResponse = try {
+            amtDeltakerClient.getDeltaker(deltakerPayload.id)
+        } catch (e: UpstreamServiceException) {
+            if (e.statusCode != 404) throw e
+            log.info("Ignorerer oppdatering for deltaker $id som ikke finnes i amt-deltaker. Avventer tombstone.")
+            return
+        }
+
+        val deltaker = Deltaker.fromDeltakerResponse(deltakerResponse)
         val deltakerDbo = deltakerPayload.toDbo()
-        val buyPassEqualityCheck = deltaker.gjennomforing.tiltakstype.erOpplaeringstiltak && deltaker.kilde == Kilde.KOMET
-        if (!deltakerRepository.skalOppdatere(deltakerDbo, offset, buyPassEqualityCheck)) {
+        val bypassEqualityCheck = deltaker.gjennomforing.tiltakstype.erOpplaeringstiltak && deltaker.kilde == Kilde.KOMET
+        if (!deltakerRepository.skalOppdatere(deltakerDbo, offset, bypassEqualityCheck)) {
             log.info("Ny hendelse for deltaker ${deltaker.id}: Ingen endring")
             log.info("Konsumerte melding med deltaker $id, offset $offset")
             return
@@ -68,7 +75,7 @@ class KafkaConsumerService(
             val deltakerUpsertResult = deltakerRepository.upsert(
                 deltaker = deltakerDbo,
                 offset = offset,
-                buyPassEqualityCheck = buyPassEqualityCheck,
+                bypassEqualityCheck = bypassEqualityCheck,
             )
             if (deltakerUpsertResult !is RepositoryResult.NoChange) {
                 val gjeldendeMelding = aktivitetskortService.getSisteMeldingForDeltaker(deltaker.id)

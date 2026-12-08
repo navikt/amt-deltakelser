@@ -1,14 +1,18 @@
 package no.nav.amt.lib.models.arrangor.melding
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo
+import com.fasterxml.jackson.annotation.JsonTypeName
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
 /*
-    Datastruktur for arrangor-melding-v1 topic
+    Forslag er en datastruktur for å støtte at tiltaksarrangør kan foreslå endringer som må
+    godkjennes av nav veileder for å tre i kraft.
+    Datastrukturen brukes i arrangor-melding-v1 topic og lagres i json format i amt-deltaker databasen
  */
-data class Forslag(
+@JsonTypeName("Forslag")
+data class ForslagFraTiltaksarrangor(
     override val id: UUID,
     override val deltakerId: UUID,
     override val opprettetAvArrangorAnsattId: UUID,

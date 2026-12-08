@@ -1,4 +1,4 @@
-package no.nav.amt.deltaker.enkeltplass.kafka
+package no.nav.amt.deltaker.enkeltplass.kafka.payload.gjennomforingrequest
 
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain

@@ -21,7 +21,7 @@ import no.nav.amt.deltaker.utils.data.TestData.lagVurdering
 import no.nav.amt.deltaker.utils.data.TestRepository
 import no.nav.amt.internapi.tiltakskoordinator.HandlingFilterValg
 import no.nav.amt.internapi.tiltakskoordinator.request.TiltaksKoordinatorDeltakerlisteRequest
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
@@ -235,8 +235,8 @@ class TiltakskoordinatorViewRepositoryTest {
             forslagRepository.upsert(
                 lagForslag(
                     deltakerId = deltaker.id,
-                    status = Forslag.Status.Godkjent(
-                        godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+                    status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                        godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                         godkjent = LocalDateTime.now(),
                     ),
                 ),
@@ -372,8 +372,8 @@ class TiltakskoordinatorViewRepositoryTest {
             )
             TestRepository.insert(deltaker)
 
-            forslagRepository.upsert(lagForslag(deltakerId = deltaker.id, status = Forslag.Status.VenterPaSvar))
-            forslagRepository.upsert(lagForslag(deltakerId = deltaker.id, status = Forslag.Status.VenterPaSvar))
+            forslagRepository.upsert(lagForslag(deltakerId = deltaker.id, status = ForslagFraTiltaksarrangor.Status.VenterPaSvar))
+            forslagRepository.upsert(lagForslag(deltakerId = deltaker.id, status = ForslagFraTiltaksarrangor.Status.VenterPaSvar))
 
             val result = viewRepository.getDeltakereCountPerStatus(
                 TiltaksKoordinatorDeltakerlisteRequest(
@@ -409,7 +409,7 @@ class TiltakskoordinatorViewRepositoryTest {
                     hendelse = UlestHendelseType.InnbyggerGodkjennUtkast,
                 ),
             )
-            forslagRepository.upsert(lagForslag(deltakerId = deltaker2.id, status = Forslag.Status.VenterPaSvar))
+            forslagRepository.upsert(lagForslag(deltakerId = deltaker2.id, status = ForslagFraTiltaksarrangor.Status.VenterPaSvar))
 
             val result = viewRepository.getDeltakereCountPerStatus(
                 TiltaksKoordinatorDeltakerlisteRequest(
@@ -579,7 +579,7 @@ class TiltakskoordinatorViewRepositoryTest {
             val deltaker = lagDeltaker(gjennomforing = deltakerliste, status = lagDeltakerStatus(DeltakerStatus.Type.DELTAR))
             TestRepository.insert(deltaker)
 
-            forslagRepository.upsert(lagForslag(deltakerId = deltaker.id, status = Forslag.Status.VenterPaSvar))
+            forslagRepository.upsert(lagForslag(deltakerId = deltaker.id, status = ForslagFraTiltaksarrangor.Status.VenterPaSvar))
             vurderingRepository.upsert(
                 lagVurdering(
                     deltakerId = deltaker.id,
@@ -828,7 +828,7 @@ class TiltakskoordinatorViewRepositoryTest {
                 val deltakerliste = lagDeltakerliste()
                 val deltaker = lagDeltaker(gjennomforing = deltakerliste, status = lagDeltakerStatus(DeltakerStatus.Type.DELTAR))
                 TestRepository.insert(deltaker)
-                forslagRepository.upsert(lagForslag(deltakerId = deltaker.id, status = Forslag.Status.VenterPaSvar))
+                forslagRepository.upsert(lagForslag(deltakerId = deltaker.id, status = ForslagFraTiltaksarrangor.Status.VenterPaSvar))
 
                 val result = getDeltakereMedBerikelse(deltakerliste.id).single()
 
@@ -843,8 +843,8 @@ class TiltakskoordinatorViewRepositoryTest {
                 forslagRepository.upsert(
                     lagForslag(
                         deltakerId = deltaker.id,
-                        status = Forslag.Status.Godkjent(
-                            godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+                        status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                            godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                             godkjent = LocalDateTime.now(),
                         ),
                     ),

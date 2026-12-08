@@ -20,12 +20,17 @@ import no.nav.amt.aktivitetskort.domain.AktivitetStatus
 import no.nav.amt.aktivitetskort.domain.Deltaker
 import no.nav.amt.aktivitetskort.domain.DeltakerStatusModel
 import no.nav.amt.aktivitetskort.domain.Tiltak
+import no.nav.amt.aktivitetskort.kafka.consumer.DELTAKER_TOPIC
+import no.nav.amt.aktivitetskort.kafka.consumer.KafkaConsumer
 import no.nav.amt.aktivitetskort.repositories.ArrangorRepository
 import no.nav.amt.aktivitetskort.repositories.DeltakerRepository
 import no.nav.amt.aktivitetskort.repositories.DeltakerlisteRepository
 import no.nav.amt.aktivitetskort.utils.RepositoryResult
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
+import no.nav.amt.lib.spring.boot.client.exception.RetryableUpstreamServiceException
+import no.nav.amt.lib.spring.boot.client.exception.UpstreamServiceException
+import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -34,9 +39,11 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.json.JsonTest
 import org.springframework.dao.ConcurrencyFailureException
+import org.springframework.kafka.support.Acknowledgment
 import org.springframework.transaction.TransactionStatus
 import org.springframework.transaction.support.SimpleTransactionStatus
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.web.client.RestClientException
 import tools.jackson.databind.ObjectMapper
 import java.time.LocalDateTime
 import java.util.UUID
@@ -102,6 +109,74 @@ class KafkaConsumerServiceTest(
 
     @Nested
     inner class DeltakerHendelse {
+        @Test
+        fun `404 fra amt-deltaker ignorerer oppdateringen uten å endre lokale data`() {
+            // Arrange
+            every { amtDeltakerClient.getDeltaker(ctx.deltaker.id) } throws UpstreamServiceException(
+                serviceName = "amt-deltaker",
+                operation = "hente deltaker",
+                statusCode = 404,
+                cause = RestClientException("Not Found"),
+            )
+
+            // Act
+            kafkaConsumerService.handleDeltaker(ctx.deltaker.id, ctx.deltaker.toDto(), offset)
+
+            // Assert
+            verify(exactly = 1) { amtDeltakerClient.getDeltaker(ctx.deltaker.id) }
+            verify(exactly = 0) { deltakerRepository.skalOppdatere(any(), any(), any()) }
+            verify(exactly = 0) { deltakerRepository.upsert(any(), any(), any()) }
+            verify(exactly = 0) { deltakerRepository.delete(any()) }
+            verify(exactly = 0) { aktivitetskortService.forberedMelding(any()) }
+            verify(exactly = 0) { aktivitetskortService.lagreAktivitetskort(any()) }
+            verify(exactly = 0) { transactionTemplate.executeWithoutResult(any()) }
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = [204, 400, 401, 403, 429, 500, 503])
+        fun `andre API-feil kastes videre uten å endre lokale data`(statusCode: Int) {
+            // Arrange
+            val feil = if (statusCode == 429 || statusCode >= 500) {
+                RetryableUpstreamServiceException("amt-deltaker", "hente deltaker", statusCode, RestClientException("API-feil"))
+            } else {
+                UpstreamServiceException("amt-deltaker", "hente deltaker", statusCode, RestClientException("API-feil"))
+            }
+            every { amtDeltakerClient.getDeltaker(ctx.deltaker.id) } throws feil
+
+            // Act
+            val kastetFeil = shouldThrow<UpstreamServiceException> {
+                kafkaConsumerService.handleDeltaker(ctx.deltaker.id, ctx.deltaker.toDto(), offset)
+            }
+
+            // Assert
+            kastetFeil shouldBe feil
+            verify(exactly = 0) { deltakerRepository.upsert(any(), any(), any()) }
+            verify(exactly = 0) { aktivitetskortService.forberedMelding(any()) }
+            verify(exactly = 0) { transactionTemplate.executeWithoutResult(any()) }
+        }
+
+        @Test
+        fun `nettverksfeil uten statuskode kastes videre`() {
+            // Arrange
+            val feil = RetryableUpstreamServiceException(
+                serviceName = "amt-deltaker",
+                operation = "hente deltaker",
+                statusCode = null,
+                cause = RestClientException("Nettverksfeil"),
+            )
+            every { amtDeltakerClient.getDeltaker(ctx.deltaker.id) } throws feil
+
+            // Act
+            val kastetFeil = shouldThrow<RetryableUpstreamServiceException> {
+                kafkaConsumerService.handleDeltaker(ctx.deltaker.id, ctx.deltaker.toDto(), offset)
+            }
+
+            // Assert
+            kastetFeil shouldBe feil
+            verify(exactly = 0) { deltakerRepository.upsert(any(), any(), any()) }
+            verify(exactly = 0) { transactionTemplate.executeWithoutResult(any()) }
+        }
+
         @Test
         fun `deltaker modifisert - publiser melding`() {
             // Arrange
@@ -277,6 +352,51 @@ class KafkaConsumerServiceTest(
 
             verify(exactly = 0) { transactionTemplate.executeWithoutResult(any()) }
             verify(exactly = 0) { deltakerRepository.upsert(any(), any(), any()) }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `listen - oppdatering med 404 kvitteres før etterfølgende tombstone behandles`(harLokalDeltaker: Boolean) {
+        // Arrange
+        val consumer = KafkaConsumer(kafkaConsumerService, mockk(), objectMapper)
+        val ack = mockk<Acknowledgment>(relaxUnitFun = true)
+        val deltakerId = ctx.deltaker.id
+        every { amtDeltakerClient.getDeltaker(deltakerId) } throws UpstreamServiceException(
+            serviceName = "amt-deltaker",
+            operation = "hente deltaker",
+            statusCode = 404,
+            cause = RestClientException("Not Found"),
+        )
+        every { deltakerRepository.get(deltakerId) } returns if (harLokalDeltaker) ctx.deltaker else null
+        every { aktivitetskortService.getSisteMeldingForDeltaker(deltakerId) } returns ctx.melding
+        justRun { aktivitetskortService.oppdaterAktivitetskortForSlettetDeltaker(ctx.deltaker, ctx.melding) }
+        val oppdatering = ConsumerRecord(
+            DELTAKER_TOPIC,
+            0,
+            offset,
+            deltakerId.toString(),
+            objectMapper.writeValueAsString(ctx.deltaker.toDto()),
+        )
+        val tombstone = ConsumerRecord<String, String>(DELTAKER_TOPIC, 0, offset + 1, deltakerId.toString(), null)
+
+        // Act
+        consumer.listen(oppdatering, ack)
+        consumer.listen(tombstone, ack)
+
+        // Assert
+        verify(exactly = 2) { ack.acknowledge() }
+        verify(exactly = 1) { amtDeltakerClient.getDeltaker(deltakerId) }
+        verify(exactly = 0) { deltakerRepository.upsert(any(), any(), any()) }
+        verify(exactly = 0) { aktivitetskortService.forberedMelding(any()) }
+        verify(exactly = if (harLokalDeltaker) 1 else 0) {
+            aktivitetskortService.oppdaterAktivitetskortForSlettetDeltaker(ctx.deltaker, ctx.melding)
+        }
+        verifyOrder {
+            amtDeltakerClient.getDeltaker(deltakerId)
+            ack.acknowledge()
+            deltakerRepository.get(deltakerId)
+            ack.acknowledge()
         }
     }
 

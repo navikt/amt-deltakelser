@@ -17,7 +17,7 @@ import no.nav.amt.internapi.journalforing.pdf.Forskriftskapittel
 import no.nav.amt.internapi.journalforing.pdf.ForslagDto
 import no.nav.amt.internapi.journalforing.pdf.InnholdPdfDto
 import no.nav.amt.lib.models.arrangor.melding.EndringAarsak
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.Innhold
@@ -382,16 +382,16 @@ private fun dagerPerUkeTekst(dagerPerUke: Int?): String? {
 }
 
 private fun endringFraForslagToForslagDto(
-    endring: Forslag.Endring,
+    endring: ForslagFraTiltaksarrangor.Endring,
     begrunnelseFraArrangor: String?,
     erEnkeltplass: Boolean?,
 ): ForslagDto = when (endring) {
-    is Forslag.ForlengDeltakelse -> ForslagDto.ForlengDeltakelse(
+    is ForslagFraTiltaksarrangor.ForlengDeltakelse -> ForslagDto.ForlengDeltakelse(
         sluttdato = endring.sluttdato,
         begrunnelseFraArrangor = begrunnelseFraArrangor,
     )
 
-    is Forslag.AvsluttDeltakelse -> ForslagDto.AvsluttDeltakelse(
+    is ForslagFraTiltaksarrangor.AvsluttDeltakelse -> ForslagDto.AvsluttDeltakelse(
         aarsak = endring.aarsak?.visningsnavn(),
         sluttdato = endring.sluttdato,
         harDeltatt = endring.harDeltatt?.let { if (it) "Ja" else "Nei" },
@@ -399,7 +399,7 @@ private fun endringFraForslagToForslagDto(
         begrunnelseFraArrangor = begrunnelseFraArrangor,
     )
 
-    is Forslag.Deltakelsesmengde -> ForslagDto.EndreDeltakelsesmengde(
+    is ForslagFraTiltaksarrangor.Deltakelsesmengde -> ForslagDto.EndreDeltakelsesmengde(
         deltakelsesmengdeTekst = deltakelsesmengdeTekst(
             deltakelsesprosent = endring.deltakelsesprosent,
             dagerPerUke = endring.dagerPerUke,
@@ -408,17 +408,17 @@ private fun endringFraForslagToForslagDto(
         begrunnelseFraArrangor = begrunnelseFraArrangor,
     )
 
-    is Forslag.IkkeAktuell -> ForslagDto.IkkeAktuell(
+    is ForslagFraTiltaksarrangor.IkkeAktuell -> ForslagDto.IkkeAktuell(
         aarsak = endring.aarsak.visningsnavn(),
         begrunnelseFraArrangor = begrunnelseFraArrangor,
     )
 
-    is Forslag.Sluttdato -> ForslagDto.EndreSluttdato(
+    is ForslagFraTiltaksarrangor.Sluttdato -> ForslagDto.EndreSluttdato(
         sluttdato = endring.sluttdato,
         begrunnelseFraArrangor = begrunnelseFraArrangor,
     )
 
-    is Forslag.Startdato -> if (endring.sluttdato != null) {
+    is ForslagFraTiltaksarrangor.Startdato -> if (endring.sluttdato != null) {
         ForslagDto.EndreStartdatoOgVarighet(
             startdato = endring.startdato,
             sluttdato = endring.sluttdato!!,
@@ -431,11 +431,11 @@ private fun endringFraForslagToForslagDto(
         )
     }
 
-    is Forslag.FjernOppstartsdato -> ForslagDto.FjernOppstartsdato(
+    is ForslagFraTiltaksarrangor.FjernOppstartsdato -> ForslagDto.FjernOppstartsdato(
         begrunnelseFraArrangor = begrunnelseFraArrangor,
     )
 
-    is Forslag.EndreAvslutning ->
+    is ForslagFraTiltaksarrangor.EndreAvslutning ->
         ForslagDto.EndreAvslutning(
             aarsak = endring.aarsak?.visningsnavn(),
             harDeltatt = endring.harDeltatt?.let { if (it) "Ja" else "Nei" },
@@ -447,7 +447,7 @@ private fun endringFraForslagToForslagDto(
             begrunnelseFraArrangor = begrunnelseFraArrangor,
         )
 
-    is Forslag.Sluttarsak -> throw IllegalArgumentException("Skal ikke opprette endringsvedtak ved endring av sluttårsak")
+    is ForslagFraTiltaksarrangor.Sluttarsak -> throw IllegalArgumentException("Skal ikke opprette endringsvedtak ved endring av sluttårsak")
 }
 
 private fun EndringAarsak.visningsnavn(): String {

@@ -71,7 +71,7 @@ sealed interface DeltakerHistorikk {
     }
 
     data class Forslag(
-        val forslag: no.nav.amt.lib.models.arrangor.melding.Forslag,
+        val forslag: no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor,
     ) : DeltakerHistorikk {
         override val sistEndret = forslag.sistEndret
 

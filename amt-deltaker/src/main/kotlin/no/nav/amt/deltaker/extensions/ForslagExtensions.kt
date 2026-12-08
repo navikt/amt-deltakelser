@@ -1,14 +1,14 @@
 package no.nav.amt.deltaker.extensions
 
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 
-fun Forslag.skalInkluderesIHistorikk() = when (this.status) {
-    is Forslag.Status.Avvist,
-    is Forslag.Status.Erstattet,
-    is Forslag.Status.Tilbakekalt,
+fun ForslagFraTiltaksarrangor.skalInkluderesIHistorikk() = when (this.status) {
+    is ForslagFraTiltaksarrangor.Status.Avvist,
+    is ForslagFraTiltaksarrangor.Status.Erstattet,
+    is ForslagFraTiltaksarrangor.Status.Tilbakekalt,
     -> true
 
-    is Forslag.Status.Godkjent,
-    Forslag.Status.VenterPaSvar,
+    is ForslagFraTiltaksarrangor.Status.Godkjent,
+    ForslagFraTiltaksarrangor.Status.VenterPaSvar,
     -> false
 }

@@ -1,7 +1,7 @@
 package no.nav.amt.lib.models.deltaker
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -10,9 +10,9 @@ import java.util.UUID
     Dette objektet representerer en endring på deltaker
     Det brukes til å populere deltakerhistorikk(sammen med EndringFraArrangor), og
     som intern domenemodell i amt-deltaker-bff (blant annet)
+
     https://www.figma.com/board/AIPGnJY7UEFfADbShTPBWh/Domenemodell-Endringer?node-id=0-1&p=f&t=QDpzR8FzLQuPDWiY-0
-    OBS! Deltakerhistorikk lagres som json i amt-deltaker-bff db så nye felter her må være optional
-    Endring lagres i amt-deltaker deltaker_endring.endring som json
+    OBS! Endring lagres i amt-deltaker deltaker_endring.endring som json så nye felter her må være optional
  */
 data class DeltakerEndring(
     val id: UUID,
@@ -21,7 +21,7 @@ data class DeltakerEndring(
     val endretAv: UUID,
     val endretAvEnhet: UUID,
     val endret: LocalDateTime,
-    val forslag: Forslag?,
+    val forslag: ForslagFraTiltaksarrangor?,
 ) {
     data class Aarsak(
         val type: Type,
@@ -49,6 +49,8 @@ data class DeltakerEndring(
             val bakgrunnsinformasjon: String?,
         ) : Endring
 
+        // Dette er ikke en faktisk Endring etter samme definisjon som de andre
+        // endringene i denne klassen. Det kan være enten en endring som er godkjent, tilbakekalt eller ventende
         data class EndrePrisinfo(
             val prisinfo: PrisinformasjonDto,
             val begrunnelse: String?, // påkrevd i frontend, men følger samme mønster som øvrige endringer

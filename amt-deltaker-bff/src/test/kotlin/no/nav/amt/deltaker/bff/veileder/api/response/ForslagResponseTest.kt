@@ -6,8 +6,8 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import no.nav.amt.deltaker.bff.utils.TestData.lagForslag
 import no.nav.amt.internapi.deltaker.response.ForslagEndringResponse
 import no.nav.amt.internapi.deltaker.response.ForslagResponseStatus
-import no.nav.amt.lib.models.arrangor.melding.Forslag
 import no.nav.amt.lib.models.arrangor.melding.ForslagDecorator
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.testing.utils.TestData.lagNavAnsatt
 import no.nav.amt.lib.testing.utils.TestData.lagNavEnhet
 import org.junit.jupiter.api.Nested
@@ -19,8 +19,8 @@ class ForslagResponseTest {
     private val navAnsatt = lagNavAnsatt(navEnhetId = navEnhet.id)
 
     private val forslag = lagForslag(
-        status = Forslag.Status.Avvist(
-            avvistAv = Forslag.NavAnsatt(
+        status = ForslagFraTiltaksarrangor.Status.Avvist(
+            avvistAv = ForslagFraTiltaksarrangor.NavAnsatt(
                 id = navAnsatt.id,
                 enhetId = navEnhet.id,
             ),
@@ -89,7 +89,7 @@ class ForslagResponseTest {
 
     private fun assertForslagResponse(
         response: ForslagResponse,
-        forslag: Forslag,
+        forslag: ForslagFraTiltaksarrangor,
     ) {
         assertSoftly(response) {
             id shouldBe forslag.id

@@ -1,4 +1,4 @@
-package no.nav.amt.deltaker.kafka.payload
+package no.nav.amt.deltaker.enkeltplass.kafka.payload.deltaker
 
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.model.Gjennomforing
