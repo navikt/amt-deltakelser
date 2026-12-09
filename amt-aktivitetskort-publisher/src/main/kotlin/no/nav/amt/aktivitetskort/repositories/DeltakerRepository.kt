@@ -63,45 +63,27 @@ class DeltakerRepository(
         offset: Long,
         bypassEqualityCheck: Boolean = false,
     ): RepositoryResult<DeltakerDbo> {
-        val oldDeltaker = getDeltakerMedOffset(deltaker.id)
-        if (!skalOppdatere(deltaker, offset, bypassEqualityCheck, oldDeltaker)) {
-            return RepositoryResult.NoChange()
-        }
-
-        return lagre(deltaker, offset, oldDeltaker)
-    }
-
-    fun skalOppdatere(
-        deltaker: DeltakerDbo,
-        offset: Long,
-        bypassEqualityCheck: Boolean = false,
-    ): Boolean = skalOppdatere(deltaker, offset, bypassEqualityCheck, getDeltakerMedOffset(deltaker.id))
-
-    private fun skalOppdatere(
-        deltaker: DeltakerDbo,
-        offset: Long,
-        bypassEqualityCheck: Boolean,
-        oldDeltaker: DeltakerMedOffset?,
-    ): Boolean {
         // fix for å reversere endring 26.11.2025 hvor gyldigFra ble lagt til
         fun DeltakerDbo.isEqualTo(other: DeltakerDbo?): Boolean =
             this.copy(status = status.copy(gyldigFra = null)) == other?.copy(status = other.status.copy(gyldigFra = null))
 
+        val oldDeltaker = getDeltakerMedOffset(deltaker.id)
+
         // Hvorfor denne sjekken?
         if (oldDeltaker != null && oldDeltaker.offset > offset) {
             log.info("Har lagret melding med offset ${oldDeltaker.offset} for deltaker ${deltaker.id}, ignorerer offset $offset")
-            return false
+            return RepositoryResult.NoChange()
         }
 
         if (oldDeltaker == null && deltaker.status.type == DeltakerStatus.Type.FEILREGISTRERT) {
-            return false
+            return RepositoryResult.NoChange()
         }
 
         if (deltaker.isEqualTo(oldDeltaker?.deltaker) &&
             !unleashToggle.skalOppdatereUendredeAktivitetskort() &&
             !bypassEqualityCheck
         ) {
-            return false
+            return RepositoryResult.NoChange()
         }
 
         if (deltaker.status.type in avsluttendeStatuser &&
@@ -109,16 +91,9 @@ class DeltakerRepository(
             !skalKorrigereTidligereDeltaker(oldDeltaker?.deltaker)
         ) {
             log.info("Ignorerer deltaker som er avsluttet før aktivitetsplanen ble lansert, id ${deltaker.id}")
-            return false
+            return RepositoryResult.NoChange()
         }
-        return true
-    }
 
-    private fun lagre(
-        deltaker: DeltakerDbo,
-        offset: Long,
-        oldDeltaker: DeltakerMedOffset?,
-    ): RepositoryResult<DeltakerDbo> {
         val sql =
             """
             insert into deltaker(
