@@ -65,16 +65,13 @@ class AktivitetskortService(
         .getByDeltakerId(deltakerId)
         .maxByOrNull { it.createdAt }
 
-    fun lagAktivitetskort(deltaker: Deltaker): Aktivitetskort? = tryOpprettMelding(deltaker.id) { opprettMelding(deltaker) }?.aktivitetskort
+    fun lagAktivitetskort(deltaker: Deltaker): Aktivitetskort? = tryOpprettMelding(deltaker)?.aktivitetskort
 
     fun lagAktivitetskort(deltakerId: UUID): Aktivitetskort? = amtDeltakerClient
         .getDeltaker(deltakerId)
         .let { deltakerResponse ->
-            lagAktivitetskort(Deltaker.fromDeltakerResponse(deltakerResponse))
+            tryOpprettMelding(Deltaker.fromDeltakerResponse(deltakerResponse))?.aktivitetskort
         }
-
-    fun lagreAktivitetskort(forberedtMelding: ForberedtMelding): Aktivitetskort? =
-        tryOpprettMelding(forberedtMelding.deltakerId) { lagreOgPubliser(forberedtMelding) }?.aktivitetskort
 
     /**
      * Avbryter aktivitetskortet for en slettet deltaker, publiserer endringen og sletter den lokale deltakeren.
@@ -185,26 +182,27 @@ class AktivitetskortService(
     ) {
         val deltakerResponse = amtDeltakerClient.getDeltaker(deltakerId)
 
-        tryOpprettMelding(deltakerId) {
-            opprettMelding(
-                deltaker = Deltaker.fromDeltakerResponse(deltakerResponse),
-                meldingId = meldingId,
-            )
-        }
+        tryOpprettMelding(
+            deltaker = Deltaker.fromDeltakerResponse(deltakerResponse),
+            meldingId = meldingId,
+        )
     }
 
     private fun tryOpprettMelding(
-        deltakerId: UUID,
-        opprett: () -> Melding,
+        deltaker: Deltaker,
+        meldingId: UUID? = null,
     ): Melding? {
         try {
-            return opprett()
+            return opprettMelding(
+                deltaker = deltaker,
+                meldingId = meldingId,
+            )
         } catch (e: IngenOppfolgingsperiodeException) {
-            log.warn("Kan ikke opprette aktivitetskort for deltaker $deltakerId uten oppfølgingsperiode", e)
+            log.warn("Kan ikke opprette aktivitetskort for deltaker ${deltaker.id} uten oppfølgingsperiode", e)
         } catch (e: HistoriskArenaDeltakerException) {
-            log.error("Kan ikke opprette aktivitetskort for historisk arena deltaker $deltakerId", e)
+            log.error("Kan ikke opprette aktivitetskort for historisk arena deltaker ${deltaker.id}", e)
         } catch (e: FeilOppfolgingsperiodeException) {
-            log.info("Kan ikke opprette aktivitetskort for deltaker $deltakerId", e)
+            log.info("Kan ikke opprette aktivitetskort for deltaker ${deltaker.id}", e)
         }
         return null
     }
@@ -212,18 +210,10 @@ class AktivitetskortService(
     fun opprettMelding(
         deltaker: Deltaker,
         meldingId: UUID? = null,
-    ): Melding = lagreOgPubliser(forberedMelding(deltaker, meldingId))
-
-    fun forberedMelding(
-        deltaker: Deltaker,
-        meldingId: UUID? = null,
-    ): ForberedtMelding {
+    ): Melding {
         val oppfolgingsperiode = veilarboppfolgingClient.hentOppfolgingperiode(deltaker.personident)
-            ?: return ForberedtMelding.Avvist(
-                deltakerId = deltaker.id,
-                feil = IngenOppfolgingsperiodeException(
-                    "Kan ikke opprette aktivitetskort på deltaker ${deltaker.id} som ikke er under oppfølging",
-                ),
+            ?: throw IngenOppfolgingsperiodeException(
+                "Kan ikke opprette aktivitetskort på deltaker ${deltaker.id} som ikke er under oppfølging",
             )
 
         val nyesteAktivitetskortForDeltaker = getSisteMeldingForDeltaker(deltaker.id)
@@ -233,25 +223,19 @@ class AktivitetskortService(
             deltaker.status.type in avsluttendeStatuser &&
             deltaker.status.gyldigFra?.isBefore(oppfolgingsperiode.startDato) == true
         ) {
-            return ForberedtMelding.Avvist(
-                deltakerId = deltaker.id,
-                feil = FeilOppfolgingsperiodeException(
-                    "Lager ikke aktivitetskort for ukjent arenadeltaker i oppfølgingsperiode: ${oppfolgingsperiode.id}" +
-                        "deltaker ${deltaker.id} er avsluttet ${deltaker.status.gyldigFra} " +
-                        "før nåværende oppfølgingsperiode startet ${oppfolgingsperiode.startDato}",
-                ),
-                oppfolgingsperiode = oppfolgingsperiode,
+            oppfolgingsperiodeRepository.upsert(oppfolgingsperiode)
+
+            throw FeilOppfolgingsperiodeException(
+                "Lager ikke aktivitetskort for ukjent arenadeltaker i oppfølgingsperiode: ${oppfolgingsperiode.id}" +
+                    "deltaker ${deltaker.id} er avsluttet ${deltaker.status.gyldigFra} " +
+                    "før nåværende oppfølgingsperiode startet ${oppfolgingsperiode.startDato}",
             )
         }
 
-        val aktivitetskortId = try {
-            meldingId ?: getAktivitetskortId(
-                deltaker = deltaker,
-                oppfolgingsperiode = oppfolgingsperiode,
-            )
-        } catch (e: HistoriskArenaDeltakerException) {
-            return ForberedtMelding.Avvist(deltakerId = deltaker.id, feil = e)
-        }
+        val aktivitetskortId = meldingId ?: getAktivitetskortId(
+            deltaker = deltaker,
+            oppfolgingsperiode = oppfolgingsperiode,
+        )
 
         val aktivitetskort = lagAktivitetskort(
             id = aktivitetskortId,
@@ -267,46 +251,14 @@ class AktivitetskortService(
             oppfolgingperiode = oppfolgingsperiode.id,
         )
 
-        return ForberedtMelding.Klar(melding, oppfolgingsperiode)
-    }
-
-    private fun lagreOgPubliser(forberedtMelding: ForberedtMelding): Melding {
-        when (forberedtMelding) {
-            is ForberedtMelding.Avvist -> {
-                forberedtMelding.oppfolgingsperiode?.let { oppfolgingsperiodeRepository.upsert(it) }
-                throw forberedtMelding.feil
-            }
-
-            is ForberedtMelding.Klar -> {
-                transactionTemplate.executeWithoutResult {
-                    oppfolgingsperiodeRepository.upsert(forberedtMelding.oppfolgingsperiode)
-                    meldingRepository.upsert(forberedtMelding.melding)
-                    aktivitetskortProducer.send(forberedtMelding.melding.aktivitetskort)
-                }
-
-                log.info(
-                    "Opprettet nytt aktivitetskort: ${forberedtMelding.melding.aktivitetskort.id} for deltaker: ${forberedtMelding.deltakerId}",
-                )
-                return forberedtMelding.melding
-            }
-        }
-    }
-
-    sealed interface ForberedtMelding {
-        val deltakerId: UUID
-
-        data class Klar(
-            val melding: Melding,
-            val oppfolgingsperiode: Oppfolgingsperiode,
-        ) : ForberedtMelding {
-            override val deltakerId: UUID get() = melding.deltakerId
+        transactionTemplate.executeWithoutResult {
+            oppfolgingsperiodeRepository.upsert(oppfolgingsperiode)
+            meldingRepository.upsert(melding)
+            aktivitetskortProducer.send(melding.aktivitetskort)
         }
 
-        data class Avvist(
-            override val deltakerId: UUID,
-            val feil: RuntimeException,
-            val oppfolgingsperiode: Oppfolgingsperiode? = null,
-        ) : ForberedtMelding
+        log.info("Opprettet nytt aktivitetskort: ${melding.aktivitetskort.id} for deltaker: ${deltaker.id}")
+        return melding
     }
 
     fun opprettMelding(
