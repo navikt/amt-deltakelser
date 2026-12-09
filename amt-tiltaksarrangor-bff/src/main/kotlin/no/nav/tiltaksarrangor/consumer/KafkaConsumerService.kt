@@ -331,8 +331,9 @@ class KafkaConsumerService(
     private fun hentLagretNavEnhetNavn(id: UUID): String =
         checkNotNull(navEnhetService.hentEnhet(id)) { "Nav-enhet $id er ikke forberedt" }.navn
 
-    private fun hentLagretNavAnsattNavn(id: UUID): String =
-        checkNotNull(navAnsattRepository.get(id)) { "Nav-ansatt $id er ikke forberedt" }.navn
+    private fun hentLagretNavAnsattNavn(id: UUID): String = checkNotNull(navAnsattRepository.get(id)) {
+        "Fant ikke Nav-ansatt $id"
+    }.navn
 
     fun lagreNavAnsatt(navAnsatt: NavAnsatt) {
         navAnsattRepository.upsert(navAnsatt)
