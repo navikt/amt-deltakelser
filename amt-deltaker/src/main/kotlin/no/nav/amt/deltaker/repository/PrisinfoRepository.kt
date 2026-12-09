@@ -2,7 +2,6 @@ package no.nav.amt.deltaker.repository
 
 import kotliquery.Row
 import kotliquery.queryOf
-import no.nav.amt.deltaker.repository.dbo.GodkjentPrisinfoDbo
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo.TotrinnskontrollStatus
 import no.nav.amt.lib.utils.database.Database
@@ -239,56 +238,6 @@ object PrisinfoRepository {
         )
 
         true
-    }
-
-    /**
-     * Henter godkjente priser for en enkeltplassdeltaker, eldste endringstidspunkt først.
-     *
-     * @param deltakerId Enkeltplassdeltakeren som godkjente priser skal hentes for.
-     * @return Godkjente priser med Nav-ansatt og enhet, eldste endring først.
-     */
-    fun hentGodkjentPrisinfoForDeltakerEldsteForst(deltakerId: UUID): List<GodkjentPrisinfoDbo> {
-        val sql =
-            """
-            SELECT 
-                prisinfo.id,
-                prisinfo.gjennomforing_id,
-                prisinfo.status,
-                prisinfo.prisinformasjon_json_type,
-                prisinfo.anskaffelse_pris,
-                prisinfo.tilleggsopplysninger,
-                prisinfo.begrunnelse,
-                prisinfo.modified_at,
-                godkjenning.godkjent_av,
-                godkjenning.godkjent_av_enhet
-            FROM
-                deltaker                
-                JOIN gjennomforing
-                    ON gjennomforing.id = deltaker.gjennomforing_id
-                    AND gjennomforing.gjennomforingstype = 'Enkeltplass'
-                JOIN prisinformasjon prisinfo ON deltaker.gjennomforing_id = prisinfo.gjennomforing_id
-                JOIN prisinformasjon_godkjenning godkjenning ON godkjenning.prisinformasjon_id = prisinfo.id
-            WHERE 
-                deltaker.id = ?
-                AND prisinfo.status = 'GODKJENT'
-            ORDER BY 
-                prisinfo.modified_at, 
-                prisinfo.id
-            """.trimIndent()
-
-        return Database.query { session ->
-            session.run(
-                queryOf(sql, deltakerId)
-                    .map { row ->
-                        GodkjentPrisinfoDbo(
-                            prisinfo = rowMapper(row),
-                            sistEndret = row.localDateTime("modified_at"),
-                            godkjentAvNavAnsattId = row.uuid("godkjent_av"),
-                            godkjentAvNavEnhetId = row.uuid("godkjent_av_enhet"),
-                        )
-                    }.asList,
-            )
-        }
     }
 
     private fun rowMapper(row: Row): PrisinfoDbo = PrisinfoDbo(

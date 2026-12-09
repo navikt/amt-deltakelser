@@ -33,7 +33,6 @@ import no.nav.amt.lib.models.deltaker.DeltakerVedVedtak
 import no.nav.amt.lib.models.deltaker.Innhold
 import no.nav.amt.lib.models.deltaker.Innsatsgruppe
 import no.nav.amt.lib.models.deltaker.Kilde
-import no.nav.amt.lib.models.deltaker.OkonomiGodkjentForHistorikk
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringType
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringValg
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
@@ -714,24 +713,34 @@ object TestData {
                 ),
             )
         }
-        val godkjenning = OkonomiGodkjentForHistorikk(
-            sistEndret = LocalDateTime.parse("2026-10-15T11:59:59"),
-            sistEndretAvNavAnsattId = vedtak.sistEndretAv,
-            sistEndretAvNavEnhetId = vedtak.sistEndretAvEnhet,
-            erForsteGodkjenning = true,
-            prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 20000),
-            vedtak = vedtak,
+        val godkjentHovedvedtak = DeltakerHistorikk.Endring(
+            lagDeltakerEndring(
+                deltakerId = vedtak.deltakerId,
+                endring = DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak(
+                    prisinformasjonId = UUID.randomUUID(),
+                    prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 20000),
+                    vedtak = vedtak,
+                ),
+                endretAv = vedtak.sistEndretAv,
+                endretAvEnhet = vedtak.sistEndretAvEnhet,
+                endret = LocalDateTime.parse("2026-10-15T11:59:59"),
+            ),
+        )
+        val godkjentEndringsvedtak = DeltakerHistorikk.Endring(
+            lagDeltakerEndring(
+                deltakerId = vedtak.deltakerId,
+                endring = DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak(
+                    prisinformasjonId = UUID.randomUUID(),
+                    prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 35000),
+                ),
+                endretAv = vedtak.sistEndretAv,
+                endretAvEnhet = vedtak.sistEndretAvEnhet,
+                endret = LocalDateTime.parse("2026-11-10T12:00:00"),
+            ),
         )
         return listOf(
-            DeltakerHistorikk.EnkeltplassOkonomiGodkjent(
-                godkjenning.copy(
-                    sistEndret = LocalDateTime.parse("2026-11-10T12:00:00"),
-                    erForsteGodkjenning = false,
-                    prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 35000),
-                    vedtak = null,
-                ),
-            ),
-            DeltakerHistorikk.EnkeltplassOkonomiGodkjent(godkjenning),
+            godkjentEndringsvedtak,
+            godkjentHovedvedtak,
             DeltakerHistorikk.Vedtak(vedtak),
         )
     }

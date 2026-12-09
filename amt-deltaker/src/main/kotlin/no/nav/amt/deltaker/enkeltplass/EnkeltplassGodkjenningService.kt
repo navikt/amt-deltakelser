@@ -12,13 +12,16 @@ import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
 import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.utils.DeltakerUtils
+import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
 import no.nav.amt.internapi.hendelse.HendelseType
+import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 import no.nav.amt.lib.models.person.NavAnsatt
 import no.nav.amt.lib.models.person.NavEnhet
 import no.nav.amt.lib.utils.database.Database
 import org.slf4j.LoggerFactory
+import java.time.ZoneId
 
 /**
  * Lagrer prisgodkjenninger og håndterer tilhørende vedtak, statusendringer og hendelser.
@@ -27,12 +30,14 @@ import org.slf4j.LoggerFactory
  * @param vedtakService Fatter vedtak ved førstegangsgodkjenning av Komet-deltaker med status SOKT_INN.
  * @param distribuerEndringService Publiserer hendelse for vedtaksutkast eller prisendringshendelse.
  * @param navAnsattService Henter behandler, godkjenner og tilhørende enheter før transaksjonen.
+ * @param deltakerEndringRepository Lagrer godkjente prisopplysninger i deltakerhistorikken.
  */
 class EnkeltplassGodkjenningService(
     private val deltakerService: DeltakerService,
     private val vedtakService: VedtakService,
     private val distribuerEndringService: DistribuerEndringService,
     private val navAnsattService: NavAnsattService,
+    private val deltakerEndringRepository: DeltakerEndringRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -45,7 +50,8 @@ class EnkeltplassGodkjenningService(
      *     og publiserer hendelse for vedtaksutkast.
      *   - Annen manuell godkjenning: publiserer prisendringshendelse.
      *   - Systemgodkjenning: tillates bare for bekreftet Arena-migrering og publiserer prisendringshendelse.
-     * - `HISTORISK_PRIS_GODKJENT`: lagrer godkjenningen uten hovedvedtak, deltakerstatusendring eller publisering.
+     * - `HISTORISK_PRIS_GODKJENT`: lagrer prisgodkjenningen i pristabellene, men oppretter ingen
+     *   `DeltakerEndring`, deltakerstatusendring eller publisering.
      * - `ALLEREDE_GODKJENT`: idempotent no-op, ingen ny lagring eller publisering.
      *
      * @param deltaker Enkeltplassdeltakeren som prisen gjelder for.
@@ -122,6 +128,21 @@ class EnkeltplassGodkjenningService(
             godkjentAvEnhet = godkjennerEnhet.id,
         )
 
+        fun lagreGodkjentPrisinfoEndring(endring: DeltakerEndring.Endring) {
+            deltakerEndringRepository.upsert(
+                DeltakerEndring(
+                    // Pris-ID brukes som stabil historikk-ID slik at replay upserter samme rad.
+                    id = besluttetPayload.totrinnskontrollId,
+                    deltakerId = deltaker.id,
+                    endring = endring,
+                    endretAv = behandler.id,
+                    endretAvEnhet = behandlerEnhet.id,
+                    endret = prisinformasjonGodkjent.tidspunkt.atZone(ZoneId.systemDefault()).toLocalDateTime(),
+                    forslag = null,
+                ),
+            )
+        }
+
         if (deltaker.status.type == DeltakerStatus.Type.SOKT_INN) {
             // denne løypa trigger hovedvedtak
             deltakerService.upsertAndProduceDeltakerConditionally(
@@ -134,10 +155,18 @@ class EnkeltplassGodkjenningService(
                         -> null // hopper over deltakeroppdateringen og afterUpsert
 
                         PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT -> {
-                            vedtakService.godkjentOkonomiFattVedtak(
+                            val vedtak = vedtakService.godkjentOkonomiFattVedtak(
                                 deltaker = deltakerForGodkjenning,
                                 sistEndretAv = behandler,
                                 sistEndretAvEnhet = behandlerEnhet,
+                            )
+
+                            lagreGodkjentPrisinfoEndring(
+                                endring = DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak(
+                                    prisinformasjonId = besluttetPayload.totrinnskontrollId,
+                                    prisinformasjon = prisinformasjonDto,
+                                    vedtak = vedtak,
+                                ),
                             )
 
                             // endre status fra SOKT_INN til en av VENTER_PA_OPPSTART, DELTAR eller FULLFORT
@@ -161,6 +190,13 @@ class EnkeltplassGodkjenningService(
             // denne løypa trigger endringsvedtak
             Database.transaction {
                 if (lagreOgGodkjennPrisinformasjon() == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) {
+                    lagreGodkjentPrisinfoEndring(
+                        endring = DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak(
+                            prisinformasjonId = besluttetPayload.totrinnskontrollId,
+                            prisinformasjon = prisinformasjonDto,
+                        ),
+                    )
+
                     publiserPrisendringshendelse(
                         deltaker = deltaker,
                         prisinformasjonDto = prisinformasjonDto,
@@ -195,6 +231,22 @@ class EnkeltplassGodkjenningService(
             )
 
             if (resultat == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) {
+                deltakerEndringRepository.upsert(
+                    DeltakerEndring(
+                        // Pris-ID brukes som stabil historikk-ID slik at replay upserter samme rad.
+                        id = opprettetPayload.totrinnskontrollId,
+                        deltakerId = deltaker.id,
+                        endring = DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak(
+                            prisinformasjonId = opprettetPayload.totrinnskontrollId,
+                            prisinformasjon = prisinformasjonDto,
+                        ),
+                        endretAv = opprettetAv.id,
+                        endretAvEnhet = opprettetAvEnhet.id,
+                        endret = prisinformasjonOpprettet.tidspunkt.atZone(ZoneId.systemDefault()).toLocalDateTime(),
+                        forslag = null,
+                    ),
+                )
+
                 publiserPrisendringshendelse(
                     deltaker = deltaker,
                     prisinformasjonDto = prisinformasjonDto,

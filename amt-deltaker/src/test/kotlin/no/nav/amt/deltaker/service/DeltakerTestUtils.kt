@@ -1,7 +1,6 @@
 package no.nav.amt.deltaker.service
 
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.types.shouldBeInstanceOf
 import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
@@ -143,15 +142,6 @@ object DeltakerTestUtils {
                 first.data.innsoktAvEnhet shouldBe second.data.innsoktAvEnhet
                 first.data.utkastDelt shouldBeCloseTo second.data.utkastDelt
                 first.data.utkastGodkjentAvNav shouldBe second.data.utkastGodkjentAvNav
-            }
-
-            is DeltakerHistorikk.EnkeltplassOkonomiGodkjent -> {
-                second.shouldBeInstanceOf<DeltakerHistorikk.EnkeltplassOkonomiGodkjent>()
-
-                first.okonomiGodkjent shouldBe second.okonomiGodkjent
-                first.sistEndret shouldBe second.sistEndret
-                first.navAnsatte() shouldBe second.navAnsatte()
-                first.navEnheter() shouldBe second.navEnheter()
             }
         }
     }

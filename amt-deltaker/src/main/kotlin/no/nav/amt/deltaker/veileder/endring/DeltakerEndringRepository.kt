@@ -14,8 +14,8 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 /**
- DeltakerEndring er en endring som har tredd i kraft på deltakeren
- (unntatt enkeltplass prisinformasjon)
+ DeltakerEndring er en endring som har tredd i kraft på deltakeren, eller en godkjent
+ prisopplysning for enkeltplass.
  */
 class DeltakerEndringRepository {
     fun upsert(

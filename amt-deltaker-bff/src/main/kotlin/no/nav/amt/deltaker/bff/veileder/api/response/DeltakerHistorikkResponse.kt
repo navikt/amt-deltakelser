@@ -18,7 +18,6 @@ import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.ImportertFraArena
 import no.nav.amt.lib.models.deltaker.Innsok
-import no.nav.amt.lib.models.deltaker.OkonomiGodkjentForHistorikk
 import no.nav.amt.lib.models.deltaker.Vedtak
 import no.nav.amt.lib.models.deltaker.VurderingFraArrangorData
 import no.nav.amt.lib.models.deltakerliste.GjennomforingPameldingType
@@ -26,7 +25,6 @@ import no.nav.amt.lib.models.deltakerliste.Oppstartstype
 import no.nav.amt.lib.models.person.NavAnsatt
 import no.nav.amt.lib.models.person.NavEnhet
 import no.nav.amt.lib.models.tiltakskoordinator.EndringFraTiltakskoordinator
-import org.slf4j.LoggerFactory
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -41,7 +39,6 @@ import java.util.UUID
     JsonSubTypes.Type(value = VurderingFraArrangorResponse::class, name = "VurderingFraArrangor"),
     JsonSubTypes.Type(value = EndringFraTiltakskoordinatorResponse::class, name = "EndringFraTiltakskoordinator"),
     JsonSubTypes.Type(value = InnsokPaaFellesOppstartResponse::class, name = "InnsokPaaFellesOppstart"),
-    JsonSubTypes.Type(value = EnkeltplassOkonomiGodkjentResponse::class, name = "EnkeltplassOkonomiGodkjent"),
 )
 sealed interface DeltakerHistorikkResponse {
     companion object {
@@ -125,47 +122,6 @@ sealed interface DeltakerHistorikkResponse {
                 enheter = enheter,
                 ansatte = ansatte,
             )
-
-            is DeltakerHistorikk.EnkeltplassOkonomiGodkjent -> EnkeltplassOkonomiGodkjentResponse.fromModel(
-                model = model.okonomiGodkjent,
-                enheter = enheter,
-                ansatte = ansatte,
-            )
-        }
-    }
-}
-
-data class EnkeltplassOkonomiGodkjentResponse(
-    val endretAv: String?,
-    val endretAvEnhet: String?,
-    val endret: LocalDateTime,
-    val erForsteGodkjenning: Boolean,
-    val prisinformasjon: PrisinformasjonResponse?,
-    val vedtaksdetaljer: VedtakResponse?,
-) : DeltakerHistorikkResponse {
-    companion object {
-        private val log = LoggerFactory.getLogger(javaClass)
-
-        fun fromModel(
-            model: OkonomiGodkjentForHistorikk,
-            enheter: Map<UUID, NavEnhet>,
-            ansatte: Map<UUID, NavAnsatt>,
-        ): EnkeltplassOkonomiGodkjentResponse {
-            val endretAv = model.sistEndretAvNavAnsattId.let { ansatte[it]?.navn }
-            val endretAvEnhet = model.sistEndretAvNavEnhetId.let { enheter[it]?.navn }
-            if (endretAv == null || endretAvEnhet == null) {
-                log.warn("Kunne ikke slå opp forventet Nav-ansatt-info for økonomigodkjenning")
-            }
-            return EnkeltplassOkonomiGodkjentResponse(
-                endretAv = endretAv,
-                endretAvEnhet = endretAvEnhet,
-                endret = model.sistEndret,
-                erForsteGodkjenning = model.erForsteGodkjenning,
-                prisinformasjon = model.prisinformasjon?.let(PrisinformasjonResponse::fromModel),
-                vedtaksdetaljer = model.vedtak
-                    ?.takeUnless { it.fattet == null }
-                    ?.let { VedtakResponse.fromModel(it, enheter, ansatte) },
-            )
         }
     }
 }
@@ -184,7 +140,7 @@ data class DeltakerEndringResponse(
         enheter: Map<UUID, NavEnhet>,
         ansatte: Map<UUID, NavAnsatt>,
     ) : this(
-        endring = DeltakerEndringEndringResponse.fromModel(model.endring, oppstartstype),
+        endring = DeltakerEndringEndringResponse.fromModel(model.endring, oppstartstype, enheter, ansatte),
         forslag = model.forslag?.let { ForslagResponse.fromForslag(it, arrangornavn, enheter, ansatte) },
         endret = model.endret,
         endretAvEnhet = enheter[model.endretAvEnhet]!!.navn,

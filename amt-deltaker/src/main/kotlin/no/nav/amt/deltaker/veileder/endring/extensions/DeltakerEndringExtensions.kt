@@ -17,6 +17,10 @@ fun DeltakerEndring.Endring.anvendPaaDeltaker(
         VellykketEndring(deltaker)
     }
 
+    is DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak,
+    is DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak,
+    -> error("Godkjent prisinfo kan ikke anvendes som en veilederendring")
+
     is DeltakerEndring.Endring.EndreOpplaringKategorisering -> handleEndring(
         deltaker = deltaker,
         hasChanges = DeltakerEndring.Endring.EndreOpplaringKategorisering::hasChanges,
