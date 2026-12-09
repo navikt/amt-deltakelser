@@ -121,7 +121,7 @@ class DeltakerHistorikkServiceTest {
         @Test
         fun `inkluderer alle godkjente prisinfoendringer i kjernehistorikken`() {
             // Arrange
-            val vedtakFattet = LocalDateTime.now()
+            val vedtakFattet = LocalDateTime.now().withNano(0)
             val deltaker = lagDeltakerMedGodkjentPrisinfo(
                 vedtakFattet = vedtakFattet,
                 godkjenninger = listOf(
@@ -176,7 +176,7 @@ class DeltakerHistorikkServiceTest {
 
         @Test
         fun `bevarer vedtakssnapshotet etter senere deltakerendringer`() {
-            val vedtakFattet = LocalDateTime.now().minusDays(2)
+            val vedtakFattet = LocalDateTime.now().minusDays(2).withNano(0)
             val deltaker = lagDeltakerMedGodkjentPrisinfo(
                 vedtakFattet = vedtakFattet,
                 godkjenninger = listOf(
@@ -376,31 +376,6 @@ class DeltakerHistorikkServiceTest {
     }
 
     @Test
-    fun `getForDeltaker med inkluderFullHistorikk false inkluderer InnsokPaaFellesOppstart`() {
-        // Arrange
-        val deltaker = TestData
-            .lagDeltaker()
-        val navAnsatt = LibTestData.lagNavAnsatt()
-        val navEnhet = LibTestData.lagNavEnhet()
-        TestRepository.insert(deltaker)
-        TestRepository.insert(navAnsatt)
-        navEnhetRepository.upsert(navEnhet)
-
-        val innsok = TestData.lagInnsok(
-            deltakerId = deltaker.id,
-            innsoktAv = navAnsatt.id,
-            innsoktAvEnhet = navEnhet.id,
-        )
-        InnsokRepository().insert(innsok)
-
-        // Act
-        val historikk = deltakerHistorikkService.getForDeltaker(deltaker.id, inkluderFullHistorikk = false)
-
-        // Assert
-        historikk.filterIsInstance<DeltakerHistorikk.InnsokPaaFellesOppstart>().size shouldBe 1
-    }
-
-    @Test
     fun `getForDeltaker med inkluderFullHistorikk false inkluderer EndringFraArrangor`() {
         // Arrange
         // EndringFraArrangor er en del av kjernehistorikken fordi `LeggTilOppstartsdato` brukes
@@ -481,6 +456,7 @@ class DeltakerHistorikkServiceTest {
         val historikk = deltakerHistorikkService.getForDeltaker(deltaker.id, inkluderFullHistorikk = false)
 
         // Assert
+        historikk.filterIsInstance<DeltakerHistorikk.InnsokPaaFellesOppstart>().size shouldBe 1
         historikk.getInnsoktDato() shouldBeCloseTo innsoktDato
     }
 
