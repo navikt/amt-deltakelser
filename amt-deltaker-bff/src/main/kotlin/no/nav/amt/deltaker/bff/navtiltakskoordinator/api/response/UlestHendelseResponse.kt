@@ -5,6 +5,7 @@ import no.nav.amt.deltaker.bff.navtiltakskoordinator.ulestdeltakerhendelse.model
 import no.nav.amt.deltaker.bff.navtiltakskoordinator.ulestdeltakerhendelse.model.UlestHendelse
 import no.nav.amt.deltaker.bff.navtiltakskoordinator.ulestdeltakerhendelse.model.UlestHendelseType
 import no.nav.amt.internapi.deltaker.response.DeltakerEndringAarsakResponse
+import no.nav.amt.internapi.deltaker.response.EndringAarsakResponse
 import no.nav.amt.internapi.deltaker.response.ForslagEndringResponse
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -25,6 +26,12 @@ data class UlestHendelseResponse(
         hendelse = UlestHendelseTypeResponse.fromModel(model.hendelse),
     )
 
+    /**
+     * Lager en renset kopi uten å endre originalen. Kalleren avgjør om persontilgangen krever rensing.
+     * Beholder ID, type og strukturerte data, slik at hendelsen fortsatt kan vises og markeres som lest.
+     */
+    fun utenFritekst() = copy(hendelse = hendelse.utenFritekst())
+
     data class AnsvarligNavnOgEnhetResponse(
         val endretAvNavn: String,
         val endretAvEnhet: String? = null,
@@ -34,6 +41,67 @@ data class UlestHendelseResponse(
             endretAvEnhet = model.endretAvEnhet,
         )
     }
+}
+
+private fun UlestHendelseTypeResponse.utenFritekst(): UlestHendelseTypeResponse = when (this) {
+    UlestHendelseTypeResponse.InnbyggerGodkjennUtkast,
+    UlestHendelseTypeResponse.NavGodkjennUtkast,
+    is UlestHendelseTypeResponse.LeggTilOppstartsdato,
+    -> this
+    is UlestHendelseTypeResponse.FjernOppstartsdato -> copy(
+        begrunnelseFraNav = null,
+        begrunnelseFraArrangor = null,
+        endringFraForslag = endringFraForslag?.utenFritekst(),
+    )
+    is UlestHendelseTypeResponse.EndreStartdato -> copy(
+        begrunnelseFraNav = null,
+        begrunnelseFraArrangor = null,
+        endringFraForslag = endringFraForslag?.utenFritekst(),
+    )
+    is UlestHendelseTypeResponse.IkkeAktuell -> copy(
+        aarsak = aarsak.copy(beskrivelse = null),
+        begrunnelseFraNav = null,
+        begrunnelseFraArrangor = null,
+        endringFraForslag = endringFraForslag?.utenFritekst(),
+    )
+    is UlestHendelseTypeResponse.AvsluttDeltakelse -> copy(
+        aarsak = aarsak?.copy(beskrivelse = null),
+        begrunnelseFraNav = null,
+        begrunnelseFraArrangor = null,
+        endringFraForslag = endringFraForslag?.utenFritekst(),
+    )
+    is UlestHendelseTypeResponse.AvbrytDeltakelse -> copy(
+        aarsak = aarsak?.copy(beskrivelse = null),
+        begrunnelseFraNav = null,
+        begrunnelseFraArrangor = null,
+        endringFraForslag = endringFraForslag?.utenFritekst(),
+    )
+    // Frontend krever en streng også når reaktiveringsbegrunnelsen er skjult.
+    is UlestHendelseTypeResponse.ReaktiverDeltakelse -> copy(begrunnelseFraNav = "")
+}
+
+private fun ForslagEndringResponse.utenFritekst(): ForslagEndringResponse = when (this) {
+    is ForslagEndringResponse.AvsluttDeltakelse -> copy(aarsak = aarsak?.utenFritekst())
+    is ForslagEndringResponse.EndreAvslutning -> copy(aarsak = aarsak?.utenFritekst())
+    is ForslagEndringResponse.IkkeAktuell -> copy(aarsak = aarsak.utenFritekst())
+    is ForslagEndringResponse.Sluttarsak -> copy(aarsak = aarsak.utenFritekst())
+    is ForslagEndringResponse.ForlengDeltakelse,
+    is ForslagEndringResponse.Deltakelsesmengde,
+    is ForslagEndringResponse.Startdato,
+    is ForslagEndringResponse.Sluttdato,
+    ForslagEndringResponse.FjernOppstartsdato,
+    -> this
+}
+
+private fun EndringAarsakResponse.utenFritekst(): EndringAarsakResponse = when (this) {
+    // Også nestede «Annet»-årsaker har en påkrevd streng i frontendkontrakten.
+    is EndringAarsakResponse.Annet -> copy(beskrivelse = "")
+    EndringAarsakResponse.Syk,
+    EndringAarsakResponse.FattJobb,
+    EndringAarsakResponse.TrengerAnnenStotte,
+    EndringAarsakResponse.Utdanning,
+    EndringAarsakResponse.IkkeMott,
+    -> this
 }
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.SIMPLE_NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")

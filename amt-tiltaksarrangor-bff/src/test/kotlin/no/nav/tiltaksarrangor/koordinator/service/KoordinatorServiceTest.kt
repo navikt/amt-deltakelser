@@ -20,11 +20,14 @@ import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import no.nav.tiltaksarrangor.IntegrationTestBase
 import no.nav.tiltaksarrangor.client.amtarrangor.dto.VeilederAnsatt
 import no.nav.tiltaksarrangor.consumer.model.AnsattRolle
+import no.nav.tiltaksarrangor.consumer.model.EndringsmeldingType
+import no.nav.tiltaksarrangor.consumer.model.Innhold
 import no.nav.tiltaksarrangor.koordinator.model.LeggTilVeiledereRequest
 import no.nav.tiltaksarrangor.koordinator.model.VeilederRequest
 import no.nav.tiltaksarrangor.melding.forslag.ForslagRepository
 import no.nav.tiltaksarrangor.melding.forslag.forlengDeltakelseForslag
 import no.nav.tiltaksarrangor.model.AktivEndring
+import no.nav.tiltaksarrangor.model.DeltakerStatusAarsakJsonDboDto
 import no.nav.tiltaksarrangor.model.Endringsmelding
 import no.nav.tiltaksarrangor.model.Oppdatering
 import no.nav.tiltaksarrangor.model.Veiledertype
@@ -44,6 +47,7 @@ import no.nav.tiltaksarrangor.repositories.model.KoordinatorDeltakerlisteDbo
 import no.nav.tiltaksarrangor.repositories.model.VeilederDeltakerDbo
 import no.nav.tiltaksarrangor.service.AnsattService
 import no.nav.tiltaksarrangor.service.MetricsService
+import no.nav.tiltaksarrangor.service.getGjeldendeVurdering
 import no.nav.tiltaksarrangor.testutils.getDeltaker
 import no.nav.tiltaksarrangor.testutils.getDeltakerliste
 import no.nav.tiltaksarrangor.testutils.getEndringsmelding
@@ -52,6 +56,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -747,8 +753,10 @@ class KoordinatorServiceTest(
             koordinatorsDeltaker?.erVeilederForDeltaker shouldBe true
         }
 
-        @Test
-        fun `getDeltakerliste - har tilgang, lagt til deltakerliste, adressebeskyttet deltaker - returnerer deltaker med tomme felter`() {
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `getDeltakerliste - fjerner fritekst bare når deltaker er adressebeskyttet`(adressebeskyttet: Boolean) {
+            // Arrange
             val personIdent = "12345678910"
             val overordnetArrangorId = UUID.randomUUID()
             arrangorRepository.insertOrUpdateArrangor(
@@ -794,9 +802,16 @@ class KoordinatorServiceTest(
                     veilederDeltakere = emptyList(),
                 ),
             )
-            val deltaker = getDeltaker(UUID.randomUUID(), deltakerliste.id, adressebeskyttet = true)
+            val fritekst = "Fortrolig årsaksbeskrivelse"
+            val aarsak = DeltakerStatusAarsakJsonDboDto(DeltakerStatus.Aarsak.Type.ANNET, fritekst)
+            val deltaker = getDeltaker(UUID.randomUUID(), deltakerliste.id, adressebeskyttet = adressebeskyttet).copy(
+                statusAarsak = aarsak,
+            )
             deltakerRepository.insertOrUpdateDeltaker(deltaker)
-            val endringsmelding = getEndringsmelding(deltaker.id)
+            val endringsmelding = getEndringsmelding(deltaker.id).copy(
+                type = EndringsmeldingType.ENDRE_SLUTTAARSAK,
+                innhold = Innhold.EndreSluttaarsakInnhold(aarsak),
+            )
             endringsmeldingRepository.insertOrUpdateEndringsmelding(endringsmelding)
             tiltaksarrangorAnsattRepository.insertOrUpdateAnsatt(
                 AnsattDbo(
@@ -814,24 +829,29 @@ class KoordinatorServiceTest(
                 ),
             )
 
+            // Act
             val koordinatorsDeltakerliste = koordinatorService.getDeltakerliste(deltakerliste.id, personIdent)
 
+            // Assert
             koordinatorsDeltakerliste.id shouldBe deltakerliste.id
             koordinatorsDeltakerliste.koordinatorer.size shouldBe 2
             koordinatorsDeltakerliste.deltakere.size shouldBe 1
             val koordinatorsDeltaker = koordinatorsDeltakerliste.deltakere.find { it.id == deltaker.id }
-            koordinatorsDeltaker?.fodselsnummer shouldBe ""
-            koordinatorsDeltaker?.fornavn shouldBe ""
-            koordinatorsDeltaker?.etternavn shouldBe ""
+            koordinatorsDeltaker?.fodselsnummer shouldBe if (adressebeskyttet) "" else deltaker.personident
+            koordinatorsDeltaker?.fornavn shouldBe if (adressebeskyttet) "" else deltaker.fornavn
+            koordinatorsDeltaker?.etternavn shouldBe if (adressebeskyttet) "" else deltaker.etternavn
             koordinatorsDeltaker?.status?.type shouldBe DeltakerStatus.Type.DELTAR
+            koordinatorsDeltaker?.status?.aarsak?.type shouldBe aarsak.type
+            koordinatorsDeltaker?.status?.aarsak?.beskrivelse shouldBe if (adressebeskyttet) null else fritekst
             koordinatorsDeltaker?.veiledere?.size shouldBe 1
             koordinatorsDeltaker?.veiledere?.find {
                 it.fornavn == "Fornavn3" && it.etternavn == "Etternavn3" && it.veiledertype == Veiledertype.VEILEDER
             } shouldNotBe null
-            koordinatorsDeltaker?.aktiveEndringsmeldinger?.size shouldBe 0
-            koordinatorsDeltaker?.gjeldendeVurderingFraArrangor shouldBe null
-            koordinatorsDeltaker?.adressebeskyttet shouldBe true
+            koordinatorsDeltaker?.aktiveEndringsmeldinger?.size shouldBe if (adressebeskyttet) 0 else 1
+            koordinatorsDeltaker?.gjeldendeVurderingFraArrangor shouldBe if (adressebeskyttet) null else deltaker.getGjeldendeVurdering()
+            koordinatorsDeltaker?.adressebeskyttet shouldBe adressebeskyttet
             koordinatorsDeltaker?.erVeilederForDeltaker shouldBe false
+            objectMapper.writeValueAsString(koordinatorsDeltakerliste).contains(fritekst) shouldBe !adressebeskyttet
         }
 
         @Test

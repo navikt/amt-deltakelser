@@ -292,7 +292,7 @@ class KoordinatorService(
                 DeltakerStatusInternalModel(
                     type = deltaker.status,
                     endretDato = deltaker.statusGyldigFraDato,
-                    aarsak = deltaker.statusAarsak,
+                    aarsak = if (adressebeskyttet) deltaker.statusAarsak?.copy(beskrivelse = null) else deltaker.statusAarsak,
                 ),
             veiledere = veiledereForDeltaker,
             navKontor = if (adressebeskyttet) null else deltaker.navKontor,

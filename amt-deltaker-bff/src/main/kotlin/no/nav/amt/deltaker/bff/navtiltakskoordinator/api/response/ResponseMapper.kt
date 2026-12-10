@@ -20,8 +20,9 @@ object ResponseMapper {
         ulesteHendelser: List<UlestHendelse>,
     ) = with(deltaker) {
         val (fornavn, mellomnavn, etternavn) = deltaker.navBruker.getVisningsnavn(tilgangTilBruker)
+        // Forslag kan inneholde identifiserende fritekst i flere nestede felt.
         val aktiveForslag = endringsforslagFraArrangor
-            .filter { forslag -> forslag.status == ForslagFraTiltaksarrangor.Status.VenterPaSvar }
+            .filter { forslag -> tilgangTilBruker && forslag.status == ForslagFraTiltaksarrangor.Status.VenterPaSvar }
             .map {
                 ForslagResponse.fromForslag(
                     forslag = it,
@@ -40,7 +41,12 @@ object ResponseMapper {
             fodselsnummer = if (tilgangTilBruker) navBruker.personident else null,
             status = DeltakerStatusResponse(
                 type = status.type,
-                aarsak = status.aarsak?.let(::Aarsak),
+                aarsak = status.aarsak?.let {
+                    Aarsak(
+                        type = it.type,
+                        beskrivelse = it.beskrivelse.takeIf { tilgangTilBruker },
+                    )
+                },
             ),
             startdato = startdato,
             sluttdato = sluttdato,
@@ -50,13 +56,19 @@ object ResponseMapper {
                 telefonnummer = null,
                 epost = null,
             ),
-            vurdering = sisteVurdering,
+            vurdering = sisteVurdering?.let {
+                if (tilgangTilBruker) it else it.copy(begrunnelse = null)
+            },
             beskyttelsesmarkering = navBruker.beskyttelsesmarkeringer,
             innsatsgruppe = navBruker.innsatsgruppe,
             tiltakskode = TiltakskodeResponse(deltaker.gjennomforing.tiltak.tiltakskode),
             tilgangTilBruker = tilgangTilBruker,
             aktiveForslag = aktiveForslag,
-            ulesteHendelser = ulesteHendelser.map(::UlestHendelseResponse),
+            ulesteHendelser = ulesteHendelser.map {
+                val response = UlestHendelseResponse(it)
+                // Med persontilgang beholdes all fritekst. Bare responsen uten persontilgang renses.
+                if (tilgangTilBruker) response else response.utenFritekst()
+            },
             oppstartstype = gjennomforing.oppstart,
             // Hvorfor er denne optional?
             pameldingstype = gjennomforing.pameldingstype ?: GjennomforingPameldingType.TRENGER_GODKJENNING,

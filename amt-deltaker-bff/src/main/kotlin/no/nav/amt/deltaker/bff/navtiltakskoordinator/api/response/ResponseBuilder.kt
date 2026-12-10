@@ -57,7 +57,12 @@ class ResponseBuilder {
             etternavn = etternavn,
             status = DeltakerStatusResponse(
                 type = status.type,
-                aarsak = status.aarsak?.let(::Aarsak),
+                aarsak = status.aarsak?.let {
+                    Aarsak(
+                        type = it.type,
+                        beskrivelse = it.beskrivelse.takeIf { kanSeInnbyggersNavn },
+                    )
+                },
             ),
             vurdering = sisteVurderingstype,
             beskyttelsesmarkering = navBruker.beskyttelsesmarkeringer,

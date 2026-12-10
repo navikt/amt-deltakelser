@@ -25,6 +25,8 @@ import no.nav.amt.lib.models.person.Beskyttelsesmarkering
 import no.nav.amt.lib.models.person.address.Adressebeskyttelse
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -269,6 +271,37 @@ class ResponseBuilderTest {
     @Nested
     inner class ToOppdatertDeltakerResponseTest {
         private val responseBuilder = ResponseBuilder()
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `fritekst i statusårsak følger persontilgangen i lister og oppdateringsresponser`(harTilgang: Boolean) {
+            // Arrange
+            val beskrivelse = "Fritekst som kan identifisere deltakeren"
+            val deltaker = lagTiltakskoordinatorDeltakerResponse(
+                navBruker = lagTiltakskoordinatorNavBrukerResponse(erSkjermet = true),
+                status = lagDeltakerStatus(
+                    DeltakerStatus.Type.IKKE_AKTUELL,
+                    DeltakerStatus.Aarsak(DeltakerStatus.Aarsak.Type.ANNET, beskrivelse),
+                ),
+            )
+
+            // Act
+            val liste = responseBuilder.toDeltakereResponse(listOf(deltaker), kanSeInnbyggersNavn = { harTilgang })
+            val oppdateringer = responseBuilder.toOppdatertDeltakerResponse(
+                deltakere = listOf(
+                    no.nav.amt.internapi.tiltakskoordinator.response
+                        .DeltakerOppdateringResponse(deltaker, null),
+                ),
+                kanSeInnbyggersNavn = { harTilgang },
+            )
+
+            // Assert
+            (liste + oppdateringer).forEach { response ->
+                response.status.type shouldBe DeltakerStatus.Type.IKKE_AKTUELL
+                response.status.aarsak?.type shouldBe DeltakerStatus.Aarsak.Type.ANNET
+                response.status.aarsak?.beskrivelse shouldBe beskrivelse.takeIf { harTilgang }
+            }
+        }
 
         @Test
         fun `toOppdatertDeltakerResponse - propagerer feilkode fra DeltakerOppdateringResponse`() {

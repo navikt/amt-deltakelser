@@ -6,6 +6,7 @@ import io.kotest.matchers.shouldNotBe
 import io.mockk.every
 import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
+import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import no.nav.tiltaksarrangor.IntegrationTestBase
@@ -15,6 +16,7 @@ import no.nav.tiltaksarrangor.consumer.model.Innhold
 import no.nav.tiltaksarrangor.melding.forslag.ForslagRepository
 import no.nav.tiltaksarrangor.melding.forslag.forlengDeltakelseForslag
 import no.nav.tiltaksarrangor.model.AktivEndring
+import no.nav.tiltaksarrangor.model.DeltakerStatusAarsakJsonDboDto
 import no.nav.tiltaksarrangor.model.Oppdatering
 import no.nav.tiltaksarrangor.model.Veiledertype
 import no.nav.tiltaksarrangor.model.exceptions.UnauthorizedException
@@ -35,6 +37,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -260,14 +264,27 @@ class VeilederServiceTest(
             mineDeltakere.find { it.id == deltaker3.id } shouldBe null
         }
 
-        @Test
-        fun `getMineDeltakere - ansatt er veileder for adressebeskyttet deltaker - returnerer deltaker med tomme felter`() {
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `getMineDeltakere - fjerner fritekst bare når deltaker er adressebeskyttet`(adressebeskyttet: Boolean) {
+            // Arrange
             val personIdent = "12345678910"
             val arrangorId = UUID.randomUUID()
             val deltakerliste = getDeltakerliste(arrangorId)
             deltakerlisteRepository.insertOrUpdateDeltakerliste(deltakerliste)
-            val deltaker = getDeltaker(UUID.randomUUID(), deltakerliste.id, adressebeskyttet = true).copy(personident = "12345")
+            val fritekst = "Fortrolig årsaksbeskrivelse"
+            val aarsak = DeltakerStatusAarsakJsonDboDto(DeltakerStatus.Aarsak.Type.ANNET, fritekst)
+            val deltaker = getDeltaker(UUID.randomUUID(), deltakerliste.id, adressebeskyttet = adressebeskyttet).copy(
+                personident = "12345",
+                statusAarsak = aarsak,
+            )
             deltakerRepository.insertOrUpdateDeltaker(deltaker)
+            endringsmeldingRepository.insertOrUpdateEndringsmelding(
+                getEndringsmelding(deltaker.id).copy(
+                    type = EndringsmeldingType.ENDRE_SLUTTAARSAK,
+                    innhold = Innhold.EndreSluttaarsakInnhold(aarsak),
+                ),
+            )
             tiltaksarrangorAnsattRepository.insertOrUpdateAnsatt(
                 AnsattDbo(
                     id = UUID.randomUUID(),
@@ -284,15 +301,22 @@ class VeilederServiceTest(
                 ),
             )
 
+            // Act
             val mineDeltakere = veilederService.getMineDeltakere(personIdent)
 
+            // Assert
             mineDeltakere.size shouldBe 1
             val minDeltaker = mineDeltakere.find { it.id == deltaker.id }
-            minDeltaker?.fodselsnummer shouldBe ""
-            minDeltaker?.fornavn shouldBe ""
-            minDeltaker?.etternavn shouldBe ""
+            minDeltaker?.fodselsnummer shouldBe if (adressebeskyttet) "" else deltaker.personident
+            minDeltaker?.fornavn shouldBe if (adressebeskyttet) "" else deltaker.fornavn
+            minDeltaker?.etternavn shouldBe if (adressebeskyttet) "" else deltaker.etternavn
             minDeltaker?.deltakerliste?.id shouldBe deltakerliste.id
             minDeltaker?.veiledertype shouldBe Veiledertype.VEILEDER
+            minDeltaker?.status?.type shouldBe deltaker.status
+            minDeltaker?.status?.aarsak?.type shouldBe aarsak.type
+            minDeltaker?.status?.aarsak?.beskrivelse shouldBe if (adressebeskyttet) null else fritekst
+            minDeltaker?.aktiveEndringsmeldinger?.size shouldBe if (adressebeskyttet) 0 else 1
+            objectMapper.writeValueAsString(mineDeltakere).contains(fritekst) shouldBe !adressebeskyttet
         }
 
         @Test

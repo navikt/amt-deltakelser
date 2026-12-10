@@ -82,12 +82,12 @@ class VeilederService(
                 DeltakerStatusInternalModel(
                     type = it.deltaker.status,
                     endretDato = it.deltaker.statusGyldigFraDato,
-                    aarsak = it.deltaker.statusAarsak,
+                    aarsak = if (adressebeskyttet) it.deltaker.statusAarsak?.copy(beskrivelse = null) else it.deltaker.statusAarsak,
                 ),
             startDato = it.deltaker.startdato,
             sluttDato = it.deltaker.sluttdato,
             veiledertype = getVeiledertype(it.deltaker.id, ansattsVeilederDeltakere),
-            aktiveEndringsmeldinger = if (erKometMasterForTiltakstype) {
+            aktiveEndringsmeldinger = if (adressebeskyttet || erKometMasterForTiltakstype) {
                 emptyList()
             } else {
                 getEndringsmeldinger(it.deltaker.id, endringsmeldinger)
