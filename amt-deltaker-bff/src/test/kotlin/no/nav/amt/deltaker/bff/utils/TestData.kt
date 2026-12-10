@@ -159,6 +159,7 @@ object TestData {
         apentForPamelding: Boolean = true,
         oppmoteSted: String = "~oppmoteSted~",
         pameldingType: GjennomforingPameldingType? = GjennomforingPameldingType.TRENGER_GODKJENNING,
+        lopenummer: String? = null,
     ) = GjennomforingResponse(
         id = id,
         tiltakstype = tiltakstype,
@@ -179,6 +180,7 @@ object TestData {
         prisinformasjonTilGodkjenning = PrisinformasjonDto.Anskaffelse(
             pris = 20000,
         ),
+        lopenummer = lopenummer,
         visningsnavn = VisningsnavnResponse("Tittel"),
     )
 
@@ -276,6 +278,7 @@ object TestData {
         apentForPamelding: Boolean = true,
         oppmoteSted: String? = "~oppmoteSted~",
         pameldingstype: GjennomforingPameldingType? = GjennomforingPameldingType.DIREKTE_VEDTAK,
+        lopenummer: String? = null,
     ) = GjennomforingModel(
         id = id,
         type = type,
@@ -289,6 +292,7 @@ object TestData {
         apentForPamelding = apentForPamelding,
         oppmoteSted = oppmoteSted,
         pameldingstype = pameldingstype,
+        lopenummer = lopenummer,
     )
 
     fun lagDeltakerOld(

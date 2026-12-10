@@ -26,6 +26,7 @@ class DeltakerlisteResponseTest {
             sluttDato = LocalDate.of(2027, 1, 1),
             oppmoteSted = "Nav Grünerløkka",
             pameldingstype = GjennomforingPameldingType.DIREKTE_VEDTAK,
+            lopenummer = "2026/42",
         )
 
         val response = DeltakerlisteResponse(model)
@@ -40,6 +41,7 @@ class DeltakerlisteResponseTest {
         response.erEnkeltplass shouldBe false
         response.oppmoteSted shouldBe "Nav Grünerløkka"
         response.pameldingstype shouldBe GjennomforingPameldingType.DIREKTE_VEDTAK
+        response.lopenummer shouldBe "2026/42"
         response.opplaringKategoriseringValg shouldBe null
         response.prisinformasjon shouldBe null
     }

@@ -70,6 +70,7 @@ class ModelMapper {
                 oppmoteSted = oppmoteSted,
                 arrangor = arrangor?.let { toArrangor(it) },
                 pameldingstype = pameldingstype,
+                lopenummer = lopenummer,
                 opplaringKategoriseringValg = opplaringKategoriseringValg,
                 prisinformasjon = prisinformasjon,
                 prisinformasjonTilGodkjenning = prisinformasjonTilGodkjenning,
