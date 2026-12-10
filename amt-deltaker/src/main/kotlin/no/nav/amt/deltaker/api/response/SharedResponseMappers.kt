@@ -83,6 +83,7 @@ internal object SharedResponseMappers {
         },
         pameldingstype = gjennomforing.pameldingstype,
         type = gjennomforing.gjennomforingstype,
+        lopenummer = gjennomforing.lopenummer,
         opplaringKategoriseringValg = opplaringKategoriseringValg,
         prisinformasjon = prisinformasjon?.aktiv,
         prisinformasjonTilGodkjenning = prisinformasjon?.tilGodkjenning,

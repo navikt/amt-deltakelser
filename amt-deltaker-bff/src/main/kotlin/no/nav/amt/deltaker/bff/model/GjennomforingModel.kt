@@ -23,6 +23,7 @@ data class GjennomforingModel(
     val apentForPamelding: Boolean,
     val oppmoteSted: String?,
     val pameldingstype: GjennomforingPameldingType?,
+    val lopenummer: String? = null,
     val opplaringKategoriseringValg: OpplaringKategoriseringValg? = null,
     val prisinformasjon: PrisinformasjonDto? = null,
     val prisinformasjonTilGodkjenning: PrisinformasjonDto? = null,

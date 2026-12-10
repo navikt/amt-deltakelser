@@ -77,6 +77,7 @@ class TiltakskoordinatorApiTest : IntegrationTestBase() {
                 oppmoteSted = deltakerliste.oppmoteSted,
                 arrangor = null,
                 pameldingstype = deltakerliste.pameldingstype,
+                lopenummer = deltakerliste.lopenummer,
                 visningsnavn = VisningsnavnResponse("Tittel"),
             )
 

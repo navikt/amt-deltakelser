@@ -405,6 +405,7 @@ object TestData {
             )
         },
         pameldingstype = gjennomforing.pameldingstype,
+        lopenummer = gjennomforing.lopenummer,
         visningsnavn = VisningsnavnResponse("Tittel"),
     )
 

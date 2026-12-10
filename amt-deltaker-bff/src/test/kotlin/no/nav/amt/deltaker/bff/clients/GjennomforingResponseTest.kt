@@ -10,7 +10,10 @@ import org.junit.jupiter.api.Test
 class GjennomforingResponseTest {
     @Test
     fun `skal mapppe response til model korrekt`() {
-        val response = lagGjennomforingResponse(pameldingType = GjennomforingPameldingType.DIREKTE_VEDTAK)
+        val response = lagGjennomforingResponse(
+            pameldingType = GjennomforingPameldingType.DIREKTE_VEDTAK,
+            lopenummer = "2026/42",
+        )
 
         val model = ModelMapper.toGjennomforing(response)
 
@@ -25,6 +28,7 @@ class GjennomforingResponseTest {
             apentForPamelding shouldBe response.apentForPamelding
             oppmoteSted shouldBe response.oppmoteSted.shouldNotBeNull()
             pameldingstype shouldBe response.pameldingstype.shouldNotBeNull()
+            lopenummer shouldBe response.lopenummer
             arrangor shouldBe ModelMapper.toArrangor(response.arrangor!!)
             prisinformasjon shouldBe response.prisinformasjon
             prisinformasjonTilGodkjenning shouldBe response.prisinformasjonTilGodkjenning
