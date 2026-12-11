@@ -10,6 +10,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.spyk
 import io.mockk.verify
+import io.prometheus.metrics.model.registry.PrometheusRegistry
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.gjennomforingrequest.GjennomforingRequestPayload
@@ -48,6 +49,7 @@ import no.nav.amt.lib.models.deltakerliste.GjennomforingType
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.models.kafka.DeltakerKafkaPayload
 import no.nav.amt.lib.outbox.OutboxService
+import no.nav.amt.lib.outbox.metrics.PrometheusOutboxMeter
 import no.nav.amt.lib.testing.shouldBeCloseTo
 import no.nav.amt.lib.testing.utils.TestData.lagArrangor
 import no.nav.amt.lib.testing.utils.TestData.lagNavAnsatt
@@ -437,7 +439,7 @@ class PameldingServiceTest : IntegrationTestWithDbBase() {
         }
 
         private fun brukReellOutbox(etterHendelseslagring: () -> Unit = {}): OutboxService {
-            val outbox = OutboxService()
+            val outbox = OutboxService(PrometheusOutboxMeter(PrometheusRegistry()))
             every { outboxService.insertRecord(any<UUID>(), any<Any>(), any(), any()) } answers {
                 outbox.insertRecord(firstArg<UUID>(), secondArg<Any>(), thirdArg(), arg(3)).also {
                     if (it.topic == Environment.DELTAKER_HENDELSE_TOPIC) etterHendelseslagring()
