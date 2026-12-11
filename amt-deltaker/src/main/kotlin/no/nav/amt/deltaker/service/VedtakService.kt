@@ -116,9 +116,11 @@ class VedtakService(
      */
     fun innbyggerFattVedtak(deltakerId: UUID) {
         val ikkeFattetVedtak = hentIkkeFattetVedtakOrThrow(deltakerId)
-        val fattetVedtak = ikkeFattetVedtak.copy(fattet = LocalDateTime.now())
 
-        vedtakRepository.upsert(fattetVedtak)
+        // Bare ett samtidig kall får fatte vedtaket og fortsette til hendelseslagring i samme transaksjon.
+        require(vedtakRepository.fattVedtakForInnbygger(ikkeFattetVedtak.id)) {
+            "Deltaker-id $deltakerId har et vedtak som allerede er fattet eller avbrutt"
+        }
     }
 
     fun opprettEllerOppdaterVedtak(

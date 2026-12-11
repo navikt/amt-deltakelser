@@ -5,14 +5,23 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.spyk
+import io.mockk.verify
+import io.prometheus.metrics.model.registry.PrometheusRegistry
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment
 import no.nav.amt.deltaker.enkeltplass.kafka.payload.gjennomforingrequest.GjennomforingRequestPayload
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.kafka.payload.DeltakerEksternV1Dto
 import no.nav.amt.deltaker.kafka.payload.DeltakerV1Dto
+import no.nav.amt.deltaker.model.Deltaker
+import no.nav.amt.deltaker.model.Gjennomforing
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
+import no.nav.amt.deltaker.repository.VedtakRepository
+import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.utils.IntegrationTestWithDbBase
 import no.nav.amt.deltaker.utils.assertProduced
 import no.nav.amt.deltaker.utils.assertProducedHendelse
@@ -25,6 +34,7 @@ import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerlisteMedTrengerGodkjen
 import no.nav.amt.deltaker.utils.data.TestData.lagVedtak
 import no.nav.amt.deltaker.utils.data.TestRepository
 import no.nav.amt.deltaker.veileder.PameldingService.Companion.getOppdatertStatus
+import no.nav.amt.internapi.hendelse.Hendelse
 import no.nav.amt.internapi.hendelse.HendelseType
 import no.nav.amt.internapi.paamelding.request.AvbrytUtkastRequest
 import no.nav.amt.internapi.paamelding.request.UtkastRequest
@@ -38,6 +48,8 @@ import no.nav.amt.lib.models.deltakerliste.GjennomforingPameldingType
 import no.nav.amt.lib.models.deltakerliste.GjennomforingType
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.models.kafka.DeltakerKafkaPayload
+import no.nav.amt.lib.outbox.OutboxService
+import no.nav.amt.lib.outbox.metrics.PrometheusOutboxMeter
 import no.nav.amt.lib.testing.shouldBeCloseTo
 import no.nav.amt.lib.testing.utils.TestData.lagArrangor
 import no.nav.amt.lib.testing.utils.TestData.lagNavAnsatt
@@ -50,6 +62,10 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class PameldingServiceTest : IntegrationTestWithDbBase() {
     val sistEndretAvNavEnhet = lagNavEnhet()
@@ -407,6 +423,34 @@ class PameldingServiceTest : IntegrationTestWithDbBase() {
 
     @Nested
     inner class InnbyggerGodkjennUtkastTests {
+        private fun lagUtkastMedVedtak(
+            gjennomforing: Gjennomforing = lagDeltakerlisteMedDirekteVedtak(),
+            fattet: LocalDateTime? = null,
+        ): Deltaker {
+            val deltaker = lagDeltaker(
+                gjennomforing = gjennomforing,
+                status = lagDeltakerStatus(DeltakerStatus.Type.UTKAST_TIL_PAMELDING),
+            )
+            val vedtak = lagVedtak(deltakerVedVedtak = deltaker, fattet = fattet)
+            val ansatt = lagNavAnsatt(id = vedtak.opprettetAv)
+            val enhet = lagNavEnhet(id = vedtak.opprettetAvEnhet)
+            TestRepository.insertAll(deltaker, ansatt, enhet, vedtak)
+            return deltaker
+        }
+
+        private fun brukReellOutbox(etterHendelseslagring: () -> Unit = {}): OutboxService {
+            val outbox = OutboxService(PrometheusOutboxMeter(PrometheusRegistry()))
+            every { outboxService.insertRecord(any<UUID>(), any<Any>(), any(), any()) } answers {
+                outbox.insertRecord(firstArg<UUID>(), secondArg<Any>(), thirdArg(), arg(3)).also {
+                    if (it.topic == Environment.DELTAKER_HENDELSE_TOPIC) etterHendelseslagring()
+                }
+            }
+            return outbox
+        }
+
+        private fun OutboxService.hentForDeltaker(deltakerId: UUID) = findUnprocessedRecords(limit = 100)
+            .filter { it.key == deltakerId.toString() }
+
         private fun assertProduced(deltakerId: UUID) {
             outboxService.assertProducedHendelse<HendelseType.InnbyggerGodkjennUtkast>(deltakerId)
 
@@ -427,17 +471,140 @@ class PameldingServiceTest : IntegrationTestWithDbBase() {
         }
 
         @Test
+        fun `samtidige godkjenninger av samme utkast lagrer bare én godkjenningshendelse`() {
+            // Arrange
+            val deltaker = lagUtkastMedVedtak()
+            val outbox = brukReellOutbox()
+
+            val beggeHarLestVedtak = CountDownLatch(2)
+            val koordinertRepository = spyk(VedtakRepository())
+            every { koordinertRepository.getForDeltaker(deltaker.id) } answers {
+                val ikkeFattetVedtak = vedtakRepository.getForDeltaker(deltaker.id).shouldNotBeNull()
+                ikkeFattetVedtak.fattet shouldBe null
+                beggeHarLestVedtak.countDown()
+                check(beggeHarLestVedtak.await(10, TimeUnit.SECONDS)) {
+                    "Begge kallene må lese det ufattede vedtaket før noen av dem godkjenner"
+                }
+                ikkeFattetVedtak
+            }
+            val service = PameldingService(
+                deltakerService = deltakerService,
+                navAnsattService = navAnsattService,
+                navEnhetService = navEnhetService,
+                vedtakService = VedtakService(koordinertRepository),
+                distribuerEndringService = distribuerEndringService,
+                innsokService = innsokService,
+                gjennomforingRequestProducerService = gjennomforingRequestProducerService,
+            )
+
+            // Act
+            val executor = Executors.newFixedThreadPool(2)
+            val resultater = try {
+                val kall = List(2) {
+                    executor.submit(
+                        Callable { runCatching { service.innbyggerGodkjennUtkast(deltaker.id) } },
+                    )
+                }
+                kall.map { it.get(30, TimeUnit.SECONDS) }
+            } finally {
+                executor.shutdownNow()
+            }
+
+            // Assert
+            resultater.count { it.isSuccess } shouldBe 1
+            resultater.single { it.isFailure }.exceptionOrNull().shouldBeInstanceOf<IllegalArgumentException>()
+            deltakerRepository
+                .get(deltaker.id)
+                .shouldNotBeNull()
+                .status.type shouldBe DeltakerStatus.Type.VENTER_PA_OPPSTART
+            vedtakRepository
+                .getForDeltaker(deltaker.id)
+                .shouldNotBeNull()
+                .fattet
+                .shouldNotBeNull()
+            outbox
+                .hentForDeltaker(deltaker.id)
+                .map { it.topic }
+                .sorted() shouldBe listOf(
+                Environment.DELTAKER_HENDELSE_TOPIC,
+                Environment.DELTAKER_V1_TOPIC,
+                Environment.DELTAKER_V2_TOPIC,
+                Environment.DELTAKER_EKSTERN_V1_TOPIC,
+            ).sorted()
+            verify(exactly = 1) {
+                outboxService.insertRecord(
+                    key = deltaker.id,
+                    value = match { it is Hendelse && it.payload is HendelseType.InnbyggerGodkjennUtkast },
+                    topic = Environment.DELTAKER_HENDELSE_TOPIC,
+                    suppressOutsideTxWarning = any(),
+                )
+            }
+        }
+
+        @Test
+        fun `gjentatt godkjenning endrer ikke vedtaket og lagrer ingen nye hendelser`() {
+            // Arrange
+            val deltaker = lagUtkastMedVedtak()
+            val outbox = brukReellOutbox()
+            pameldingService.innbyggerGodkjennUtkast(deltaker.id)
+            val godkjentDeltaker = deltakerRepository.get(deltaker.id)
+            val fattetVedtak = vedtakRepository.getForDeltaker(deltaker.id)
+            val lagredeHendelser = outbox.findUnprocessedRecords(limit = 100)
+
+            // Act
+            shouldThrow<IllegalArgumentException> {
+                pameldingService.innbyggerGodkjennUtkast(deltaker.id)
+            }
+
+            // Assert
+            deltakerRepository.get(deltaker.id) shouldBe godkjentDeltaker
+            vedtakRepository.getForDeltaker(deltaker.id) shouldBe fattetVedtak
+            outbox.findUnprocessedRecords(limit = 100) shouldBe lagredeHendelser
+        }
+
+        @Test
+        fun `feil etter hendelseslagring ruller tilbake godkjenningen og tillater nytt forsøk`() {
+            // Arrange
+            val deltaker = lagUtkastMedVedtak()
+            val opprinneligVedtak = vedtakRepository.getForDeltaker(deltaker.id)
+            val opprinneligDeltaker = deltakerRepository.get(deltaker.id)
+            var simulerFeil = true
+            val outbox = brukReellOutbox {
+                if (simulerFeil) error("Feil etter lagring av godkjenningshendelsen")
+            }
+
+            // Act
+            val feil = shouldThrow<IllegalStateException> {
+                pameldingService.innbyggerGodkjennUtkast(deltaker.id)
+            }
+
+            // Assert
+            feil.message shouldBe "Feil etter lagring av godkjenningshendelsen"
+            vedtakRepository.getForDeltaker(deltaker.id) shouldBe opprinneligVedtak
+            deltakerRepository.get(deltaker.id) shouldBe opprinneligDeltaker
+            outbox.hentForDeltaker(deltaker.id) shouldBe emptyList()
+
+            simulerFeil = false
+            pameldingService.innbyggerGodkjennUtkast(deltaker.id)
+
+            vedtakRepository
+                .getForDeltaker(deltaker.id)
+                .shouldNotBeNull()
+                .fattet
+                .shouldNotBeNull()
+            outbox
+                .hentForDeltaker(deltaker.id)
+                .filter { it.topic == Environment.DELTAKER_HENDELSE_TOPIC }
+                .size shouldBe 1
+        }
+
+        @Test
         fun `innbyggerGodkjennUtkast - returnerer deltaker med formatert arrangørnavn`() = runTest {
             // Arrange
             val arrangor = lagArrangor(navn = "TEST ARRANGØR")
-            val deltaker = lagDeltaker(
+            val deltaker = lagUtkastMedVedtak(
                 gjennomforing = lagDeltakerlisteMedDirekteVedtak().copy(arrangor = arrangor),
-                status = lagDeltakerStatus(DeltakerStatus.Type.UTKAST_TIL_PAMELDING),
             )
-            val vedtak = lagVedtak(deltakerVedVedtak = deltaker, fattet = null)
-            val ansatt = lagNavAnsatt(id = vedtak.opprettetAv)
-            val enhet = lagNavEnhet(id = vedtak.opprettetAvEnhet)
-            TestRepository.insertAll(deltaker, ansatt, enhet, vedtak)
 
             // Act
             val result = pameldingService.innbyggerGodkjennUtkast(deltaker.id)
@@ -451,14 +618,7 @@ class PameldingServiceTest : IntegrationTestWithDbBase() {
         @Test
         fun `deltaker med løpende oppstart - vedtak fattes og ny status er godkjent utkast`() = runTest {
             // Arrange
-            val deltaker = lagDeltaker(
-                gjennomforing = lagDeltakerlisteMedDirekteVedtak(),
-                status = lagDeltakerStatus(DeltakerStatus.Type.UTKAST_TIL_PAMELDING),
-            )
-            val vedtak = lagVedtak(deltakerVedVedtak = deltaker)
-            val ansatt = lagNavAnsatt(id = vedtak.opprettetAv)
-            val enhet = lagNavEnhet(id = vedtak.opprettetAvEnhet)
-            TestRepository.insertAll(deltaker, ansatt, enhet, vedtak)
+            val deltaker = lagUtkastMedVedtak()
 
             // Act
             pameldingService.innbyggerGodkjennUtkast(deltaker.id)
@@ -478,14 +638,7 @@ class PameldingServiceTest : IntegrationTestWithDbBase() {
         @Test
         fun `innbyggerGodkjennUtkast - deltaker med felles oppstart - vedtak fattes ikke ny status er søkt inn`() = runTest {
             // Arrange
-            val deltaker = lagDeltaker(
-                gjennomforing = lagDeltakerlisteMedTrengerGodkjenning(),
-                status = lagDeltakerStatus(DeltakerStatus.Type.UTKAST_TIL_PAMELDING),
-            )
-            val vedtak = lagVedtak(deltakerVedVedtak = deltaker)
-            val ansatt = lagNavAnsatt(id = vedtak.opprettetAv)
-            val enhet = lagNavEnhet(id = vedtak.opprettetAvEnhet)
-            TestRepository.insertAll(deltaker, ansatt, enhet, vedtak)
+            val deltaker = lagUtkastMedVedtak(gjennomforing = lagDeltakerlisteMedTrengerGodkjenning())
 
             // Act
             pameldingService.innbyggerGodkjennUtkast(deltaker.id)
@@ -509,17 +662,12 @@ class PameldingServiceTest : IntegrationTestWithDbBase() {
         @Test
         fun `innbyggerGodkjennUtkast - enkeltplass - vedtak fattes og gjennomføring publiseres`() = runTest {
             // Arrange
-            val deltaker = lagDeltaker(
+            val deltaker = lagUtkastMedVedtak(
                 gjennomforing = lagDeltakerlisteMedTrengerGodkjenning()
                     .copy(
                         gjennomforingstype = GjennomforingType.Enkeltplass,
                     ),
-                status = lagDeltakerStatus(DeltakerStatus.Type.UTKAST_TIL_PAMELDING),
             )
-            val vedtak = lagVedtak(deltakerVedVedtak = deltaker, fattet = null)
-            val ansatt = lagNavAnsatt(id = vedtak.opprettetAv)
-            val enhet = lagNavEnhet(id = vedtak.opprettetAvEnhet)
-            TestRepository.insertAll(deltaker, ansatt, enhet, vedtak)
 
             PrisinfoRepoAdapter.lagrePrisinfoForKladdOgUtkast(
                 gjennomforingId = deltaker.gjennomforing.id,
@@ -548,14 +696,7 @@ class PameldingServiceTest : IntegrationTestWithDbBase() {
         @Test
         fun `innbyggerGodkjennUtkast - vedtak kunne ikke fattes - upserter ikke`() = runTest {
             // Arrange
-            val deltaker = lagDeltaker(
-                gjennomforing = lagDeltakerlisteMedDirekteVedtak(),
-                status = lagDeltakerStatus(DeltakerStatus.Type.UTKAST_TIL_PAMELDING),
-            )
-            val vedtak = lagVedtak(deltakerVedVedtak = deltaker, fattet = LocalDateTime.now())
-            val ansatt = lagNavAnsatt(id = vedtak.opprettetAv)
-            val enhet = lagNavEnhet(id = vedtak.opprettetAvEnhet)
-            TestRepository.insertAll(deltaker, ansatt, enhet, vedtak)
+            val deltaker = lagUtkastMedVedtak(fattet = LocalDateTime.now())
 
             // Act & Assert
             val thrown = shouldThrow<IllegalArgumentException> {
