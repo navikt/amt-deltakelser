@@ -232,41 +232,64 @@ class DeltakerService(
     }
 
     fun oppdaterDeltakerStatuser() {
-        val deltakereSomSkalHaAvsluttendeStatus = deltakerRepository
-            .getDeltakereHvorSluttdatoHarPassert()
-            .plus(deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste())
-            .distinct()
-
-        Database.transaction {
-            // avsluttDeltakere burde ha mer finkornede transaksjoner
-            avsluttDeltakere(deltakereSomSkalHaAvsluttendeStatus)
-        }
-
-        val deltakereMedStatusDeltar = deltakerRepository.skalHaStatusDeltar().distinct()
-
-        var antallOppdatert = 0
-        deltakereMedStatusDeltar.forEach { deltaker ->
-            runCatching {
-                Database.transaction {
-                    val nyStatus = nyDeltakerStatus(DeltakerStatus.Type.DELTAR)
-
-                    // kun status er endret, skipper upsert av deltaker
-                    val gjeldendeStatus = lagreDeltakerStatus(
-                        deltakerId = deltaker.id,
-                        nyDeltakerStatus = nyStatus,
-                        erDeltakerSluttdatoEndret = true,
-                    )
-
-                    deltakerProducerService.produce(deltaker.copy(status = gjeldendeStatus))
-                }
-            }.onSuccess {
-                antallOppdatert++
-            }.onFailure { e ->
-                log.error("Feil ved oppdatering av deltaker ${deltaker.id} til DELTAR", e)
+        oppdaterStatuserIBatcher(deltakerRepository::getDeltakereHvorSluttdatoHarPassert) { deltakere ->
+            Database.transaction {
+                avsluttDeltakere(deltakere)
             }
         }
 
-        log.info("Endret status til DELTAR for $antallOppdatert av ${deltakereMedStatusDeltar.size}")
+        oppdaterStatuserIBatcher(deltakerRepository::getDeltakereSomDeltarPaAvsluttetDeltakerliste) { deltakere ->
+            Database.transaction {
+                avsluttDeltakere(deltakere)
+            }
+        }
+
+        oppdaterStatuserIBatcher(deltakerRepository::skalHaStatusDeltar) { deltakereMedStatusDeltar ->
+            var antallOppdatert = 0
+            deltakereMedStatusDeltar.forEach { deltaker ->
+                runCatching {
+                    Database.transaction {
+                        val nyStatus = nyDeltakerStatus(DeltakerStatus.Type.DELTAR)
+
+                        // kun status er endret, skipper upsert av deltaker
+                        val gjeldendeStatus = lagreDeltakerStatus(
+                            deltakerId = deltaker.id,
+                            nyDeltakerStatus = nyStatus,
+                            erDeltakerSluttdatoEndret = true,
+                        )
+
+                        deltakerProducerService.produce(deltaker.copy(status = gjeldendeStatus))
+                    }
+                }.onSuccess {
+                    antallOppdatert++
+                }.onFailure { e ->
+                    log.error("Feil ved oppdatering av deltaker ${deltaker.id} til DELTAR", e)
+                }
+            }
+
+            log.info("Endret status til DELTAR for $antallOppdatert av ${deltakereMedStatusDeltar.size}")
+        }
+    }
+
+    private fun oppdaterStatuserIBatcher(
+        hentDeltakere: () -> List<Deltaker>,
+        oppdaterBatch: (List<Deltaker>) -> Unit,
+    ) {
+        val forsokteStatusIder = mutableSetOf<UUID>()
+
+        while (true) {
+            val deltakere = hentDeltakere().distinct()
+            if (deltakere.isEmpty()) return
+
+            val nyeDeltakere = deltakere.filterNot { it.status.id in forsokteStatusIder }
+            if (nyeDeltakere.isEmpty()) {
+                log.error("Avbryter statusoppdatering: ingen nye statuser i uttrekket, mangler fremdrift")
+                return
+            }
+
+            oppdaterBatch(nyeDeltakere)
+            forsokteStatusIder.addAll(nyeDeltakere.map { it.status.id })
+        }
     }
 
     fun avsluttDeltakere(deltakereSomSkalAvsluttes: List<Deltaker>) {

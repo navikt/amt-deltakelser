@@ -4,6 +4,8 @@ import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
+import io.mockk.spyk
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment.Companion.DELTAKER_EKSTERN_V1_TOPIC
 import no.nav.amt.deltaker.Environment.Companion.DELTAKER_V1_TOPIC
@@ -31,7 +33,10 @@ import no.nav.amt.lib.models.kafka.DeltakerKafkaPayload
 import no.nav.amt.lib.testing.utils.TestData.lagNavAnsatt
 import no.nav.amt.lib.testing.utils.TestData.lagNavEnhet
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -43,6 +48,101 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
     fun setup() {
         navEnhetRepository.upsert(sistEndretAvNavEnhet)
         navAnsattRepository.upsert(sistEndretAvNavAnsatt)
+    }
+
+    @Nested
+    inner class BatcherTests {
+        @ParameterizedTest
+        @CsvSource(
+            "DELTAR, GJENNOMFORES, -1, HAR_SLUTTET",
+            "DELTAR, AVSLUTTET, 10, HAR_SLUTTET",
+            "VENTER_PA_OPPSTART, GJENNOMFORES, 10, DELTAR",
+        )
+        fun `behandler alle deltakere i batcher på høyst hundre`(
+            status: DeltakerStatus.Type,
+            listestatus: GjennomforingStatusType,
+            dagerTilSluttdato: Long,
+            forventetStatus: DeltakerStatus.Type,
+        ) {
+            // Arrange
+            val deltakerliste = lagDeltakerliste(oppstart = Oppstartstype.LOPENDE, status = listestatus)
+            val deltakere = List(101) {
+                lagDeltaker(
+                    status = lagDeltakerStatus(status),
+                    gjennomforing = deltakerliste,
+                    startdato = LocalDate.now().minusWeeks(1),
+                    sluttdato = LocalDate.now().plusDays(dagerTilSluttdato),
+                ).also { deltaker ->
+                    TestRepository.insert(
+                        deltaker,
+                        lagVedtak(
+                            deltakerId = deltaker.id,
+                            deltakerVedVedtak = deltaker,
+                            opprettetAv = sistEndretAvNavAnsatt,
+                            opprettetAvEnhet = sistEndretAvNavEnhet,
+                            fattet = LocalDateTime.now(),
+                        ),
+                    )
+                }
+            }
+            val antallIFoersteBatch = deltakerRepository.getDeltakereHvorSluttdatoHarPassert().size +
+                deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste().size +
+                deltakerRepository.skalHaStatusDeltar().size
+
+            // Act
+            deltakerService.oppdaterDeltakerStatuser()
+
+            // Assert
+            antallIFoersteBatch shouldBe 100
+            deltakerRepository.getDeltakereHvorSluttdatoHarPassert().size shouldBe 0
+            deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste().size shouldBe 0
+            deltakerRepository.skalHaStatusDeltar().size shouldBe 0
+            deltakere.forEach { deltaker ->
+                val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
+                oppdatertDeltaker.status.type shouldBe forventetStatus
+                outboxService.assertProduced<DeltakerKafkaPayload>(deltaker.id, DELTAKER_V2_TOPIC)
+            }
+        }
+
+        @ParameterizedTest
+        @CsvSource("DELTAR, -1", "VENTER_PA_OPPSTART, 10")
+        fun `avbryter når statuser ikke blir oppdatert`(
+            status: DeltakerStatus.Type,
+            dagerTilSluttdato: Long,
+        ) {
+            // Arrange
+            val deltaker = lagDeltaker(
+                status = lagDeltakerStatus(status),
+                gjennomforing = lagDeltakerliste(oppstart = Oppstartstype.LOPENDE),
+                startdato = LocalDate.now().minusWeeks(1),
+                sluttdato = LocalDate.now().plusDays(dagerTilSluttdato),
+            )
+            TestRepository.insert(
+                deltaker,
+                lagVedtak(
+                    deltakerId = deltaker.id,
+                    deltakerVedVedtak = deltaker,
+                    opprettetAv = sistEndretAvNavAnsatt,
+                    opprettetAvEnhet = sistEndretAvNavEnhet,
+                    fattet = LocalDateTime.now(),
+                ),
+            )
+            val service = spyk(deltakerService)
+            every { service.avsluttDeltakere(any()) } returns Unit
+            every { outboxService.insertRecord(any(), any(), any(), any()) } throws IllegalStateException("Feil ved publisering")
+
+            // Act
+            service.oppdaterDeltakerStatuser()
+
+            // Assert
+            if (status == DeltakerStatus.Type.DELTAR) {
+                verify(exactly = 1) { service.avsluttDeltakere(any()) }
+            } else {
+                verify(exactly = 1) { outboxService.insertRecord(any(), any(), any(), any()) }
+            }
+            val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
+            oppdatertDeltaker.status.id shouldBe deltaker.status.id
+        }
     }
 
     @Test
@@ -445,18 +545,21 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
         )
         TestRepository.insert(deltaker1, vedtak1)
 
-        val deltaker2 = lagDeltaker(
-            status = lagDeltakerStatus(DeltakerStatus.Type.VENTER_PA_OPPSTART),
-            startdato = LocalDate.now().minusDays(1),
-            sluttdato = LocalDate.now().plusWeeks(2),
-        )
-        val vedtak2 = lagVedtak(
-            deltakerId = deltaker2.id,
-            deltakerVedVedtak = deltaker2,
-            opprettetAv = sistEndretAvNavAnsatt,
-            opprettetAvEnhet = sistEndretAvNavEnhet,
-        )
-        TestRepository.insert(deltaker2, vedtak2)
+        val deltakereUtenFeil = List(101) {
+            val deltaker = lagDeltaker(
+                status = lagDeltakerStatus(DeltakerStatus.Type.VENTER_PA_OPPSTART),
+                startdato = LocalDate.now().minusDays(1),
+                sluttdato = LocalDate.now().plusWeeks(2),
+            )
+            val vedtak = lagVedtak(
+                deltakerId = deltaker.id,
+                deltakerVedVedtak = deltaker,
+                opprettetAv = sistEndretAvNavAnsatt,
+                opprettetAvEnhet = sistEndretAvNavEnhet,
+            )
+            TestRepository.insert(deltaker, vedtak)
+            deltaker
+        }
 
         every {
             outboxService.insertRecord(
@@ -471,10 +574,19 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
         deltakerService.oppdaterDeltakerStatuser()
 
         // Assert
-        deltakerRepository
-            .get(deltaker2.id)
-            .shouldNotBeNull()
-            .status.type shouldBe DeltakerStatus.Type.DELTAR
+        deltakereUtenFeil.forEach { deltaker ->
+            val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
+            oppdatertDeltaker.status.type shouldBe DeltakerStatus.Type.DELTAR
+        }
+
+        verify(exactly = 1) {
+            outboxService.insertRecord(
+                key = deltaker1.id,
+                value = any(),
+                topic = any(),
+                suppressOutsideTxWarning = any(),
+            )
+        }
 
         deltakerRepository
             .get(deltaker1.id)

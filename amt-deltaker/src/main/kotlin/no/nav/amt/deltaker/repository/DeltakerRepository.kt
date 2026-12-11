@@ -585,6 +585,7 @@ class DeltakerRepository {
             AND d.startdato <= CURRENT_DATE
             AND (d.sluttdato IS NULL OR d.sluttdato >= CURRENT_DATE)
             """.trimIndent(),
+            limit = STATUSOPPDATERING_BATCHSTORRELSE,
         )
 
         return Database.query { session ->
@@ -599,6 +600,7 @@ class DeltakerRepository {
             ds.type IN ($SLUTTDATO_PASSERT_STATUSER_DELIMITED)
             AND d.sluttdato < CURRENT_DATE
             """.trimIndent(),
+            limit = STATUSOPPDATERING_BATCHSTORRELSE,
         )
 
         return Database.query { session ->
@@ -614,6 +616,7 @@ class DeltakerRepository {
             AND dl.status IN ($AVSLUTTENDE_DELTAKERLISTE_STATUSER_DELIMITED)
             AND NOT (dl.gjennomforingstype = 'Enkeltplass' AND t.tiltakskode IN ($ARENA_ENKELTPLASS_TILTAKSKODER_DELIMITED))
             """.trimIndent(),
+            limit = STATUSOPPDATERING_BATCHSTORRELSE,
         )
 
         return Database.query { session ->
@@ -633,6 +636,8 @@ class DeltakerRepository {
     }
 
     private companion object {
+        const val STATUSOPPDATERING_BATCHSTORRELSE = 100
+
         val IKKE_AVSLUTTENDE_STATUSER_DELIMITED = IKKE_AVSLUTTENDE_STATUSER.joinToString { "'${it.name}'" }
 
         val SLUTTDATO_PASSERT_STATUSER_DELIMITED = setOf(
