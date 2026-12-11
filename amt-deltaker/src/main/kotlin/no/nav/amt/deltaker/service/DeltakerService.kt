@@ -272,24 +272,18 @@ class DeltakerService(
     }
 
     private fun oppdaterStatuserIBatcher(
-        hentDeltakere: () -> List<Deltaker>,
+        hentDeltakere: (Set<UUID>) -> List<Deltaker>,
         oppdaterBatch: (List<Deltaker>) -> Unit,
     ) {
         val forsokteStatusIder = mutableSetOf<UUID>()
 
-        while (true) {
-            val deltakere = hentDeltakere().distinct()
-            if (deltakere.isEmpty()) return
-
-            val nyeDeltakere = deltakere.filterNot { it.status.id in forsokteStatusIder }
-            if (nyeDeltakere.isEmpty()) {
-                log.error("Avbryter statusoppdatering: ingen nye statuser i uttrekket, mangler fremdrift")
-                return
+        do {
+            val deltakere = hentDeltakere(forsokteStatusIder).distinct()
+            if (deltakere.isNotEmpty()) {
+                oppdaterBatch(deltakere)
+                forsokteStatusIder.addAll(deltakere.map { it.status.id })
             }
-
-            oppdaterBatch(nyeDeltakere)
-            forsokteStatusIder.addAll(nyeDeltakere.map { it.status.id })
-        }
+        } while (deltakere.isNotEmpty())
     }
 
     fun avsluttDeltakere(deltakereSomSkalAvsluttes: List<Deltaker>) {

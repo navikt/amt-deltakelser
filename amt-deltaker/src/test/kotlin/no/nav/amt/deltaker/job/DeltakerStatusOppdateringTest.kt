@@ -85,15 +85,20 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
                     )
                 }
             }
-            val antallIFoersteBatch = deltakerRepository.getDeltakereHvorSluttdatoHarPassert().size +
-                deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste().size +
-                deltakerRepository.skalHaStatusDeltar().size
+            val foersteBatch = deltakerRepository.getDeltakereHvorSluttdatoHarPassert() +
+                deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste() +
+                deltakerRepository.skalHaStatusDeltar()
+            val forsokteStatusIder = foersteBatch.map { it.status.id }.toSet()
+            val nesteBatch = deltakerRepository.getDeltakereHvorSluttdatoHarPassert(forsokteStatusIder) +
+                deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste(forsokteStatusIder) +
+                deltakerRepository.skalHaStatusDeltar(forsokteStatusIder)
 
             // Act
             deltakerService.oppdaterDeltakerStatuser()
 
             // Assert
-            antallIFoersteBatch shouldBe 100
+            foersteBatch.size shouldBe 100
+            nesteBatch.map { it.status.id }.toSet() shouldBe deltakere.map { it.status.id }.toSet() - forsokteStatusIder
             deltakerRepository.getDeltakereHvorSluttdatoHarPassert().size shouldBe 0
             deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste().size shouldBe 0
             deltakerRepository.skalHaStatusDeltar().size shouldBe 0
@@ -106,7 +111,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
 
         @ParameterizedTest
         @CsvSource("DELTAR, -1", "VENTER_PA_OPPSTART, 10")
-        fun `avbryter når statuser ikke blir oppdatert`(
+        fun `forsøker hver status bare én gang per uttrekk`(
             status: DeltakerStatus.Type,
             dagerTilSluttdato: Long,
         ) {
@@ -529,23 +534,14 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
         outboxService.assertProduced<DeltakerEksternV1Dto>(deltaker.id, DELTAKER_EKSTERN_V1_TOPIC)
     }
 
-    @Test
-    fun `oppdaterDeltakerStatuser - feil for en deltaker - oppdaterer de andre`() = runTest {
+    @ParameterizedTest
+    @CsvSource("1, 101", "100, 1")
+    fun `oppdaterDeltakerStatuser - feil for deltakere - oppdaterer de andre`(
+        antallMedFeil: Int,
+        antallUtenFeil: Int,
+    ) = runTest {
         // Arrange
-        val deltaker1 = lagDeltaker(
-            status = lagDeltakerStatus(DeltakerStatus.Type.VENTER_PA_OPPSTART),
-            startdato = LocalDate.now().minusDays(1),
-            sluttdato = LocalDate.now().plusWeeks(2),
-        )
-        val vedtak1 = lagVedtak(
-            deltakerId = deltaker1.id,
-            deltakerVedVedtak = deltaker1,
-            opprettetAv = sistEndretAvNavAnsatt,
-            opprettetAvEnhet = sistEndretAvNavEnhet,
-        )
-        TestRepository.insert(deltaker1, vedtak1)
-
-        val deltakereUtenFeil = List(101) {
+        val deltakere = List(antallMedFeil + antallUtenFeil) {
             val deltaker = lagDeltaker(
                 status = lagDeltakerStatus(DeltakerStatus.Type.VENTER_PA_OPPSTART),
                 startdato = LocalDate.now().minusDays(1),
@@ -560,38 +556,43 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
             deltaker
         }
+        // Velg feilende deltakere fra første uttrekk, slik at de kan fylle hele batchen.
+        val deltakereMedFeil = deltakerRepository.skalHaStatusDeltar().take(antallMedFeil)
+        val feilendeDeltakerIder = deltakereMedFeil.map { it.id }.toSet()
+        val deltakereUtenFeil = deltakere.filterNot { it.id in feilendeDeltakerIder }
+        val nesteBatch = deltakerRepository.skalHaStatusDeltar(deltakereMedFeil.map { it.status.id }.toSet())
 
         every {
             outboxService.insertRecord(
-                key = deltaker1.id,
+                key = match { it in feilendeDeltakerIder },
                 value = any(),
                 topic = any(),
                 suppressOutsideTxWarning = any(),
             )
-        } throws RuntimeException("Simulert feil for deltaker1")
+        } throws RuntimeException("Simulert feil for deltaker")
 
         // Act
         deltakerService.oppdaterDeltakerStatuser()
 
         // Assert
+        nesteBatch.size shouldBe minOf(antallUtenFeil, 100)
         deltakereUtenFeil.forEach { deltaker ->
             val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
             oppdatertDeltaker.status.type shouldBe DeltakerStatus.Type.DELTAR
         }
 
-        verify(exactly = 1) {
-            outboxService.insertRecord(
-                key = deltaker1.id,
-                value = any(),
-                topic = any(),
-                suppressOutsideTxWarning = any(),
-            )
+        deltakereMedFeil.forEach { deltaker ->
+            verify(exactly = 1) {
+                outboxService.insertRecord(
+                    key = deltaker.id,
+                    value = any(),
+                    topic = any(),
+                    suppressOutsideTxWarning = any(),
+                )
+            }
+            val uendretDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
+            uendretDeltaker.status.id shouldBe deltaker.status.id
         }
-
-        deltakerRepository
-            .get(deltaker1.id)
-            .shouldNotBeNull()
-            .status.type shouldBe DeltakerStatus.Type.VENTER_PA_OPPSTART
     }
 
     @Test
