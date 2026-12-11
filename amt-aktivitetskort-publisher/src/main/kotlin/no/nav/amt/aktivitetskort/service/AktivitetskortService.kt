@@ -65,6 +65,15 @@ class AktivitetskortService(
         .getByDeltakerId(deltakerId)
         .maxByOrNull { it.createdAt }
 
+    // Kortets equals ignorerer endretTidspunkt, slik at bare endret innhold utløser korrigering.
+    fun erAktivitetskortUtdatert(
+        deltaker: Deltaker,
+        melding: Melding,
+    ): Boolean = melding.aktivitetskort != lagAktivitetskort(
+        id = melding.id,
+        deltaker = deltaker,
+    )
+
     fun lagAktivitetskort(deltaker: Deltaker): Aktivitetskort? = tryOpprettMelding(deltaker.id) { opprettMelding(deltaker) }?.aktivitetskort
 
     fun lagAktivitetskort(deltakerId: UUID): Aktivitetskort? = amtDeltakerClient

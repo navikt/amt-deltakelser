@@ -88,6 +88,7 @@ class KafkaConsumerServiceTest(
         every { deltakerRepository.skalOppdatere(any(), any(), any()) } returns true
         every { aktivitetskortService.forberedMelding(any()) } returns forberedtMelding
         every { aktivitetskortService.getSisteMeldingForDeltaker(any()) } returns null
+        every { aktivitetskortService.erAktivitetskortUtdatert(any(), any()) } returns false
     }
 
     private fun TestData.MockContext.stubDeltakerFraAmtDeltaker(
@@ -109,6 +110,22 @@ class KafkaConsumerServiceTest(
 
     @Nested
     inner class DeltakerHendelse {
+        @Test
+        fun `REST-status uten aktivitetskortmapping ignoreres selv om Kafka har støttet status`() {
+            // Arrange
+            ctx.stubDeltakerFraAmtDeltaker(
+                ctx.deltaker.copy(status = ctx.deltaker.status.copy(type = DeltakerStatus.Type.KLADD)),
+            )
+
+            // Act
+            kafkaConsumerService.handleDeltaker(ctx.deltaker.id, ctx.deltaker.toDto(), offset)
+
+            // Assert
+            verify(exactly = 0) { deltakerRepository.skalOppdatere(any(), any(), any()) }
+            verify(exactly = 0) { deltakerRepository.upsert(any(), any(), any()) }
+            verify(exactly = 0) { aktivitetskortService.forberedMelding(any()) }
+        }
+
         @Test
         fun `404 fra amt-deltaker ignorerer oppdateringen uten å endre lokale data`() {
             // Arrange

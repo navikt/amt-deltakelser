@@ -148,6 +148,59 @@ class AktivitetskortServiceTest {
     }
 
     @Nested
+    inner class ErAktivitetskortUtdatert {
+        @Test
+        fun `uendret kort er ikke utdatert selv om endretTidspunkt er forskjellig`() {
+            // Arrange
+            val ctx = TestData.MockContext()
+            val melding = ctx.melding.copy(
+                aktivitetskort = ctx.aktivitetskort.copy(endretTidspunkt = LocalDateTime.now().minusDays(1)),
+            )
+
+            // Act
+            val erUtdatert = aktivitetskortService.erAktivitetskortUtdatert(ctx.deltakerModel(), melding)
+
+            // Assert
+            erUtdatert shouldBe false
+            verify(exactly = 0) { amtArenaAclClient.getArenaIdForAmtId(any()) }
+            verify(exactly = 0) { aktivitetArenaAclClient.getAktivitetIdForArenaId(any()) }
+            verify(exactly = 0) { veilarboppfolgingClient.hentOppfolgingperiode(any()) }
+        }
+
+        @Test
+        fun `endret deltakerstatus oppdages selv om aktivitetsstatus er den samme`() {
+            // Arrange
+            val ctx = TestData.MockContext(
+                deltaker = TestData.lagDeltaker(
+                    status = DeltakerStatusModel(DeltakerStatus.Type.AVBRUTT, null),
+                ),
+            )
+            val deltaker = ctx.deltakerModel().copy(
+                status = DeltakerStatusModel(DeltakerStatus.Type.IKKE_AKTUELL, null),
+            )
+
+            // Act
+            val erUtdatert = aktivitetskortService.erAktivitetskortUtdatert(deltaker, ctx.melding)
+
+            // Assert
+            erUtdatert shouldBe true
+        }
+
+        @Test
+        fun `endret sluttdato gjør kortet utdatert selv om deltakerstatus og aktivitetsstatus er uendret`() {
+            // Arrange
+            val ctx = TestData.MockContext()
+            val deltaker = ctx.deltakerModel().copy(sluttdato = LocalDate.now().plusMonths(2))
+
+            // Act
+            val erUtdatert = aktivitetskortService.erAktivitetskortUtdatert(deltaker, ctx.melding)
+
+            // Assert
+            erUtdatert shouldBe true
+        }
+    }
+
+    @Nested
     inner class ForberedMelding {
         @Test
         fun `forbereder kort uten a lagre eller publisere`() {

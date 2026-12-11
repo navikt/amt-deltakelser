@@ -75,7 +75,12 @@ class DeltakerRepository(
         deltaker: DeltakerDbo,
         offset: Long,
         bypassEqualityCheck: Boolean = false,
-    ): Boolean = skalOppdatere(deltaker, offset, bypassEqualityCheck, getDeltakerMedOffset(deltaker.id))
+    ): Boolean = skalOppdatere(
+        deltaker = deltaker,
+        offset = offset,
+        bypassEqualityCheck = bypassEqualityCheck,
+        oldDeltaker = getDeltakerMedOffset(deltaker.id),
+    )
 
     private fun skalOppdatere(
         deltaker: DeltakerDbo,
