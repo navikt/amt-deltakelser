@@ -18,11 +18,13 @@ import no.nav.amt.aktivitetskort.domain.DeltakerStatusModel
 import no.nav.amt.aktivitetskort.domain.Oppfolgingsperiode
 import no.nav.amt.aktivitetskort.domain.Tag
 import no.nav.amt.aktivitetskort.domain.Tiltak
+import no.nav.amt.aktivitetskort.domain.displayText
 import no.nav.amt.aktivitetskort.exceptions.HistoriskArenaDeltakerException
 import no.nav.amt.aktivitetskort.repositories.ArrangorRepository
 import no.nav.amt.aktivitetskort.repositories.DeltakerRepository
 import no.nav.amt.aktivitetskort.repositories.DeltakerlisteRepository
 import no.nav.amt.aktivitetskort.repositories.MeldingRepository
+import no.nav.amt.aktivitetskort.service.StatusMapping.deltakerStatusTilAktivitetStatus
 import no.nav.amt.aktivitetskort.utils.shouldBeCloseTo
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Kilde
@@ -32,6 +34,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -745,7 +748,171 @@ class KafkaConsumerTest(
         }
     }
 
-    private fun deltakerRecord(ctx: TestData.MockContext) = ConsumerRecord(
+    @Nested
+    inner class StatusoppdateringForDeltaker {
+        private val periodeId = UUID.randomUUID()
+        private val ctx = TestData.MockContext(oppfolgingsperiodeId = periodeId)
+        private val avsluttetDeltaker = ctx.deltaker.copy(
+            status = ctx.deltaker.status.copy(type = DeltakerStatus.Type.HAR_SLUTTET),
+            sluttdato = LocalDate.now().minusDays(1),
+        )
+
+        @BeforeEach
+        fun lagreEksisterendeDeltakerOgKort() {
+            arrangorRepository.upsert(ctx.arrangor)
+            deltakerlisteRepository.upsert(ctx.deltakerliste)
+            deltakerRepository.upsert(ctx.deltaker, offset)
+            testDatabase.insertAktivOppfolgingsperiode(periodeId)
+            meldingRepository.upsert(ctx.melding)
+            mockAmtArenaAclClient(ctx.deltaker.id, 1234)
+            mockAktivitetArenaAclClient(1234, ctx.aktivitetskortId)
+            mockVeilarboppfolgingClient(periodeId)
+        }
+
+        @Test
+        fun `reell statusendring fra REST behandles selv om Kafka-meldingen er lik lagret deltaker`() {
+            // Arrange
+            mockAmtDeltakerClient(ctx, avsluttetDeltaker)
+            val record = deltakerRecord(ctx, offset + 1)
+
+            // Act
+            kafkaConsumer.listen(record, ack)
+
+            // Assert
+            val lagretDeltaker = deltakerRepository.get(ctx.deltaker.id).shouldNotBeNull()
+            lagretDeltaker.status.type shouldBe DeltakerStatus.Type.HAR_SLUTTET
+            val melding = meldingRepository.getByDeltakerId(ctx.deltaker.id).single()
+            melding.id shouldBe ctx.aktivitetskortId
+            melding.aktivitetskort.aktivitetStatus shouldBe AktivitetStatus.FULLFORT
+            antallOutbox(ctx.aktivitetskortId) shouldBe 1
+        }
+
+        @Test
+        fun `deltaker og aktivitetskort lagres med samsvarende status når Kafka og REST er ulike`() {
+            // Arrange
+            mockAmtDeltakerClient(ctx)
+            val record = deltakerRecord(ctx.copy(deltaker = avsluttetDeltaker), offset + 1)
+
+            // Act
+            kafkaConsumer.listen(record, ack)
+
+            // Assert
+            val lagretDeltaker = deltakerRepository.get(ctx.deltaker.id).shouldNotBeNull()
+            val melding = meldingRepository.getByDeltakerId(ctx.deltaker.id).single()
+            melding.aktivitetskort.aktivitetStatus shouldBe deltakerStatusTilAktivitetStatus(lagretDeltaker.status.type).getOrThrow()
+            melding.aktivitetskort.detaljer
+                .single { it.label == Aktivitetskort.STATUS_FOR_DELTAKELSE }
+                .verdi shouldBe displayText(lagretDeltaker.status)
+        }
+
+        @Test
+        fun `uendret deltaker hindrer ikke korrigering av et kort med gammel status`() {
+            // Arrange
+            deltakerRepository.upsert(avsluttetDeltaker, offset + 1)
+            mockAmtDeltakerClient(ctx, avsluttetDeltaker)
+            val record = deltakerRecord(ctx.copy(deltaker = avsluttetDeltaker), offset + 2)
+
+            // Act
+            kafkaConsumer.listen(record, ack)
+
+            // Assert
+            val lagretDeltaker = deltakerRepository.get(ctx.deltaker.id).shouldNotBeNull()
+            lagretDeltaker.status.type shouldBe DeltakerStatus.Type.HAR_SLUTTET
+            val melding = meldingRepository.getByDeltakerId(ctx.deltaker.id).single()
+            melding.id shouldBe ctx.aktivitetskortId
+            melding.oppfolgingperiode shouldBe periodeId
+            melding.aktivitetskort.aktivitetStatus shouldBe AktivitetStatus.FULLFORT
+            antallOutbox(ctx.aktivitetskortId) shouldBe 1
+        }
+
+        @Test
+        fun `eldre offset korrigerer ikke kortet selv om det har gammel status`() {
+            // Arrange
+            deltakerRepository.upsert(avsluttetDeltaker, offset + 2)
+            mockAmtDeltakerClient(ctx, avsluttetDeltaker)
+            val record = deltakerRecord(ctx.copy(deltaker = avsluttetDeltaker), offset + 1)
+
+            // Act
+            kafkaConsumer.listen(record, ack)
+
+            // Assert
+            val lagretDeltaker = deltakerRepository.get(ctx.deltaker.id).shouldNotBeNull()
+            lagretDeltaker.status.type shouldBe DeltakerStatus.Type.HAR_SLUTTET
+            val melding = meldingRepository.getByDeltakerId(ctx.deltaker.id).single()
+            melding.aktivitetskort shouldBe ctx.aktivitetskort
+            antallOutbox(ctx.aktivitetskortId) shouldBe 0
+            verify(exactly = 0) { amtArenaAclClient.getArenaIdForAmtId(ctx.deltaker.id) }
+        }
+
+        @Test
+        fun `senere melding oppdaterer kortet når oppfølgingsperioden er tilgjengelig igjen`() {
+            // Arrange
+            mockAmtDeltakerClient(ctx, avsluttetDeltaker)
+            every { veilarboppfolgingClient.hentOppfolgingperiode(ctx.deltaker.personident) } returns null
+            val avsluttetContext = ctx.copy(deltaker = avsluttetDeltaker)
+            kafkaConsumer.listen(deltakerRecord(avsluttetContext, offset + 1), ack)
+            mockVeilarboppfolgingClient(periodeId)
+            val record = deltakerRecord(avsluttetContext, offset + 2)
+
+            // Act
+            kafkaConsumer.listen(record, ack)
+
+            // Assert
+            val lagretDeltaker = deltakerRepository.get(ctx.deltaker.id).shouldNotBeNull()
+            lagretDeltaker.status.type shouldBe DeltakerStatus.Type.HAR_SLUTTET
+            val melding = meldingRepository.getByDeltakerId(ctx.deltaker.id).single()
+            melding.id shouldBe ctx.aktivitetskortId
+            melding.oppfolgingperiode shouldBe periodeId
+            melding.aktivitetskort.aktivitetStatus shouldBe AktivitetStatus.FULLFORT
+            antallOutbox(ctx.aktivitetskortId) shouldBe 1
+        }
+
+        @Test
+        fun `statusendring som er lik i Kafka og REST oppdaterer deltaker og kort`() {
+            // Arrange
+            mockAmtDeltakerClient(ctx, avsluttetDeltaker)
+            val record = deltakerRecord(ctx.copy(deltaker = avsluttetDeltaker), offset + 1)
+
+            // Act
+            kafkaConsumer.listen(record, ack)
+
+            // Assert
+            val lagretDeltaker = deltakerRepository.get(ctx.deltaker.id).shouldNotBeNull()
+            lagretDeltaker.status.type shouldBe DeltakerStatus.Type.HAR_SLUTTET
+            val melding = meldingRepository.getByDeltakerId(ctx.deltaker.id).single()
+            melding.id shouldBe ctx.aktivitetskortId
+            melding.oppfolgingperiode shouldBe periodeId
+            melding.aktivitetskort.aktivitetStatus shouldBe AktivitetStatus.FULLFORT
+            antallOutbox(ctx.aktivitetskortId) shouldBe 1
+        }
+
+        @Test
+        fun `ny melding uten statusendring publiserer ikke et allerede oppdatert kort på nytt`() {
+            // Arrange
+            mockAmtDeltakerClient(ctx, avsluttetDeltaker)
+            val avsluttetContext = ctx.copy(deltaker = avsluttetDeltaker)
+            kafkaConsumer.listen(deltakerRecord(avsluttetContext, offset + 1), ack)
+            val forrigeMelding = meldingRepository.getByDeltakerId(ctx.deltaker.id).single()
+            val record = deltakerRecord(avsluttetContext, offset + 2)
+
+            // Act
+            kafkaConsumer.listen(record, ack)
+
+            // Assert
+            val lagretDeltaker = deltakerRepository.get(ctx.deltaker.id).shouldNotBeNull()
+            lagretDeltaker.status.type shouldBe DeltakerStatus.Type.HAR_SLUTTET
+            val melding = meldingRepository.getByDeltakerId(ctx.deltaker.id).single()
+            melding.id shouldBe ctx.aktivitetskortId
+            melding.aktivitetskort.aktivitetStatus shouldBe AktivitetStatus.FULLFORT
+            melding.modifiedAt shouldBe forrigeMelding.modifiedAt
+            antallOutbox(ctx.aktivitetskortId) shouldBe 1
+        }
+    }
+
+    private fun deltakerRecord(
+        ctx: TestData.MockContext,
+        offset: Long = this.offset,
+    ) = ConsumerRecord(
         DELTAKER_TOPIC,
         0,
         offset,
