@@ -4,6 +4,7 @@ import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
 import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Melding
 import no.nav.amt.lib.models.arrangor.melding.Vurdering
+import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltakerliste.GjennomforingType
@@ -240,7 +241,12 @@ class KafkaConsumerService(
         ?: emptyList()
 
     private fun toDeltakerOppdatering(historikk: DeltakerHistorikk): Oppdatering? = when (historikk) {
-        is DeltakerHistorikk.Endring -> Oppdatering.DeltakelsesEndring(historikk.endring)
+        is DeltakerHistorikk.Endring -> when (historikk.endring.endring) {
+            is DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak,
+            is DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak,
+            -> null
+            else -> Oppdatering.DeltakelsesEndring(historikk.endring)
+        }
         is DeltakerHistorikk.Forslag -> {
             when (historikk.forslag.status) {
                 is ForslagFraTiltaksarrangor.Status.Avvist -> Oppdatering.AvvistForslag(historikk.forslag)
@@ -261,7 +267,6 @@ class KafkaConsumerService(
         is DeltakerHistorikk.ImportertFraArena,
         is DeltakerHistorikk.Vedtak,
         is DeltakerHistorikk.VurderingFraArrangor,
-        is DeltakerHistorikk.EnkeltplassOkonomiGodkjent,
         -> null
     }
 

@@ -252,12 +252,14 @@ class VeilederApiTest : IntegrationTestBase() {
                 status shouldBe HttpStatusCode.OK
                 val response = objectMapper.readTree(bodyAsText())
                 response.size() shouldBe 2
-                response[0]["vedtaksdetaljer"].isNull shouldBe true
-                response[0]["prisinformasjon"]["pris"].asInt() shouldBe 35000
-                response[1]["type"].asString() shouldBe "EnkeltplassOkonomiGodkjent"
-                response[1]["vedtaksdetaljer"]["startdato"].asString() shouldBe "2026-11-01"
-                response[1]["vedtaksdetaljer"]["bakgrunnsinformasjon"].asString() shouldBe "Bakgrunn ved vedtak"
-                response[1]["prisinformasjon"]["pris"].asInt() shouldBe 20000
+                response[0]["type"].asString() shouldBe "Endring"
+                response[0]["endring"]["type"].asString() shouldBe "GodkjennPrisinfoEndringsvedtak"
+                response[0]["endring"]["prisinformasjon"]["pris"].asInt() shouldBe 35000
+                response[1]["type"].asString() shouldBe "Endring"
+                response[1]["endring"]["type"].asString() shouldBe "GodkjennPrisinfoHovedvedtak"
+                response[1]["endring"]["vedtak"]["startdato"].asString() shouldBe "2026-11-01"
+                response[1]["endring"]["vedtak"]["bakgrunnsinformasjon"].asString() shouldBe "Bakgrunn ved vedtak"
+                response[1]["endring"]["prisinformasjon"]["pris"].asInt() shouldBe 20000
             }
         }
     }

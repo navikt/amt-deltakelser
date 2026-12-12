@@ -7,9 +7,9 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 /*
-    Dette objektet representerer en endring på deltaker
-    Det brukes til å populere deltakerhistorikk(sammen med EndringFraArrangor), og
-    som intern domenemodell i amt-deltaker-bff (blant annet)
+    Dette objektet representerer en endring på deltaker eller en godkjent prisopplysning for enkeltplass.
+    Det brukes til å populere deltakerhistorikk sammen med EndringFraArrangor, og
+    som intern domenemodell i amt-deltaker-bff (blant annet).
 
     https://www.figma.com/board/AIPGnJY7UEFfADbShTPBWh/Domenemodell-Endringer?node-id=0-1&p=f&t=QDpzR8FzLQuPDWiY-0
     OBS! Endring lagres i amt-deltaker deltaker_endring.endring som json så nye felter her må være optional
@@ -74,6 +74,19 @@ data class DeltakerEndring(
                 TILBAKEKALT,
             }
         }
+
+        /** Prisgodkjenning som fører til at hovedvedtak fattes. */
+        data class GodkjennPrisinfoHovedvedtak(
+            val prisinformasjonId: UUID,
+            val prisinformasjon: PrisinformasjonDto,
+            val vedtak: Vedtak,
+        ) : Endring
+
+        /** Prisgodkjenning som håndteres som endringsvedtak, også ved Arena-import. */
+        data class GodkjennPrisinfoEndringsvedtak(
+            val prisinformasjonId: UUID,
+            val prisinformasjon: PrisinformasjonDto,
+        ) : Endring
 
         data class EndreOpplaringKategorisering(
             val opplaringKategoriseringValg: OpplaringKategoriseringValg,

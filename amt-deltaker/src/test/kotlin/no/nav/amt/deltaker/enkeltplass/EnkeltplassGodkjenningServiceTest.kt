@@ -24,7 +24,10 @@ import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltaker
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerStatus
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerliste
+import no.nav.amt.deltaker.utils.data.TestData.lagVedtak
+import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
 import no.nav.amt.internapi.hendelse.HendelseType
+import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
@@ -42,6 +45,8 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.UUID
 
 class EnkeltplassGodkjenningServiceTest {
@@ -49,11 +54,16 @@ class EnkeltplassGodkjenningServiceTest {
     private val vedtakService = mockk<VedtakService>(relaxed = true)
     private val distribuerEndringService = mockk<DistribuerEndringService>(relaxed = true)
     private val navAnsattService = mockk<NavAnsattService>()
+    private val deltakerEndringRepository = mockk<DeltakerEndringRepository>(relaxed = true)
+    private val hovedvedtak = lagVedtak(fattet = LocalDateTime.of(2026, 11, 30, 12, 0))
+    private val hendelseTidspunkt = Instant.parse("2026-11-30T12:00:00Z")
+    private val forventetEndret = hendelseTidspunkt.atZone(ZoneId.systemDefault()).toLocalDateTime()
     private val service = EnkeltplassGodkjenningService(
         deltakerService = deltakerService,
         vedtakService = vedtakService,
         distribuerEndringService = distribuerEndringService,
         navAnsattService = navAnsattService,
+        deltakerEndringRepository = deltakerEndringRepository,
     )
     private val gjennomforingId = UUID.randomUUID()
     private val prisinfoId = UUID.randomUUID()
@@ -71,6 +81,13 @@ class EnkeltplassGodkjenningServiceTest {
     fun setup() {
         mockkObject(Database, PrisinfoRepoAdapter, PrisinfoRepository)
         every { Database.transaction<Any?>(block = any()) } answers { firstArg<() -> Any?>().invoke() }
+        every {
+            vedtakService.godkjentOkonomiFattVedtak(
+                deltaker = any(),
+                sistEndretAv = any(),
+                sistEndretAvEnhet = any(),
+            )
+        } returns hovedvedtak
         every {
             PrisinfoRepoAdapter.lagreOgGodkjennPrisinformasjon(
                 deltaker = any(),
@@ -205,6 +222,21 @@ class EnkeltplassGodkjenningServiceTest {
                     ),
                 )
             }
+            verify(exactly = 1) {
+                deltakerEndringRepository.upsert(
+                    deltakerEndring = match {
+                        it.id == prisinfoId &&
+                            it.endret == forventetEndret &&
+                            it.endretAv == behandler.id &&
+                            it.endretAvEnhet == behandlerEnhet.id &&
+                            it.endring == DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak(
+                                prisinformasjonId = prisinfoId,
+                                prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 12000, begrunnelse = "Overført fra Arena"),
+                            )
+                    },
+                    behandletTidspunkt = any(),
+                )
+            }
             verify(exactly = 0) {
                 vedtakService.godkjentOkonomiFattVedtak(deltaker = any(), sistEndretAv = any(), sistEndretAvEnhet = any())
                 deltakerService.upsertAndProduceDeltakerConditionally(
@@ -247,6 +279,17 @@ class EnkeltplassGodkjenningServiceTest {
                     navAnsatt = behandler,
                     enhet = behandlerEnhet,
                     endring = any(),
+                )
+            }
+            verify(exactly = if (resultat == PrisgodkjenningResultat.GJELDENDE_PRIS_GODKJENT) 1 else 0) {
+                deltakerEndringRepository.upsert(
+                    deltakerEndring = match {
+                        it.endring == DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak(
+                            prisinformasjonId = prisinfoId,
+                            prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 12000, begrunnelse = "Overført fra Arena"),
+                        )
+                    },
+                    behandletTidspunkt = any(),
                 )
             }
             verify(exactly = 0) {
@@ -411,6 +454,21 @@ class EnkeltplassGodkjenningServiceTest {
                     ),
                 )
             }
+            verify(exactly = 1) {
+                deltakerEndringRepository.upsert(
+                    deltakerEndring = match {
+                        it.id == prisinfoId &&
+                            it.endret == forventetEndret &&
+                            it.endretAv == behandler.id &&
+                            it.endretAvEnhet == behandlerEnhet.id &&
+                            it.endring == DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak(
+                                prisinformasjonId = prisinfoId,
+                                prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 12000, begrunnelse = "Endret pris"),
+                            )
+                    },
+                    behandletTidspunkt = any(),
+                )
+            }
             verify(exactly = 0) {
                 vedtakService.godkjentOkonomiFattVedtak(deltaker = any(), sistEndretAv = any(), sistEndretAvEnhet = any())
             }
@@ -446,6 +504,23 @@ class EnkeltplassGodkjenningServiceTest {
                     deltaker = deltaker,
                     sistEndretAv = behandler,
                     sistEndretAvEnhet = behandlerEnhet,
+                )
+            }
+            verify(exactly = 1) {
+                deltakerEndringRepository.upsert(
+                    deltakerEndring = match {
+                        it.id == prisinfoId &&
+                            it.deltakerId == deltaker.id &&
+                            it.endret == forventetEndret &&
+                            it.endretAv == behandler.id &&
+                            it.endretAvEnhet == behandlerEnhet.id &&
+                            it.endring == DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak(
+                                prisinformasjonId = prisinfoId,
+                                prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 12000, begrunnelse = "Endret pris"),
+                                vedtak = hovedvedtak,
+                            )
+                    },
+                    behandletTidspunkt = any(),
                 )
             }
             verify {
@@ -540,6 +615,7 @@ class EnkeltplassGodkjenningServiceTest {
     }
 
     private fun verifyIngenManuelleSideeffekter() {
+        verify(exactly = 0) { deltakerEndringRepository.upsert(deltakerEndring = any(), behandletTidspunkt = any()) }
         verify(exactly = 0) {
             vedtakService.godkjentOkonomiFattVedtak(deltaker = any(), sistEndretAv = any(), sistEndretAvEnhet = any())
         }
@@ -562,7 +638,7 @@ class EnkeltplassGodkjenningServiceTest {
     ): EnkeltplassHendelseV1 = EnkeltplassHendelseV1.PrisinformasjonGodkjent(
         hendelseId = UUID.randomUUID(),
         gjennomforingId = gjennomforingId,
-        tidspunkt = Instant.parse("2026-11-30T12:00:00Z"),
+        tidspunkt = hendelseTidspunkt,
         payload = EnkeltplassHendelseV1.PrisinformasjonBesluttetPayload(
             totrinnskontrollId = prisinfoId,
             prisinformasjon = pris,
@@ -577,7 +653,7 @@ class EnkeltplassGodkjenningServiceTest {
         EnkeltplassHendelseV1.PrisinformasjonOpprettet(
             hendelseId = UUID.randomUUID(),
             gjennomforingId = gjennomforingId,
-            tidspunkt = Instant.parse("2026-11-30T12:00:00Z"),
+            tidspunkt = hendelseTidspunkt,
             payload = EnkeltplassHendelseV1.PrisinformasjonOpprettet.Payload(
                 totrinnskontrollId = prisinfoId,
                 prisinformasjon = Prisinformasjon.Anskaffelse(pris = 12000),

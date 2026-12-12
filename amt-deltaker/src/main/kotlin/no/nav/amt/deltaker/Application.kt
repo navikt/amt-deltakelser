@@ -439,6 +439,7 @@ fun Application.module() {
         vedtakService = vedtakService,
         distribuerEndringService = distribuerEndringService,
         navAnsattService = navAnsattService,
+        deltakerEndringRepository = deltakerEndringRepository,
     )
     val enkeltplassHendelseService = EnkeltplassHendelseService(
         deltakerRepository = deltakerRepository,
