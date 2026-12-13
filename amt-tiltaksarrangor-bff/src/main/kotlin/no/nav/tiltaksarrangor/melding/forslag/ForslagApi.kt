@@ -50,7 +50,7 @@ class ForslagApi(
     )
 
     @PostMapping("/endre-avslutning")
-    fun avslutt(
+    fun endreAvslutning(
         @PathVariable deltakerId: UUID,
         @RequestBody request: EndreAvslutningRequest,
         @AuthenticationPrincipal jwt: Jwt,
@@ -94,7 +94,7 @@ class ForslagApi(
     )
 
     @PostMapping("/startdato")
-    fun sluttdato(
+    fun startdato(
         @PathVariable deltakerId: UUID,
         @RequestBody request: StartdatoRequest,
         @AuthenticationPrincipal jwt: Jwt,
@@ -105,7 +105,7 @@ class ForslagApi(
     )
 
     @PostMapping("/sluttarsak")
-    fun sluttdato(
+    fun sluttarsak(
         @PathVariable deltakerId: UUID,
         @RequestBody request: SluttarsakRequest,
         @AuthenticationPrincipal jwt: Jwt,
