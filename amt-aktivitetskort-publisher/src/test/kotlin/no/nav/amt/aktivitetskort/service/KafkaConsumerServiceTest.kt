@@ -111,7 +111,7 @@ class KafkaConsumerServiceTest(
     @Nested
     inner class DeltakerHendelse {
         @Test
-        fun `REST-status uten aktivitetskortmapping ignoreres selv om Kafka har støttet status`() {
+        fun `oppdateringen ignoreres når amt-deltaker returnerer KLADD selv om Kafka-meldingen har DELTAR`() {
             // Arrange
             ctx.stubDeltakerFraAmtDeltaker(
                 ctx.deltaker.copy(status = ctx.deltaker.status.copy(type = DeltakerStatus.Type.KLADD)),
