@@ -242,7 +242,9 @@ class DeltakerService(
         deltakereSomSkalHaAvsluttendeStatus.forEach { deltaker ->
             try {
                 Database.transaction {
-                    beregnAvsluttendeStatuser(listOf(deltaker)).forEach(::avsluttDeltaker)
+                    DeltakerProgresjonHandler
+                        .getAvsluttendeStatusUtfall(listOf(deltaker))
+                        .forEach(::avsluttDeltaker)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -283,14 +285,10 @@ class DeltakerService(
         log.info("Endret status til DELTAR for $antallOppdatert av ${deltakereMedStatusDeltar.size}")
     }
 
-    fun beregnAvsluttendeStatuser(deltakere: List<Deltaker>): List<Deltaker> =
-        DeltakerProgresjonHandler.getAvsluttendeStatusUtfall(deltakere)
-
     fun avsluttDeltaker(deltakerMedAvsluttendeStatus: Deltaker) {
         val deltaker = oppdaterVedtakForAvbruttUtkast(deltakerMedAvsluttendeStatus)
         val nyStatus = deltaker.status.copy(gyldigFra = LocalDateTime.now())
         deltakerRepository.upsert(deltaker.copy(sistEndret = LocalDateTime.now()))
-
         lagreDeltakerStatus(
             deltakerId = deltaker.id,
             nyDeltakerStatus = nyStatus,

@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
+import no.nav.amt.deltaker.job.DeltakerProgresjonHandler
 import no.nav.amt.deltaker.kafka.payload.DeltakerEksternV1Dto
 import no.nav.amt.deltaker.kafka.payload.DeltakerV1Dto
 import no.nav.amt.deltaker.repository.DeltakerRepositoryTest
@@ -908,8 +909,8 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            deltakerService
-                .beregnAvsluttendeStatuser(listOf(deltaker))
+            DeltakerProgresjonHandler
+                .getAvsluttendeStatusUtfall(listOf(deltaker))
                 .forEach(deltakerService::avsluttDeltaker)
 
             // Assert
@@ -935,8 +936,8 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            deltakerService
-                .beregnAvsluttendeStatuser(listOf(deltaker))
+            DeltakerProgresjonHandler
+                .getAvsluttendeStatusUtfall(listOf(deltaker))
                 .forEach(deltakerService::avsluttDeltaker)
 
             // Assert
@@ -967,8 +968,8 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            deltakerService
-                .beregnAvsluttendeStatuser(listOf(deltaker))
+            DeltakerProgresjonHandler
+                .getAvsluttendeStatusUtfall(listOf(deltaker))
                 .forEach(deltakerService::avsluttDeltaker)
 
             // Assert

@@ -12,6 +12,7 @@ import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
+import no.nav.amt.deltaker.job.DeltakerProgresjonHandler
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.model.Gjennomforing
 import no.nav.amt.deltaker.repository.DeltakerRepository
@@ -72,9 +73,11 @@ class GjennomforingConsumerTest {
         clearAllMocks()
 
         mockkObject(Database)
+        mockkObject(DeltakerProgresjonHandler)
         every { Database.transaction<Any>(any()) } answers {
             firstArg<() -> Any>().invoke()
         }
+        every { DeltakerProgresjonHandler.getAvsluttendeStatusUtfall(any()) } answers { firstArg() }
         every { unleashToggle.skalLeseGjennomforing(any<String>()) } returns true
 
         coEvery { arrangorService.hentArrangor(any<String>()) } answers {
@@ -90,7 +93,6 @@ class GjennomforingConsumerTest {
         every { deltakerRepository.getKladderForDeltakerliste(any()) } returns emptyList()
         every { deltakerProducerService.produce(any<Deltaker>(), any<Boolean>()) } just runs
         every { deltakerProducerService.produce(any<Deltaker>()) } just runs
-        every { deltakerService.beregnAvsluttendeStatuser(any()) } answers { firstArg() }
         every { deltakerService.avsluttDeltaker(any<Deltaker>()) } just runs
         every { kladdService.slettKladd(any()) } just runs
         every { amtGjennomforingProducer.produce(any()) } just runs
@@ -98,7 +100,7 @@ class GjennomforingConsumerTest {
     }
 
     @AfterEach
-    fun cleanup() = unmockkObject(Database)
+    fun cleanup() = unmockkObject(Database, DeltakerProgresjonHandler)
 
     private fun stubEksisterendeDeltakerliste(gjennomforing: Gjennomforing) {
         gjennomforing.arrangor?.let { arrangor ->
@@ -214,7 +216,7 @@ class GjennomforingConsumerTest {
 
             // Assert
             verify(exactly = 1) {
-                deltakerService.beregnAvsluttendeStatuser(
+                DeltakerProgresjonHandler.getAvsluttendeStatusUtfall(
                     match { deltakere ->
                         deltakere.map { it.id }.toSet() == setOf(deltaker.id, deltaker2.id)
                     },
