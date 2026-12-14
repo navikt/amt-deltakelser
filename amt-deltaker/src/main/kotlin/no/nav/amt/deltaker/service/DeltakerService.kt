@@ -243,7 +243,7 @@ class DeltakerService(
                 batchSize = batchSize,
             )
             oppdaterAvsluttendeStatus(deltakere, deltakereSomFeilet)
-        } while (deltakere.isNotEmpty())
+        } while (deltakere.size == batchSize)
 
         return deltakereSomFeilet
     }
@@ -261,7 +261,7 @@ class DeltakerService(
                 batchSize = batchSize,
             )
             oppdaterAvsluttendeStatus(deltakere, deltakereSomFeilet)
-        } while (deltakere.isNotEmpty())
+        } while (deltakere.size == batchSize)
 
         return deltakereSomFeilet
     }
@@ -326,7 +326,7 @@ class DeltakerService(
 
                 antallTotalt++
             }
-        } while (deltakereMedStatusDeltar.isNotEmpty())
+        } while (deltakereMedStatusDeltar.size == batchSize)
 
         log.info("Endret status til DELTAR for $antallOppdatert av $antallTotalt")
     }
