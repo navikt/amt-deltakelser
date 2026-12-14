@@ -577,47 +577,68 @@ class DeltakerRepository {
         }
     }
 
-    fun skalHaStatusDeltar(): List<Deltaker> {
+    fun skalHaStatusDeltar(ekskluderteDeltakerIder: Set<UUID> = emptySet()): List<Deltaker> {
         val sql = buildDeltakerSql(
             "skalHaStatusDeltar",
             """
             ds.type = '${DeltakerStatus.Type.VENTER_PA_OPPSTART.name}'
             AND d.startdato <= CURRENT_DATE
             AND (d.sluttdato IS NULL OR d.sluttdato >= CURRENT_DATE)
+            AND NOT (d.id = ANY(:ekskluderte_deltaker_ider))
             """.trimIndent(),
         )
 
         return Database.query { session ->
-            session.run(queryOf(sql).map(::deltakerRowMapper).asList)
+            session
+                .run(
+                    queryOf(
+                        sql,
+                        mapOf("ekskluderte_deltaker_ider" to ekskluderteDeltakerIder.toTypedArray()),
+                    ).map(::deltakerRowMapper).asList,
+                )
         }
     }
 
-    fun getDeltakereHvorSluttdatoHarPassert(): List<Deltaker> {
+    fun getDeltakereHvorSluttdatoHarPassert(ekskluderteDeltakerIder: Set<UUID> = emptySet()): List<Deltaker> {
         val sql = buildDeltakerSql(
             "getSluttdatoHarPassert",
             """
             ds.type IN ($SLUTTDATO_PASSERT_STATUSER_DELIMITED)
             AND d.sluttdato < CURRENT_DATE
+            AND NOT (d.id = ANY(:ekskluderte_deltaker_ider))
             """.trimIndent(),
         )
 
         return Database.query { session ->
-            session.run(queryOf(sql).map(::deltakerRowMapper).asList)
+            session
+                .run(
+                    queryOf(
+                        sql,
+                        mapOf("ekskluderte_deltaker_ider" to ekskluderteDeltakerIder.toTypedArray()),
+                    ).map(::deltakerRowMapper).asList,
+                )
         }
     }
 
-    fun getDeltakereSomDeltarPaAvsluttetDeltakerliste(): List<Deltaker> {
+    fun getDeltakereSomDeltarPaAvsluttetDeltakerliste(ekskluderteDeltakerIder: Set<UUID> = emptySet()): List<Deltaker> {
         val sql = buildDeltakerSql(
             "getDeltakereSomDeltar",
             """
             ds.type IN ($IKKE_AVSLUTTENDE_STATUSER_DELIMITED)
             AND dl.status IN ($AVSLUTTENDE_DELTAKERLISTE_STATUSER_DELIMITED)
             AND NOT (dl.gjennomforingstype = 'Enkeltplass' AND t.tiltakskode IN ($ARENA_ENKELTPLASS_TILTAKSKODER_DELIMITED))
+            AND NOT (d.id = ANY(:ekskluderte_deltaker_ider))
             """.trimIndent(),
         )
 
         return Database.query { session ->
-            session.run(queryOf(sql).map(::deltakerRowMapper).asList)
+            session
+                .run(
+                    queryOf(
+                        sql,
+                        mapOf("ekskluderte_deltaker_ider" to ekskluderteDeltakerIder.toTypedArray()),
+                    ).map(::deltakerRowMapper).asList,
+                )
         }
     }
 
@@ -633,6 +654,8 @@ class DeltakerRepository {
     }
 
     private companion object {
+        const val DELTAKER_STATUS_UPDATE_BATCH_SIZE = 500
+
         val IKKE_AVSLUTTENDE_STATUSER_DELIMITED = IKKE_AVSLUTTENDE_STATUSER.joinToString { "'${it.name}'" }
 
         val SLUTTDATO_PASSERT_STATUSER_DELIMITED = setOf(
@@ -725,7 +748,7 @@ class DeltakerRepository {
         fun buildDeltakerSql(
             methodName: String,
             whereClause: String,
-            limit: Int? = 500,
+            limit: Int? = DELTAKER_STATUS_UPDATE_BATCH_SIZE,
         ): String = """
         SELECT 
             1 AS "$methodName",

@@ -36,7 +36,15 @@ class StatusUpdateJob(
             if (leaderElection.isLeader() && attributes.getOrNull(isReadyKey) == true) {
                 try {
                     log.info("Kjører jobb for å oppdatere deltakerstatuser")
-                    deltakerService.oppdaterDeltakerStatuser()
+                    val deltakereSomFeiletVedSluttdato =
+                        deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert()
+                    val deltakereSomFeiletVedAvsluttetDeltakerliste =
+                        deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(deltakereSomFeiletVedSluttdato)
+
+                    deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(
+                        deltakereSomFeiletVedAvsluttetDeltakerliste,
+                    )
+
                     log.info("Ferdig med å oppdatere deltakerstatuser")
                 } catch (e: CancellationException) {
                     throw e

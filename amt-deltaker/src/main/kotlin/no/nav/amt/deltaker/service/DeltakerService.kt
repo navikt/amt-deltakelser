@@ -232,14 +232,34 @@ class DeltakerService(
         distribuerEndringService.hendelseForSistBesokt(deltaker, sistBesokt)
     }
 
-    fun oppdaterDeltakerStatuser() {
-        val deltakereSomSkalHaAvsluttendeStatus = deltakerRepository
-            .getDeltakereHvorSluttdatoHarPassert()
-            .plus(deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste())
-            .distinct()
+    fun oppdaterDeltakereHvorSluttdatoHarPassert(): Set<UUID> {
+        val deltakereSomFeilet = mutableSetOf<UUID>()
 
+        do {
+            val deltakere = deltakerRepository.getDeltakereHvorSluttdatoHarPassert(deltakereSomFeilet)
+            oppdaterAvsluttendeStatus(deltakere, deltakereSomFeilet)
+        } while (deltakere.isNotEmpty())
+
+        return deltakereSomFeilet
+    }
+
+    fun oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(ekskluderteDeltakerIder: Set<UUID>): Set<UUID> {
+        val deltakereSomFeilet = ekskluderteDeltakerIder.toMutableSet()
+
+        do {
+            val deltakere = deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste(deltakereSomFeilet)
+            oppdaterAvsluttendeStatus(deltakere, deltakereSomFeilet)
+        } while (deltakere.isNotEmpty())
+
+        return deltakereSomFeilet
+    }
+
+    internal fun oppdaterAvsluttendeStatus(
+        deltakere: List<Deltaker>,
+        deltakereSomFeilet: MutableSet<UUID>,
+    ) {
         // Hver deltaker får sin egen transaksjon, slik at en feil ikke ruller tilbake de andre.
-        deltakereSomSkalHaAvsluttendeStatus.forEach { deltaker ->
+        deltakere.forEach { deltaker ->
             try {
                 Database.transaction {
                     DeltakerProgresjonHandler
@@ -249,40 +269,47 @@ class DeltakerService(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                deltakereSomFeilet.add(deltaker.id)
                 log.error("Feil ved avslutning av deltaker ${deltaker.id}", e)
             }
         }
+    }
 
-        val deltakerIderSomSkalAvsluttes = deltakereSomSkalHaAvsluttendeStatus.map { it.id }.toSet()
-        val deltakereMedStatusDeltar = deltakerRepository
-            .skalHaStatusDeltar()
-            .distinct()
-            .filterNot { it.id in deltakerIderSomSkalAvsluttes }
-
+    fun oppdaterDeltakereSomSkalHaStatusDeltar(ekskluderteDeltakerIder: Set<UUID>) {
+        val deltakereSomFeilet = ekskluderteDeltakerIder.toMutableSet()
+        var antallForesoktOppdatert = 0
         var antallOppdatert = 0
-        deltakereMedStatusDeltar.forEach { deltaker ->
-            try {
-                Database.transaction {
-                    val nyStatus = nyDeltakerStatus(DeltakerStatus.Type.DELTAR)
 
-                    // kun status er endret, skipper upsert av deltaker
-                    val gjeldendeStatus = lagreDeltakerStatus(
-                        deltakerId = deltaker.id,
-                        nyDeltakerStatus = nyStatus,
-                        erDeltakerSluttdatoEndret = true,
-                    )
+        do {
+            val deltakereMedStatusDeltar = deltakerRepository.skalHaStatusDeltar(deltakereSomFeilet)
 
-                    deltakerProducerService.produce(deltaker.copy(status = gjeldendeStatus))
+            deltakereMedStatusDeltar.forEach { deltaker ->
+                try {
+                    Database.transaction {
+                        val nyStatus = nyDeltakerStatus(DeltakerStatus.Type.DELTAR)
+
+                        // kun status er endret, skipper upsert av deltaker
+                        val gjeldendeStatus = lagreDeltakerStatus(
+                            deltakerId = deltaker.id,
+                            nyDeltakerStatus = nyStatus,
+                            erDeltakerSluttdatoEndret = true,
+                        )
+
+                        deltakerProducerService.produce(deltaker.copy(status = gjeldendeStatus))
+                    }
+                    antallOppdatert++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    deltakereSomFeilet.add(deltaker.id)
+                    log.error("Feil ved oppdatering av deltaker ${deltaker.id} til DELTAR", e)
                 }
-                antallOppdatert++
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log.error("Feil ved oppdatering av deltaker ${deltaker.id} til DELTAR", e)
-            }
-        }
 
-        log.info("Endret status til DELTAR for $antallOppdatert av ${deltakereMedStatusDeltar.size}")
+                antallForesoktOppdatert++
+            }
+        } while (deltakereMedStatusDeltar.isNotEmpty())
+
+        log.info("Endret status til DELTAR for $antallOppdatert av $antallForesoktOppdatert")
     }
 
     fun avsluttDeltaker(deltakerMedAvsluttendeStatus: Deltaker) {
