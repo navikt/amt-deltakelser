@@ -25,6 +25,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
+internal const val DELTAKER_STATUS_UPDATE_BATCH_SIZE = 500
+
 class DeltakerRepository {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -577,7 +579,10 @@ class DeltakerRepository {
         }
     }
 
-    fun skalHaStatusDeltar(ekskluderteDeltakerIder: Set<UUID> = emptySet()): List<Deltaker> {
+    fun skalHaStatusDeltar(
+        ekskluderteDeltakerIder: Set<UUID> = emptySet(),
+        batchSize: Int = DELTAKER_STATUS_UPDATE_BATCH_SIZE,
+    ): List<Deltaker> {
         val sql = buildDeltakerSql(
             "skalHaStatusDeltar",
             """
@@ -586,6 +591,7 @@ class DeltakerRepository {
             AND (d.sluttdato IS NULL OR d.sluttdato >= CURRENT_DATE)
             AND NOT (d.id = ANY(:ekskluderte_deltaker_ider))
             """.trimIndent(),
+            limit = batchSize,
         )
 
         return Database.query { session ->
@@ -599,7 +605,10 @@ class DeltakerRepository {
         }
     }
 
-    fun getDeltakereHvorSluttdatoHarPassert(ekskluderteDeltakerIder: Set<UUID> = emptySet()): List<Deltaker> {
+    fun getDeltakereHvorSluttdatoHarPassert(
+        ekskluderteDeltakerIder: Set<UUID> = emptySet(),
+        batchSize: Int = DELTAKER_STATUS_UPDATE_BATCH_SIZE,
+    ): List<Deltaker> {
         val sql = buildDeltakerSql(
             "getSluttdatoHarPassert",
             """
@@ -607,6 +616,7 @@ class DeltakerRepository {
             AND d.sluttdato < CURRENT_DATE
             AND NOT (d.id = ANY(:ekskluderte_deltaker_ider))
             """.trimIndent(),
+            limit = batchSize,
         )
 
         return Database.query { session ->
@@ -620,7 +630,10 @@ class DeltakerRepository {
         }
     }
 
-    fun getDeltakereSomDeltarPaAvsluttetDeltakerliste(ekskluderteDeltakerIder: Set<UUID> = emptySet()): List<Deltaker> {
+    fun getDeltakereSomDeltarPaAvsluttetDeltakerliste(
+        ekskluderteDeltakerIder: Set<UUID> = emptySet(),
+        batchSize: Int = DELTAKER_STATUS_UPDATE_BATCH_SIZE,
+    ): List<Deltaker> {
         val sql = buildDeltakerSql(
             "getDeltakereSomDeltar",
             """
@@ -630,6 +643,7 @@ class DeltakerRepository {
             AND ds.type != '${DeltakerStatus.Type.KLADD.name}'
             AND NOT (d.id = ANY(:ekskluderte_deltaker_ider))
             """.trimIndent(),
+            limit = batchSize,
         )
 
         return Database.query { session ->
@@ -655,8 +669,6 @@ class DeltakerRepository {
     }
 
     private companion object {
-        const val DELTAKER_STATUS_UPDATE_BATCH_SIZE = 500
-
         val IKKE_AVSLUTTENDE_STATUSER_DELIMITED = IKKE_AVSLUTTENDE_STATUSER.joinToString { "'${it.name}'" }
 
         val SLUTTDATO_PASSERT_STATUSER_DELIMITED = setOf(

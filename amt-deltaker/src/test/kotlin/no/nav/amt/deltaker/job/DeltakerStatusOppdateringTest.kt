@@ -4,12 +4,14 @@ import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment.Companion.DELTAKER_EKSTERN_V1_TOPIC
 import no.nav.amt.deltaker.Environment.Companion.DELTAKER_V1_TOPIC
 import no.nav.amt.deltaker.Environment.Companion.DELTAKER_V2_TOPIC
 import no.nav.amt.deltaker.kafka.payload.DeltakerEksternV1Dto
 import no.nav.amt.deltaker.kafka.payload.DeltakerV1Dto
+import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.repository.DeltakerStatusRepository
 import no.nav.amt.deltaker.utils.IntegrationTestWithDbBase
 import no.nav.amt.deltaker.utils.assertProduced
@@ -37,6 +39,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
+    private val testBatchSize = 2
+    private val testParticipantCount = 5
     private val sistEndretAvNavEnhet = lagNavEnhet()
     private val sistEndretAvNavAnsatt = lagNavAnsatt(navEnhetId = sistEndretAvNavEnhet.id)
 
@@ -44,6 +48,19 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
     fun setup() {
         navEnhetRepository.upsert(sistEndretAvNavEnhet)
         navAnsattRepository.upsert(sistEndretAvNavAnsatt)
+    }
+
+    private fun lagOgLagreDeltaker(deltaker: Deltaker): Deltaker {
+        val vedtak = lagVedtak(
+            deltakerId = deltaker.id,
+            deltakerVedVedtak = deltaker,
+            opprettetAv = sistEndretAvNavAnsatt,
+            opprettetAvEnhet = sistEndretAvNavEnhet,
+            fattet = LocalDateTime.now(),
+        )
+        TestRepository.insert(deltaker, vedtak)
+
+        return deltaker
     }
 
     @Nested
@@ -182,6 +199,57 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
                 .shouldNotBeNull()
                 .status.type shouldBe DeltakerStatus.Type.VENTER_PA_OPPSTART
         }
+
+        @Test
+        fun `behandler alle batcher og prøver ikke deltaker med feil på nytt`() = runTest {
+            // Arrange
+            val deltakere = List(testParticipantCount) {
+                lagOgLagreDeltaker(
+                    lagDeltaker(
+                        status = lagDeltakerStatus(DeltakerStatus.Type.VENTER_PA_OPPSTART),
+                        startdato = LocalDate.now().minusDays(1),
+                        sluttdato = LocalDate.now().plusWeeks(2),
+                    ),
+                )
+            }
+            val deltakerSomFeiler = deltakere.first()
+
+            every {
+                outboxService.insertRecord(
+                    key = deltakerSomFeiler.id,
+                    value = any(),
+                    topic = any(),
+                    suppressOutsideTxWarning = any(),
+                )
+            } throws RuntimeException("Simulert feil for deltaker")
+
+            // Act
+            deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(
+                emptySet(),
+                batchSize = testBatchSize,
+            )
+
+            // Assert
+            deltakere.forEach { deltaker ->
+                val forventetStatus = if (deltaker.id == deltakerSomFeiler.id) {
+                    DeltakerStatus.Type.VENTER_PA_OPPSTART
+                } else {
+                    DeltakerStatus.Type.DELTAR
+                }
+                deltakerRepository
+                    .get(deltaker.id)
+                    .shouldNotBeNull()
+                    .status.type shouldBe forventetStatus
+            }
+            verify(exactly = 1) {
+                outboxService.insertRecord(
+                    key = deltakerSomFeiler.id,
+                    value = any(),
+                    topic = any(),
+                    suppressOutsideTxWarning = any(),
+                )
+            }
+        }
     }
 
     @Nested
@@ -318,6 +386,54 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
                 status.type shouldBe DeltakerStatus.Type.FULLFORT
                 sluttdato shouldBe deltaker.sluttdato
+            }
+        }
+
+        @Test
+        fun `behandler alle batcher og prøver ikke deltaker med feil på nytt`() = runTest {
+            // Arrange
+            val deltakere = List(testParticipantCount) {
+                lagOgLagreDeltaker(
+                    lagDeltaker(
+                        status = lagDeltakerStatus(DeltakerStatus.Type.DELTAR),
+                        startdato = LocalDate.now().minusWeeks(1),
+                        sluttdato = LocalDate.now().minusDays(1),
+                    ),
+                )
+            }
+            val deltakerSomFeiler = deltakere.first()
+
+            every {
+                outboxService.insertRecord(
+                    key = deltakerSomFeiler.id,
+                    value = any(),
+                    topic = any(),
+                    suppressOutsideTxWarning = any(),
+                )
+            } throws RuntimeException("Simulert feil for deltaker")
+
+            // Act
+            deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert(batchSize = testBatchSize)
+
+            // Assert
+            deltakere.forEach { deltaker ->
+                val forventetStatus = if (deltaker.id == deltakerSomFeiler.id) {
+                    DeltakerStatus.Type.DELTAR
+                } else {
+                    DeltakerStatus.Type.HAR_SLUTTET
+                }
+                deltakerRepository
+                    .get(deltaker.id)
+                    .shouldNotBeNull()
+                    .status.type shouldBe forventetStatus
+            }
+            verify(exactly = 1) {
+                outboxService.insertRecord(
+                    key = deltakerSomFeiler.id,
+                    value = any(),
+                    topic = any(),
+                    suppressOutsideTxWarning = any(),
+                )
             }
         }
     }
@@ -592,6 +708,63 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
                 .get(deltaker.id)
                 .shouldNotBeNull()
                 .status.type shouldBe DeltakerStatus.Type.VENTER_PA_OPPSTART
+        }
+
+        @Test
+        fun `behandler alle batcher og prøver ikke deltaker med feil på nytt`() = runTest {
+            // Arrange
+            val deltakerliste = lagDeltakerliste(
+                oppstart = Oppstartstype.LOPENDE,
+                sluttDato = LocalDate.now().minusDays(2),
+                status = GjennomforingStatusType.AVSLUTTET,
+            )
+            val deltakere = List(testParticipantCount) {
+                lagOgLagreDeltaker(
+                    lagDeltaker(
+                        status = lagDeltakerStatus(DeltakerStatus.Type.DELTAR),
+                        startdato = LocalDate.now().minusMonths(1),
+                        sluttdato = LocalDate.now().plusDays(2),
+                        gjennomforing = deltakerliste,
+                    ),
+                )
+            }
+            val deltakerSomFeiler = deltakere.first()
+
+            every {
+                outboxService.insertRecord(
+                    key = deltakerSomFeiler.id,
+                    value = any(),
+                    topic = any(),
+                    suppressOutsideTxWarning = any(),
+                )
+            } throws RuntimeException("Simulert feil for deltaker")
+
+            // Act
+            deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(
+                emptySet(),
+                batchSize = testBatchSize,
+            )
+
+            // Assert
+            deltakere.forEach { deltaker ->
+                val forventetStatus = if (deltaker.id == deltakerSomFeiler.id) {
+                    DeltakerStatus.Type.DELTAR
+                } else {
+                    DeltakerStatus.Type.HAR_SLUTTET
+                }
+                deltakerRepository
+                    .get(deltaker.id)
+                    .shouldNotBeNull()
+                    .status.type shouldBe forventetStatus
+            }
+            verify(exactly = 1) {
+                outboxService.insertRecord(
+                    key = deltakerSomFeiler.id,
+                    value = any(),
+                    topic = any(),
+                    suppressOutsideTxWarning = any(),
+                )
+            }
         }
     }
 }

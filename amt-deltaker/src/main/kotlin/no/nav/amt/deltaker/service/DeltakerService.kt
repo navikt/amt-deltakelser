@@ -6,6 +6,7 @@ import no.nav.amt.deltaker.job.DeltakerProgresjonHandler
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
+import no.nav.amt.deltaker.repository.DELTAKER_STATUS_UPDATE_BATCH_SIZE
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.DeltakerStatusRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
@@ -232,22 +233,33 @@ class DeltakerService(
         distribuerEndringService.hendelseForSistBesokt(deltaker, sistBesokt)
     }
 
-    fun oppdaterDeltakereHvorSluttdatoHarPassert(): Set<UUID> {
+    fun oppdaterDeltakereHvorSluttdatoHarPassert(batchSize: Int = DELTAKER_STATUS_UPDATE_BATCH_SIZE): Set<UUID> {
+        requireBatchSize(batchSize)
         val deltakereSomFeilet = mutableSetOf<UUID>()
 
         do {
-            val deltakere = deltakerRepository.getDeltakereHvorSluttdatoHarPassert(deltakereSomFeilet)
+            val deltakere = deltakerRepository.getDeltakereHvorSluttdatoHarPassert(
+                ekskluderteDeltakerIder = deltakereSomFeilet,
+                batchSize = batchSize,
+            )
             oppdaterAvsluttendeStatus(deltakere, deltakereSomFeilet)
         } while (deltakere.isNotEmpty())
 
         return deltakereSomFeilet
     }
 
-    fun oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(ekskluderteDeltakerIder: Set<UUID>): Set<UUID> {
+    fun oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(
+        ekskluderteDeltakerIder: Set<UUID>,
+        batchSize: Int = DELTAKER_STATUS_UPDATE_BATCH_SIZE,
+    ): Set<UUID> {
+        requireBatchSize(batchSize)
         val deltakereSomFeilet = ekskluderteDeltakerIder.toMutableSet()
 
         do {
-            val deltakere = deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste(deltakereSomFeilet)
+            val deltakere = deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste(
+                ekskluderteDeltakerIder = deltakereSomFeilet,
+                batchSize = batchSize,
+            )
             oppdaterAvsluttendeStatus(deltakere, deltakereSomFeilet)
         } while (deltakere.isNotEmpty())
 
@@ -275,13 +287,20 @@ class DeltakerService(
         }
     }
 
-    fun oppdaterDeltakereSomSkalHaStatusDeltar(ekskluderteDeltakerIder: Set<UUID>) {
+    fun oppdaterDeltakereSomSkalHaStatusDeltar(
+        ekskluderteDeltakerIder: Set<UUID>,
+        batchSize: Int = DELTAKER_STATUS_UPDATE_BATCH_SIZE,
+    ) {
+        requireBatchSize(batchSize)
         val deltakereSomFeilet = ekskluderteDeltakerIder.toMutableSet()
-        var antallForesoktOppdatert = 0
+        var antallTotalt = 0
         var antallOppdatert = 0
 
         do {
-            val deltakereMedStatusDeltar = deltakerRepository.skalHaStatusDeltar(deltakereSomFeilet)
+            val deltakereMedStatusDeltar = deltakerRepository.skalHaStatusDeltar(
+                ekskluderteDeltakerIder = deltakereSomFeilet,
+                batchSize = batchSize,
+            )
 
             deltakereMedStatusDeltar.forEach { deltaker ->
                 try {
@@ -305,11 +324,11 @@ class DeltakerService(
                     log.error("Feil ved oppdatering av deltaker ${deltaker.id} til DELTAR", e)
                 }
 
-                antallForesoktOppdatert++
+                antallTotalt++
             }
         } while (deltakereMedStatusDeltar.isNotEmpty())
 
-        log.info("Endret status til DELTAR for $antallOppdatert av $antallForesoktOppdatert")
+        log.info("Endret status til DELTAR for $antallOppdatert av $antallTotalt")
     }
 
     fun avsluttDeltaker(deltakerMedAvsluttendeStatus: Deltaker) {
@@ -334,6 +353,10 @@ class DeltakerService(
         deltaker.copy(vedtaksinformasjon = vedtak.tilVedtaksInformasjon())
     } else {
         deltaker
+    }
+
+    private fun requireBatchSize(batchSize: Int) {
+        require(batchSize > 0) { "batchSize must be greater than zero" }
     }
 
     companion object {
