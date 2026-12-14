@@ -85,7 +85,7 @@ class VarselService(
     }
 
     private fun skalIkkeVarsles(hendelse: Hendelse): Boolean {
-        val alleredeVarslet = varselRepository.getByHendelseId(hendelse.id) != null
+        val alleredeVarslet = varselRepository.existsByHendelseId(hendelse.id)
 
         return if (alleredeVarslet) {
             log.info("Varsel for hendelse ${hendelse.id} er allerede opprettet. Oppretter ikke nytt varsel.")

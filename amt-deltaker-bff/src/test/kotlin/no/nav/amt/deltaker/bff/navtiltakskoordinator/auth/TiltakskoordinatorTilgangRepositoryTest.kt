@@ -1,6 +1,7 @@
 package no.nav.amt.deltaker.bff.navtiltakskoordinator.auth
 
 import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -21,6 +22,7 @@ import no.nav.amt.lib.testing.utils.TestData.lagNavAnsatt
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import java.sql.SQLException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -33,47 +35,67 @@ class TiltakskoordinatorTilgangRepositoryTest {
         val dbExtension = DatabaseTestExtension()
     }
 
-    @Test
-    fun `upsert - ny tilgang - inserter og returnerer tilgang`() {
-        with(TiltakskoordinatorTilgangContext()) {
-            val lagretTilgang = tiltakskoordinatorTilgangRepository.upsert(tilgang).getOrThrow()
-            sammenlignTilganger(lagretTilgang, tilgang)
+    @Nested
+    inner class UpsertTests {
+        @Test
+        fun `upsert - ny tilgang - inserter og returnerer tilgang`() {
+            with(TiltakskoordinatorTilgangContext()) {
+                val lagretTilgang = tiltakskoordinatorTilgangRepository.upsert(tilgang).getOrThrow()
+                sammenlignTilganger(lagretTilgang, tilgang)
+            }
+        }
+
+        @Test
+        fun `upsert - endret tilgang - oppdaterer og returnerer tilgang`() {
+            with(TiltakskoordinatorTilgangContext()) {
+                medAktivTilgang()
+                val avsluttetTilgang = tilgang.copy(gyldigTil = LocalDateTime.now())
+                val lagretTilgang = tiltakskoordinatorTilgangRepository.upsert(avsluttetTilgang).getOrThrow()
+                sammenlignTilganger(avsluttetTilgang, lagretTilgang)
+            }
         }
     }
 
-    @Test
-    fun `upsert - endret tilgang - oppdaterer og returnerer tilgang`() {
-        with(TiltakskoordinatorTilgangContext()) {
-            medAktivTilgang()
-            val avsluttetTilgang = tilgang.copy(gyldigTil = LocalDateTime.now())
-            val lagretTilgang = tiltakskoordinatorTilgangRepository.upsert(avsluttetTilgang).getOrThrow()
-            sammenlignTilganger(avsluttetTilgang, lagretTilgang)
+    @Nested
+    inner class HentAktivTilgangTests {
+        @Test
+        fun `hentAktivTilgang - aktiv tilgang finnes ikke - returnerer null`() {
+            with(TiltakskoordinatorTilgangContext()) {
+                val resultat = tiltakskoordinatorTilgangRepository.hentAktivTilgang(navAnsatt.id, deltakerliste.id)
+                resultat shouldBe null
+            }
         }
-    }
 
-    @Test
-    fun `hentAktivTilgang - aktiv tilgang finnes ikke - returnerer null`() {
-        with(TiltakskoordinatorTilgangContext()) {
-            val resultat = tiltakskoordinatorTilgangRepository.hentAktivTilgang(navAnsatt.id, deltakerliste.id)
-            resultat shouldBe null
+        @Test
+        fun `hentAktivTilgang - inaktiv tilgang finnes - returnerer null`() {
+            with(TiltakskoordinatorTilgangContext()) {
+                medInaktivTilgang()
+                val resultat = tiltakskoordinatorTilgangRepository.hentAktivTilgang(navAnsatt.id, deltakerliste.id)
+                resultat shouldBe null
+            }
         }
-    }
 
-    @Test
-    fun `hentAktivTilgang - inaktiv tilgang finnes - returnerer null`() {
-        with(TiltakskoordinatorTilgangContext()) {
-            medInaktivTilgang()
-            val resultat = tiltakskoordinatorTilgangRepository.hentAktivTilgang(navAnsatt.id, deltakerliste.id)
-            resultat shouldBe null
+        @Test
+        fun `hentAktivTilgang - aktiv tilgang finnes - returnerer tilgang`() {
+            with(TiltakskoordinatorTilgangContext()) {
+                medAktivTilgang()
+                val resultat = tiltakskoordinatorTilgangRepository.hentAktivTilgang(navAnsatt.id, deltakerliste.id)
+                sammenlignTilganger(resultat.shouldNotBeNull(), tilgang)
+            }
         }
-    }
 
-    @Test
-    fun `hentAktivTilgang - aktiv tilgang finnes - returnerer tilgang`() {
-        with(TiltakskoordinatorTilgangContext()) {
-            medAktivTilgang()
-            val resultat = tiltakskoordinatorTilgangRepository.hentAktivTilgang(navAnsatt.id, deltakerliste.id)
-            sammenlignTilganger(resultat.shouldNotBeNull(), tilgang)
+        @Test
+        fun `hentAktivTilgang - flere aktive tilganger - kaster unntak`() {
+            with(TiltakskoordinatorTilgangContext()) {
+                medAktivTilgang()
+                tiltakskoordinatorTilgangRepository
+                    .upsert(tilgang.copy(id = UUID.randomUUID()))
+                    .getOrThrow()
+
+                shouldThrow<SQLException> {
+                    tiltakskoordinatorTilgangRepository.hentAktivTilgang(navAnsatt.id, deltakerliste.id)
+                }
+            }
         }
     }
 

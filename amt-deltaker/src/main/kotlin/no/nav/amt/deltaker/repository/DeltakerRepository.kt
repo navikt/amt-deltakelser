@@ -81,6 +81,8 @@ class DeltakerRepository {
             AND nb.personident = :personident
             AND ds.type = 'KLADD'
             """.trimIndent(),
+            orderBy = "ds.gyldig_fra DESC, ds.created_at DESC",
+            limit = 1,
         )
 
         return Database.query { session ->
@@ -116,7 +118,7 @@ class DeltakerRepository {
         }
     }
 
-    fun getKladd(
+    fun getEnkeltplassKladd(
         personident: String,
         tiltakskode: Tiltakskode,
     ): Deltaker? {
@@ -126,7 +128,10 @@ class DeltakerRepository {
             nb.personident = :personident
             AND t.tiltakskode = :tiltakskode
             AND ds.type = 'KLADD'
+            AND dl.gjennomforingstype = 'Enkeltplass'
             """.trimIndent(),
+            orderBy = "ds.gyldig_fra DESC, ds.created_at DESC",
+            limit = 1,
         )
 
         return Database.query { session ->
@@ -331,7 +336,8 @@ class DeltakerRepository {
                 buildDeltakerSql(
                     methodName = "get",
                     whereClause = "d.id = :id",
-                    limit = null,
+                    orderBy = "ds.gyldig_fra DESC, ds.created_at DESC",
+                    limit = 1,
                 ),
                 mapOf("id" to id),
             ).map(::deltakerRowMapper).asSingle,
@@ -726,6 +732,7 @@ class DeltakerRepository {
             methodName: String,
             whereClause: String,
             limit: Int? = 500,
+            orderBy: String? = null,
         ): String = """
         SELECT 
             1 AS "$methodName",
@@ -807,6 +814,7 @@ class DeltakerRepository {
                 d.id = v.deltaker_id 
                 AND v.gyldig_til IS NULL
             WHERE $whereClause
+            ${orderBy?.let { "ORDER BY $it" } ?: ""}
             ${limit?.let { "LIMIT $limit" } ?: ""}
       """
     }

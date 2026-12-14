@@ -5,7 +5,6 @@ import kotliquery.Session
 import kotliquery.TransactionalSession
 import kotliquery.sessionOf
 import kotliquery.using
-import no.nav.amt.lib.utils.database.Database.query
 import org.flywaydb.core.Flyway
 import javax.sql.DataSource
 
@@ -58,7 +57,10 @@ object Database {
      */
     fun <T> transaction(block: () -> T): T {
         check(transactionalSession == null) { "Nested transactions are not supported" }
-        return sessionOf(dataSource).use { session ->
+        return sessionOf(
+            dataSource = dataSource,
+            strict = true,
+        ).use { session ->
             session.transaction { tx ->
                 transactionalSessionThreadLocal.set(tx)
                 try {
@@ -70,7 +72,12 @@ object Database {
         }
     }
 
-    private fun <A> queryWithNewSession(block: (Session) -> A): A = using(sessionOf(dataSource)) { session ->
+    private fun <A> queryWithNewSession(block: (Session) -> A): A = using(
+        sessionOf(
+            dataSource = dataSource,
+            strict = true,
+        ),
+    ) { session ->
         block(session)
     }
 

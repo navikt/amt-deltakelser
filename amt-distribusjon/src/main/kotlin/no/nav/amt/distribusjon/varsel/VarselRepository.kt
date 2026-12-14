@@ -122,6 +122,13 @@ class VarselRepository {
         }
     }
 
+    /**
+     * TODO: Avklar invariant for aktive varsler per deltaker. `VarselRepository.getAktivt` kan returnere
+     * flere rader, mens `sendVarsel` forventer høyst ett aktivt varsel: det inaktiverer en tidligere beskjed,
+     * men feiler hvis varselet er en oppgave. Hvis domeneregelen er maks ett aktivt varsel per deltaker, undersøk
+     * og rydd eventuelle eksisterende duplikater før en partiell unik indeks legges til på `varsel(deltaker_id) WHERE status = 'AKTIV'`.
+     * Hvis flere aktive varsler kan være gyldige, endre tjenesten til å håndtere dem eksplisitt. Ikke bruk `LIMIT 1`, siden det skjuler duplikater.
+     */
     fun getAktivt(deltakerId: UUID): Varsel? = Database.query { session ->
         session.run(
             queryOf(
@@ -140,15 +147,28 @@ class VarselRepository {
         )
     }
 
-    fun getByHendelseId(hendelseId: UUID): Varsel? = Database.query { session ->
+    fun existsByHendelseId(hendelseId: UUID): Boolean = Database.query { session ->
         session.run(
             queryOf(
-                "SELECT * FROM varsel WHERE hendelser @> ARRAY[:hendelse_id]::uuid[]",
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM varsel
+                    WHERE hendelser @> ARRAY[:hendelse_id]::uuid[]
+                ) AS "exists"
+                """.trimIndent(),
                 mapOf("hendelse_id" to hendelseId),
-            ).map(::rowMapper).asSingle,
-        )
+            ).map { it.boolean("exists") }.asSingle,
+        ) ?: false
     }
 
+    /**
+     * TODO: Avklar og håndhev invariant for ventende beskjeder per deltaker.
+     * `VarselRepository.getVentendeVarsel` filtrerer bare på deltaker og status, men kalles for å slå
+     * sammen en ny beskjed; `Varsel.merge` krever et ventende `BESKJED`. Legg til typefilter hvis dette
+     * er riktig domeneregel. Undersøk og rydd eventuelle duplikater før en partiell unik indeks vurderes
+     * på `varsel(deltaker_id) WHERE status = 'VENTER_PA_UTSENDELSE' AND type = 'BESKJED'`.
+     */
     fun getVentendeVarsel(deltakerId: UUID): Varsel? = Database.query { session ->
         session.run(
             queryOf(

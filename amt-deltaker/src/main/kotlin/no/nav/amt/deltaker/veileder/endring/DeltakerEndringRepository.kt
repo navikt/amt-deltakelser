@@ -93,11 +93,11 @@ class DeltakerEndringRepository {
         val sql = selectDeltakerEndring(
             """
             de.behandlet IS NULL 
-            AND ds.type in ('${DeltakerStatus.Type.VENTER_PA_OPPSTART.name}', '${DeltakerStatus.Type.DELTAR.name}')
             AND de.endring->>'type' = :type
             AND de.endring->>'gyldigFra' <= :now
             """.trimIndent(),
             limit = limit,
+            statusTypeFilter = "ds.type IN ('${DeltakerStatus.Type.VENTER_PA_OPPSTART.name}', '${DeltakerStatus.Type.DELTAR.name}')",
         )
 
         val params = mapOf(
@@ -135,6 +135,7 @@ class DeltakerEndringRepository {
         private fun selectDeltakerEndring(
             whereClause: String,
             limit: Int? = null,
+            statusTypeFilter: String? = null,
         ) = """
             SELECT 
                 de.id               AS "de.id",
@@ -153,13 +154,17 @@ class DeltakerEndringRepository {
                 f.status            AS "f.status"
             FROM 
                 deltaker_endring de
-                JOIN deltaker_status ds ON 
-                    ds.deltaker_id = de.deltaker_id
+                LEFT JOIN forslag f ON f.id = de.forslag_id
+            WHERE $whereClause
+            AND EXISTS (
+                SELECT 1
+                FROM deltaker_status ds
+                WHERE ds.deltaker_id = de.deltaker_id
                     AND ds.gyldig_til IS NULL
                     AND ds.gyldig_fra <= CURRENT_TIMESTAMP
                     AND ds.type != 'FEILREGISTRERT'
-                LEFT JOIN forslag f ON f.id = de.forslag_id
-            WHERE $whereClause
+                    ${statusTypeFilter?.let { "AND $it" } ?: ""}
+            )
             ORDER BY de.created_at, de.id
             ${limit?.let { "LIMIT $it" } ?: ""}
             """.trimIndent()

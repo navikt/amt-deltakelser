@@ -78,12 +78,27 @@ class TiltakshendelseRepository {
         )
     }
 
-    fun getByHendelseId(hendelseId: UUID): Tiltakshendelse? = Database.query { session ->
+    fun existsByHendelseId(hendelseId: UUID): Boolean = Database.query { session ->
+        session.run(
+            queryOf(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM tiltakshendelse
+                    WHERE hendelser @> ARRAY[:hendelse_id]::uuid[]
+                ) AS "exists"
+                """.trimIndent(),
+                mapOf("hendelse_id" to hendelseId),
+            ).map { it.boolean("exists") }.asSingle,
+        ) ?: false
+    }
+
+    fun getAllByHendelseId(hendelseId: UUID): List<Tiltakshendelse> = Database.query { session ->
         session.run(
             queryOf(
                 "SELECT * FROM tiltakshendelse WHERE hendelser @> ARRAY[:hendelse_id]::uuid[]",
                 mapOf("hendelse_id" to hendelseId),
-            ).map(::rowMapper).asSingle,
+            ).map(::rowMapper).asList,
         )
     }
 
