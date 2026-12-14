@@ -252,7 +252,9 @@ class DeltakerService(
         }
 
         val deltakerIderSomSkalAvsluttes = deltakereSomSkalHaAvsluttendeStatus.map { it.id }.toSet()
-        val deltakereMedStatusDeltar = deltakerRepository.skalHaStatusDeltar().distinct()
+        val deltakereMedStatusDeltar = deltakerRepository
+            .skalHaStatusDeltar()
+            .distinct()
             .filterNot { it.id in deltakerIderSomSkalAvsluttes }
 
         var antallOppdatert = 0
