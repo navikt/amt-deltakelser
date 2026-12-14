@@ -90,6 +90,7 @@ class GjennomforingConsumerTest {
         every { deltakerRepository.getKladderForDeltakerliste(any()) } returns emptyList()
         every { deltakerProducerService.produce(any<Deltaker>(), any<Boolean>()) } just runs
         every { deltakerProducerService.produce(any<Deltaker>()) } just runs
+        every { deltakerService.beregnAvsluttendeStatuser(any()) } answers { firstArg() }
         every { deltakerService.avsluttDeltaker(any<Deltaker>()) } just runs
         every { kladdService.slettKladd(any()) } just runs
         every { amtGjennomforingProducer.produce(any()) } just runs
@@ -199,17 +200,28 @@ class GjennomforingConsumerTest {
                 status = GjennomforingStatusType.AVBRUTT,
             ).copy(id = aktivGruppeDeltakerliste.id)
             val deltaker = lagDeltaker(gjennomforing = aktivGruppeDeltakerliste)
+            val deltaker2 = lagDeltaker(gjennomforing = aktivGruppeDeltakerliste)
 
             every { tiltakRepository.get(any()) } returns
                 lagTiltakstype(tiltakskode = Tiltakskode.ARBEIDSFORBEREDENDE_TRENING)
             stubEksisterendeDeltakerliste(aktivGruppeDeltakerliste)
-            every { deltakerRepository.getDeltakereForAvsluttetDeltakerliste(aktivGruppeDeltakerliste.id) } returns listOf(deltaker)
+            every {
+                deltakerRepository.getDeltakereForAvsluttetDeltakerliste(aktivGruppeDeltakerliste.id)
+            } returns listOf(deltaker, deltaker2)
 
             // Act
             consumePayloadFor(avbruttGruppeDeltakerliste)
 
             // Assert
-            verify { deltakerService.avsluttDeltaker(any()) }
+            verify(exactly = 1) {
+                deltakerService.beregnAvsluttendeStatuser(
+                    match { deltakere ->
+                        deltakere.map { it.id }.toSet() == setOf(deltaker.id, deltaker2.id)
+                    },
+                )
+            }
+            verify { deltakerService.avsluttDeltaker(match { it.id == deltaker.id }) }
+            verify { deltakerService.avsluttDeltaker(match { it.id == deltaker2.id }) }
         }
 
         @Test

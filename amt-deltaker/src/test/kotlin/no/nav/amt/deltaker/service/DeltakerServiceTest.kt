@@ -908,7 +908,9 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            deltakerService.avsluttDeltaker(deltaker)
+            deltakerService
+                .beregnAvsluttendeStatuser(listOf(deltaker))
+                .forEach(deltakerService::avsluttDeltaker)
 
             // Assert
             val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
@@ -933,7 +935,9 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            deltakerService.avsluttDeltaker(deltaker)
+            deltakerService
+                .beregnAvsluttendeStatuser(listOf(deltaker))
+                .forEach(deltakerService::avsluttDeltaker)
 
             // Assert
             val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
@@ -963,7 +967,9 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            deltakerService.avsluttDeltaker(deltaker)
+            deltakerService
+                .beregnAvsluttendeStatuser(listOf(deltaker))
+                .forEach(deltakerService::avsluttDeltaker)
 
             // Assert
             val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()

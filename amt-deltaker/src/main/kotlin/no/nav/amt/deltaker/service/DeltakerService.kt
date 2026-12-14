@@ -242,7 +242,7 @@ class DeltakerService(
         deltakereSomSkalHaAvsluttendeStatus.forEach { deltaker ->
             try {
                 Database.transaction {
-                    avsluttDeltaker(deltaker)
+                    beregnAvsluttendeStatuser(listOf(deltaker)).forEach(::avsluttDeltaker)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -283,23 +283,23 @@ class DeltakerService(
         log.info("Endret status til DELTAR for $antallOppdatert av ${deltakereMedStatusDeltar.size}")
     }
 
-    fun avsluttDeltaker(deltakerSomSkalAvsluttes: Deltaker) {
-        DeltakerProgresjonHandler
-            .getAvsluttendeStatusUtfall(listOf(deltakerSomSkalAvsluttes))
-            .map { oppdaterVedtakForAvbruttUtkast(it) }
-            .forEach { deltaker ->
-                val nyStatus = deltaker.status.copy(gyldigFra = LocalDateTime.now())
-                deltakerRepository.upsert(deltaker.copy(sistEndret = LocalDateTime.now()))
-                lagreDeltakerStatus(
-                    deltakerId = deltaker.id,
-                    nyDeltakerStatus = nyStatus,
-                    erDeltakerSluttdatoEndret = true,
-                )
+    fun beregnAvsluttendeStatuser(deltakere: List<Deltaker>): List<Deltaker> =
+        DeltakerProgresjonHandler.getAvsluttendeStatusUtfall(deltakere)
 
-                // henter oppdatert deltaker fra db før publisering på Kafka
-                val deltakerFromDb = getOrThrow(deltaker.id)
-                deltakerProducerService.produce(deltakerFromDb)
-            }
+    fun avsluttDeltaker(deltakerMedAvsluttendeStatus: Deltaker) {
+        val deltaker = oppdaterVedtakForAvbruttUtkast(deltakerMedAvsluttendeStatus)
+        val nyStatus = deltaker.status.copy(gyldigFra = LocalDateTime.now())
+        deltakerRepository.upsert(deltaker.copy(sistEndret = LocalDateTime.now()))
+
+        lagreDeltakerStatus(
+            deltakerId = deltaker.id,
+            nyDeltakerStatus = nyStatus,
+            erDeltakerSluttdatoEndret = true,
+        )
+
+        // henter oppdatert deltaker fra db før publisering på Kafka
+        val deltakerFromDb = getOrThrow(deltaker.id)
+        deltakerProducerService.produce(deltakerFromDb)
     }
 
     private fun oppdaterVedtakForAvbruttUtkast(deltaker: Deltaker) = if (deltaker.status.type == DeltakerStatus.Type.AVBRUTT_UTKAST) {

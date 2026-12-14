@@ -199,7 +199,9 @@ class GjennomforingConsumer(
             .getDeltakereForAvsluttetDeltakerliste(gjennomforing.id)
             .map { it.copy(gjennomforing = gjennomforing) }
 
-        deltakerePaAvbruttDeltakerliste.forEach(deltakerService::avsluttDeltaker)
+        deltakerService
+            .beregnAvsluttendeStatuser(deltakerePaAvbruttDeltakerliste)
+            .forEach(deltakerService::avsluttDeltaker)
     }
 
     internal fun avgrensSluttdatoerTil(gjennomforing: Gjennomforing) {
