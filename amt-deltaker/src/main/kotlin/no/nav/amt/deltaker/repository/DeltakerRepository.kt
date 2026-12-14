@@ -627,6 +627,7 @@ class DeltakerRepository {
             ds.type IN ($IKKE_AVSLUTTENDE_STATUSER_DELIMITED)
             AND dl.status IN ($AVSLUTTENDE_DELTAKERLISTE_STATUSER_DELIMITED)
             AND NOT (dl.gjennomforingstype = 'Enkeltplass' AND t.tiltakskode IN ($ARENA_ENKELTPLASS_TILTAKSKODER_DELIMITED))
+            AND ds.type != '${DeltakerStatus.Type.KLADD.name}'
             AND NOT (d.id = ANY(:ekskluderte_deltaker_ider))
             """.trimIndent(),
         )
