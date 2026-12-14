@@ -90,7 +90,7 @@ class GjennomforingConsumerTest {
         every { deltakerRepository.getKladderForDeltakerliste(any()) } returns emptyList()
         every { deltakerProducerService.produce(any<Deltaker>(), any<Boolean>()) } just runs
         every { deltakerProducerService.produce(any<Deltaker>()) } just runs
-        every { deltakerService.avsluttDeltakere(any<List<Deltaker>>()) } just runs
+        every { deltakerService.avsluttDeltaker(any<Deltaker>()) } just runs
         every { kladdService.slettKladd(any()) } just runs
         every { amtGjennomforingProducer.produce(any()) } just runs
         every { amtGjennomforingProducer.produceTombstone(any()) } returns mockk<OutboxRecord>()
@@ -188,7 +188,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(gruppeDeltakerliste)
 
             // Assert
-            verify(exactly = 0) { deltakerService.avsluttDeltakere(any()) }
+            verify(exactly = 0) { deltakerService.avsluttDeltaker(any()) }
         }
 
         @Test
@@ -209,7 +209,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(avbruttGruppeDeltakerliste)
 
             // Assert
-            verify { deltakerService.avsluttDeltakere(any()) }
+            verify { deltakerService.avsluttDeltaker(any()) }
         }
 
         @Test
@@ -229,7 +229,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(avbruttGruppeDeltakerliste)
 
             // Assert
-            verify { deltakerService.avsluttDeltakere(any()) }
+            verify { deltakerService.avsluttDeltaker(any()) }
         }
 
         @Test
@@ -277,7 +277,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(deltakerliste)
 
             // Assert
-            verify(exactly = 0) { deltakerService.avsluttDeltakere(any()) }
+            verify(exactly = 0) { deltakerService.avsluttDeltaker(any()) }
             verify(exactly = 0) { deltakerProducerService.produce(any<Deltaker>(), any()) }
         }
 
@@ -299,7 +299,7 @@ class GjennomforingConsumerTest {
             // Assert — publiserEnkeltplassDeltaker is called even though deltakerliste is unchanged
             verify { deltakerProducerService.produce(deltaker) }
             // Assert — handterDeltakere is NOT called
-            verify(exactly = 0) { deltakerService.avsluttDeltakere(any()) }
+            verify(exactly = 0) { deltakerService.avsluttDeltaker(any()) }
         }
     }
 

@@ -7,6 +7,8 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.mockk.every
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
@@ -887,7 +889,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
     }
 
     @Nested
-    inner class AvsluttDeltakere {
+    inner class AvsluttDeltaker {
         @Test
         fun `deltaker med passert sluttdato får status HAR_SLUTTET`() = runTest {
             // Arrange
@@ -904,7 +906,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            deltakerService.avsluttDeltakere(listOf(deltaker))
+            deltakerService.avsluttDeltaker(deltaker)
 
             // Assert
             val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
@@ -929,7 +931,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            deltakerService.avsluttDeltakere(listOf(deltaker))
+            deltakerService.avsluttDeltaker(deltaker)
 
             // Assert
             val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
@@ -959,7 +961,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            deltakerService.avsluttDeltakere(listOf(deltaker))
+            deltakerService.avsluttDeltaker(deltaker)
 
             // Assert
             val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
@@ -970,6 +972,37 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
 
     @Nested
     inner class OppdaterDeltakerStatuser {
+        @Test
+        fun `kansellering under oppdatering av deltaker videresendes`() = runTest {
+            // Arrange
+            val deltaker = lagDeltaker(
+                status = lagDeltakerStatus(DeltakerStatus.Type.VENTER_PA_OPPSTART),
+                startdato = LocalDate.now().minusDays(1),
+                sluttdato = LocalDate.now().plusWeeks(4),
+            )
+            val vedtak = lagVedtak(
+                deltakerVedVedtak = deltaker,
+                opprettetAv = navAnsattInTest,
+                opprettetAvEnhet = navEnhetInTest,
+                fattet = LocalDateTime.now(),
+            )
+            TestRepository.insertAll(deltaker, vedtak)
+
+            every {
+                outboxService.insertRecord(
+                    key = deltaker.id,
+                    value = any(),
+                    topic = any(),
+                    suppressOutsideTxWarning = any(),
+                )
+            } throws CancellationException("Simulert kansellering")
+
+            // Act & Assert
+            assertThrows<CancellationException> {
+                deltakerService.oppdaterDeltakerStatuser()
+            }
+        }
+
         @Test
         fun `ingen deltakere å oppdatere gjør ingenting`() = runTest {
             // Arrange — ingen deltakere i databasen

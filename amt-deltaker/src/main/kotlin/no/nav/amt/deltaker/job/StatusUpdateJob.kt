@@ -1,6 +1,7 @@
 package no.nav.amt.deltaker.job
 
 import io.ktor.util.Attributes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,6 +38,8 @@ class StatusUpdateJob(
                     log.info("Kjører jobb for å oppdatere deltakerstatuser")
                     deltakerService.oppdaterDeltakerStatuser()
                     log.info("Ferdig med å oppdatere deltakerstatuser")
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     log.error("Noe gikk galt ved oppdatering av deltakerstatus", e)
                 }

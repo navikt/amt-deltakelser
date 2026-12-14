@@ -1,5 +1,6 @@
 package no.nav.amt.deltaker.service
 
+import kotlinx.coroutines.CancellationException
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.job.DeltakerProgresjonHandler
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
@@ -237,16 +238,24 @@ class DeltakerService(
             .plus(deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste())
             .distinct()
 
-        Database.transaction {
-            // avsluttDeltakere burde ha mer finkornede transaksjoner
-            avsluttDeltakere(deltakereSomSkalHaAvsluttendeStatus)
+        // Hver deltaker får sin egen transaksjon, slik at en feil ikke ruller tilbake de andre.
+        deltakereSomSkalHaAvsluttendeStatus.forEach { deltaker ->
+            try {
+                Database.transaction {
+                    avsluttDeltaker(deltaker)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.error("Feil ved avslutning av deltaker ${deltaker.id}", e)
+            }
         }
 
         val deltakereMedStatusDeltar = deltakerRepository.skalHaStatusDeltar().distinct()
 
         var antallOppdatert = 0
         deltakereMedStatusDeltar.forEach { deltaker ->
-            runCatching {
+            try {
                 Database.transaction {
                     val nyStatus = nyDeltakerStatus(DeltakerStatus.Type.DELTAR)
 
@@ -259,9 +268,10 @@ class DeltakerService(
 
                     deltakerProducerService.produce(deltaker.copy(status = gjeldendeStatus))
                 }
-            }.onSuccess {
                 antallOppdatert++
-            }.onFailure { e ->
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 log.error("Feil ved oppdatering av deltaker ${deltaker.id} til DELTAR", e)
             }
         }
@@ -269,9 +279,9 @@ class DeltakerService(
         log.info("Endret status til DELTAR for $antallOppdatert av ${deltakereMedStatusDeltar.size}")
     }
 
-    fun avsluttDeltakere(deltakereSomSkalAvsluttes: List<Deltaker>) {
+    fun avsluttDeltaker(deltakerSomSkalAvsluttes: Deltaker) {
         DeltakerProgresjonHandler
-            .getAvsluttendeStatusUtfall(deltakereSomSkalAvsluttes)
+            .getAvsluttendeStatusUtfall(listOf(deltakerSomSkalAvsluttes))
             .map { oppdaterVedtakForAvbruttUtkast(it) }
             .forEach { deltaker ->
                 val nyStatus = deltaker.status.copy(gyldigFra = LocalDateTime.now())
