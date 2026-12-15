@@ -30,17 +30,6 @@ class DeltakerStatusOppdateringService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    /**
-     * Kjører statusoppdateringene i samme rekkefølge som [no.nav.amt.deltaker.job.StatusUpdateJob].
-     */
-    fun oppdaterDeltakerStatuser() {
-        val deltakereSomFeiletVedSluttdato = oppdaterDeltakereHvorSluttdatoHarPassert()
-        val deltakereSomFeiletVedAvsluttetDeltakerliste =
-            oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(deltakereSomFeiletVedSluttdato)
-
-        oppdaterDeltakereSomSkalHaStatusDeltar(deltakereSomFeiletVedAvsluttetDeltakerliste)
-    }
-
     fun oppdaterDeltakereHvorSluttdatoHarPassert(batchSize: Int = DELTAKER_STATUS_UPDATE_BATCH_SIZE): Set<UUID> {
         requireBatchSize(batchSize)
         val deltakereSomFeilet = mutableSetOf<UUID>()
@@ -137,19 +126,24 @@ class DeltakerStatusOppdateringService(
     }
 
     /**
-     * Beregner avsluttende statuser, oppdaterer eventuelle utkastvedtak og lagrer og publiserer deltakerne.
+     * Oppdaterer utkastvedtak og systemhendelser for alle deltakerne før noen deltakere lagres og publiseres.
      * Starter ingen transaksjon. Kalleren eier transaksjonsgrensen, og feil kastes videre.
      *
      * @param deltakereSomSkalAvsluttes deltakerne som skal vurderes for avsluttende status
      */
     fun avsluttDeltakere(deltakereSomSkalAvsluttes: List<Deltaker>) {
-        DeltakerProgresjonHandler
+        val deltakereMedOppdatertVedtak = DeltakerProgresjonHandler
             .getAvsluttendeStatusUtfall(deltakereSomSkalAvsluttes)
-            .forEach(::avsluttDeltaker)
+            .map(::oppdaterVedtakForAvbruttUtkast)
+
+        deltakereMedOppdatertVedtak.forEach(::lagreOgPubliserDeltaker)
     }
 
     fun avsluttDeltaker(deltakerMedAvsluttendeStatus: Deltaker) {
-        val deltaker = oppdaterVedtakForAvbruttUtkast(deltakerMedAvsluttendeStatus)
+        lagreOgPubliserDeltaker(oppdaterVedtakForAvbruttUtkast(deltakerMedAvsluttendeStatus))
+    }
+
+    private fun lagreOgPubliserDeltaker(deltaker: Deltaker) {
         val nyStatus = deltaker.status.copy(gyldigFra = LocalDateTime.now())
         deltakerRepository.upsert(deltaker.copy(sistEndret = LocalDateTime.now()))
         deltakerStatusLagringService.lagreDeltakerStatus(
