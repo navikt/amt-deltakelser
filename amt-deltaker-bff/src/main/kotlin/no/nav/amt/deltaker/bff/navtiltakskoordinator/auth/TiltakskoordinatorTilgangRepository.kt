@@ -50,12 +50,6 @@ class TiltakskoordinatorTilgangRepository {
         }
     }
 
-    /** TODO
-     * Anbefalingen er å håndheve én åpen tilgang per ansatt og deltakerliste med en partiell unik indeks på
-     * (nav_ansatt_id, deltakerliste_id) WHERE gyldig_til IS NULL.
-     * Rydd eksisterende duplikater før indeksen legges til, siden valget av hvilken tilgang som beholdes påvirker tilgangsstyringen. I tillegg bør oppslaget kreve
-     * gyldig_fra <= CURRENT_TIMESTAMP ellers kan en framtidig tilgang regnes som aktiv.
-     */
     fun hentAktivTilgang(
         navAnsattId: UUID,
         deltakerlisteId: UUID,

@@ -54,6 +54,19 @@ class TiltakskoordinatorTilgangRepositoryTest {
                 sammenlignTilganger(avsluttetTilgang, lagretTilgang)
             }
         }
+
+        @Test
+        fun `upsert - flere åpne tilganger for samme ansatt og deltakerliste - avvises`() {
+            with(TiltakskoordinatorTilgangContext()) {
+                tiltakskoordinatorTilgangRepository.upsert(tilgang).getOrThrow()
+
+                shouldThrow<SQLException> {
+                    tiltakskoordinatorTilgangRepository
+                        .upsert(tilgang.copy(id = UUID.randomUUID()))
+                        .getOrThrow()
+                }
+            }
+        }
     }
 
     @Nested
@@ -81,20 +94,6 @@ class TiltakskoordinatorTilgangRepositoryTest {
                 medAktivTilgang()
                 val resultat = tiltakskoordinatorTilgangRepository.hentAktivTilgang(navAnsatt.id, deltakerliste.id)
                 sammenlignTilganger(resultat.shouldNotBeNull(), tilgang)
-            }
-        }
-
-        @Test
-        fun `hentAktivTilgang - flere aktive tilganger - kaster unntak`() {
-            with(TiltakskoordinatorTilgangContext()) {
-                medAktivTilgang()
-                tiltakskoordinatorTilgangRepository
-                    .upsert(tilgang.copy(id = UUID.randomUUID()))
-                    .getOrThrow()
-
-                shouldThrow<SQLException> {
-                    tiltakskoordinatorTilgangRepository.hentAktivTilgang(navAnsatt.id, deltakerliste.id)
-                }
             }
         }
     }
