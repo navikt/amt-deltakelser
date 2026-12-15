@@ -122,13 +122,6 @@ class VarselRepository {
         }
     }
 
-    /**
-     * TODO: Avklar invariant for aktive varsler per deltaker. `VarselRepository.getAktivt` kan returnere
-     * flere rader, mens `sendVarsel` forventer høyst ett aktivt varsel: det inaktiverer en tidligere beskjed,
-     * men feiler hvis varselet er en oppgave. Hvis domeneregelen er maks ett aktivt varsel per deltaker, undersøk
-     * og rydd eventuelle eksisterende duplikater før en partiell unik indeks legges til på `varsel(deltaker_id) WHERE status = 'AKTIV'`.
-     * Hvis flere aktive varsler kan være gyldige, endre tjenesten til å håndtere dem eksplisitt. Ikke bruk `LIMIT 1`, siden det skjuler duplikater.
-     */
     fun getAktivt(deltakerId: UUID): Varsel? = Database.query { session ->
         session.run(
             queryOf(

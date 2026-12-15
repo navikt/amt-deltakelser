@@ -12,9 +12,9 @@ import java.util.UUID
 
 class VarselRepositoryTest : IntegrationTestBase() {
     @Nested
-    inner class GetAktivtTests {
+    inner class UpsertTests {
         @Test
-        fun `flere aktive varsler - kaster unntak`() {
+        fun `flere aktive varsler for samme deltaker - avvises ved lagring`() {
             // Arrange
             val deltakerId = UUID.randomUUID()
             varselRepository.upsert(
@@ -24,18 +24,15 @@ class VarselRepositoryTest : IntegrationTestBase() {
                     deltakerId = deltakerId,
                 ),
             )
-            varselRepository.upsert(
-                Varselsdata.varsel(
-                    type = Varsel.Type.OPPGAVE,
-                    status = Varsel.Status.AKTIV,
-                    deltakerId = deltakerId,
-                ),
+            val oppgave = Varselsdata.varsel(
+                type = Varsel.Type.OPPGAVE,
+                status = Varsel.Status.AKTIV,
+                deltakerId = deltakerId,
             )
 
             // Act og assert
-            shouldThrow<SQLException> {
-                varselRepository.getAktivt(deltakerId)
-            }
+            val feil = shouldThrow<SQLException> { varselRepository.upsert(oppgave) }
+            feil.sqlState shouldBe "23505"
         }
     }
 
