@@ -8,7 +8,6 @@ import no.nav.amt.deltaker.navenhet.NavEnhetRepository
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.tiltaksarrangor.vurdering.VurderingRepository
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
-import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Kilde
@@ -63,7 +62,7 @@ class DeltakerKafkaPayloadBuilder(
             prosentStilling = deltaker.deltakelsesprosent,
             endretDato = maxOf(deltaker.status.opprettet, deltaker.sistEndret),
             kilde = deltaker.kilde,
-            innhold = deltaker.deltakelsesinnhold?.toDeltakelsesinnholdDto(),
+            innhold = deltaker.deltakelsesinnhold?.let(DeltakelsesinnholdKafkaMapper::buildV1),
             deltakelsesmengder = getDeltakelsesmengder(
                 deltaker = deltaker,
                 historikk = deltakerhistorikk,
@@ -111,7 +110,7 @@ class DeltakerKafkaPayloadBuilder(
             registrertTidspunkt = innsoktDato,
             endretTidspunkt = maxOf(deltaker.status.opprettet, deltaker.sistEndret),
             kilde = deltaker.kilde,
-            innhold = deltaker.deltakelsesinnhold?.toDeltakelseEksternV1InnholdDto(),
+            innhold = deltaker.deltakelsesinnhold?.let(DeltakelsesinnholdKafkaMapper::buildEksternV1),
             deltakelsesmengder = getDeltakelsesmengder(
                 deltaker = deltaker,
                 historikk = deltakerhistorikk,
@@ -223,26 +222,6 @@ class DeltakerKafkaPayloadBuilder(
             begrunnelse = it.begrunnelse,
         )
     }
-
-    private fun Deltakelsesinnhold.toDeltakelsesinnholdDto() = DeltakerV1Dto.DeltakelsesinnholdDto(
-        ledetekst = ledetekst,
-        innhold = innhold.filter { it.valgt }.map {
-            DeltakerV1Dto.InnholdDto(
-                tekst = it.tekst,
-                innholdskode = it.innholdskode,
-            )
-        },
-    )
-
-    private fun Deltakelsesinnhold.toDeltakelseEksternV1InnholdDto() = DeltakerEksternV1Dto.DeltakelsesinnholdDto(
-        ledetekst = ledetekst,
-        valgtInnhold = innhold.filter { it.valgt }.map {
-            DeltakerEksternV1Dto.InnholdDto(
-                tekst = if (it.erFritekstInnholdsElement) it.beskrivelse!! else it.tekst,
-                innholdskode = it.innholdskode,
-            )
-        },
-    )
 
     private fun DeltakerHistorikk.getSistEndretAv(): UUID = when (this) {
         is DeltakerHistorikk.Vedtak -> vedtak.sistEndretAv

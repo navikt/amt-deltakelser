@@ -65,6 +65,15 @@ class AktivitetskortService(
         .getByDeltakerId(deltakerId)
         .maxByOrNull { it.createdAt }
 
+    // Kortets equals ignorerer endretTidspunkt, slik at bare endret innhold utløser korrigering.
+    fun erAktivitetskortUtdatert(
+        deltaker: Deltaker,
+        melding: Melding,
+    ): Boolean = melding.aktivitetskort != lagAktivitetskort(
+        id = melding.id,
+        deltaker = deltaker,
+    )
+
     fun lagAktivitetskort(deltaker: Deltaker): Aktivitetskort? = tryOpprettMelding(deltaker.id) { opprettMelding(deltaker) }?.aktivitetskort
 
     fun lagAktivitetskort(deltakerId: UUID): Aktivitetskort? = amtDeltakerClient
@@ -226,32 +235,44 @@ class AktivitetskortService(
                 ),
             )
 
-        val nyesteAktivitetskortForDeltaker = getSisteMeldingForDeltaker(deltaker.id)
-
-        if (deltaker.kilde == Kilde.ARENA &&
-            nyesteAktivitetskortForDeltaker == null &&
+        val erAvsluttetArenaDeltakerFoerPeriodestart = deltaker.kilde == Kilde.ARENA &&
             deltaker.status.type in avsluttendeStatuser &&
             deltaker.status.gyldigFra?.isBefore(oppfolgingsperiode.startDato) == true
-        ) {
+
+        // Finn eventuell lagret melding med oppgitt kort-ID når Arena-deltakelsen er avsluttet før gjeldende periode.
+        // eksisterendeHistoriskMelding brukes nedenfor til å tillate korrigering og bevare den lagrede periodekoblingen.
+        val eksisterendeHistoriskMelding = if (erAvsluttetArenaDeltakerFoerPeriodestart && meldingId != null) {
+            meldingRepository.getByDeltakerId(deltaker.id).find { it.id == meldingId }
+        } else {
+            null
+        }
+
+        // Ikke opprett et nytt kort for en Arena-deltakelse avsluttet før gjeldende oppfølgingsperiode.
+        // Sjekken må skje før ACL-oppslaget, som kan gi en ny kort-ID.
+        if (erAvsluttetArenaDeltakerFoerPeriodestart && eksisterendeHistoriskMelding == null) {
             return ForberedtMelding.Avvist(
                 deltakerId = deltaker.id,
                 feil = FeilOppfolgingsperiodeException(
-                    "Lager ikke aktivitetskort for ukjent arenadeltaker i oppfølgingsperiode: ${oppfolgingsperiode.id}" +
-                        "deltaker ${deltaker.id} er avsluttet ${deltaker.status.gyldigFra} " +
-                        "før nåværende oppfølgingsperiode startet ${oppfolgingsperiode.startDato}",
+                    "Oppretter ikke nytt aktivitetskort i oppfølgingsperiode ${oppfolgingsperiode.id} " +
+                        "for Arena-deltaker ${deltaker.id} som er avsluttet ${deltaker.status.gyldigFra} " +
+                        "før periodestart ${oppfolgingsperiode.startDato}",
                 ),
                 oppfolgingsperiode = oppfolgingsperiode,
             )
         }
 
-        val aktivitetskortId = try {
-            meldingId ?: getAktivitetskortId(
-                deltaker = deltaker,
-                oppfolgingsperiode = oppfolgingsperiode,
-            )
-        } catch (e: HistoriskArenaDeltakerException) {
-            return ForberedtMelding.Avvist(deltakerId = deltaker.id, feil = e)
-        }
+        val aktivitetskortId = meldingId
+            ?: try {
+                getAktivitetskortId(
+                    deltaker = deltaker,
+                    oppfolgingsperiode = oppfolgingsperiode,
+                )
+            } catch (e: HistoriskArenaDeltakerException) {
+                return ForberedtMelding.Avvist(
+                    deltakerId = deltaker.id,
+                    feil = e,
+                )
+            }
 
         val aktivitetskort = lagAktivitetskort(
             id = aktivitetskortId,
@@ -264,10 +285,18 @@ class AktivitetskortService(
             deltakerlisteId = deltaker.gjennomforing.id,
             arrangorId = deltaker.gjennomforing.arrangor.id,
             aktivitetskort = aktivitetskort,
-            oppfolgingperiode = oppfolgingsperiode.id,
+            // Ukjent historisk periode (null) må ikke erstattes med gjeldende periode ved korrigering.
+            oppfolgingperiode = if (eksisterendeHistoriskMelding != null) {
+                eksisterendeHistoriskMelding.oppfolgingperiode
+            } else {
+                oppfolgingsperiode.id
+            },
         )
 
-        return ForberedtMelding.Klar(melding, oppfolgingsperiode)
+        return ForberedtMelding.Klar(
+            melding = melding,
+            oppfolgingsperiode = oppfolgingsperiode,
+        )
     }
 
     private fun lagreOgPubliser(forberedtMelding: ForberedtMelding): Melding {

@@ -60,6 +60,7 @@ import no.nav.amt.deltaker.navenhet.NavEnhetConsumer
 import no.nav.amt.deltaker.navenhet.NavEnhetRepository
 import no.nav.amt.deltaker.navenhet.NavEnhetService
 import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
+import no.nav.amt.deltaker.navtiltakskoordinator.TiltakskoordinatorEndringService
 import no.nav.amt.deltaker.navtiltakskoordinator.TiltakskoordinatorService
 import no.nav.amt.deltaker.navtiltakskoordinator.ulestdeltakerhendelse.DeltakerEndringHendelseConsumer
 import no.nav.amt.deltaker.navtiltakskoordinator.ulestdeltakerhendelse.UlestHendelseRepository
@@ -73,6 +74,7 @@ import no.nav.amt.deltaker.service.DeltakerEndringBeregner
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
+import no.nav.amt.deltaker.service.HendelseFactory
 import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.service.VeilederEndringService
 import no.nav.amt.deltaker.tiltak.TiltakConsumer
@@ -290,7 +292,7 @@ fun Application.module() {
         navAnsattService = navAnsattService,
         navEnhetRepository = navEnhetRepository,
         navEnhetService = navEnhetService,
-        deltakerHistorikkService = deltakerHistorikkService,
+        hendelseFactory = HendelseFactory(deltakerHistorikkService),
         vurderingService = vurderingService,
         unleashToggle = unleashToggle,
     )
@@ -459,16 +461,20 @@ fun Application.module() {
         deltakerRepository = deltakerRepository,
     )
 
-    val tiltakskoordinatorService = TiltakskoordinatorService(
-        deltakerRepository = deltakerRepository,
+    val tiltakskoordinatorEndringService = TiltakskoordinatorEndringService(
         deltakerService = deltakerService,
         endringFraTiltakskoordinatorRepository = endringFraTiltakskoordinatorRepository,
-        navAnsattService = navAnsattService,
-        navEnhetService = navEnhetService,
         deltakerProducerService = deltakerProducerService,
         distribuerEndringService = distribuerEndringService,
         vedtakService = vedtakService,
+    )
+
+    val tiltakskoordinatorService = TiltakskoordinatorService(
+        deltakerRepository = deltakerRepository,
+        navAnsattService = navAnsattService,
+        navEnhetService = navEnhetService,
         deltakerLaaseService = deltakerLaaseService,
+        tiltakskoordinatorEndringService = tiltakskoordinatorEndringService,
     )
 
     val digitalBrukerService = DigitalBrukerService(

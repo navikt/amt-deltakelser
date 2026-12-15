@@ -46,6 +46,7 @@ import no.nav.amt.deltaker.navansatt.NavAnsattService
 import no.nav.amt.deltaker.navenhet.NavEnhetRepository
 import no.nav.amt.deltaker.navenhet.NavEnhetService
 import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
+import no.nav.amt.deltaker.navtiltakskoordinator.TiltakskoordinatorEndringService
 import no.nav.amt.deltaker.navtiltakskoordinator.TiltakskoordinatorService
 import no.nav.amt.deltaker.navtiltakskoordinator.ulestdeltakerhendelse.UlestHendelseRepository
 import no.nav.amt.deltaker.repository.DeltakerRepository
@@ -57,6 +58,7 @@ import no.nav.amt.deltaker.service.DeltakerEndringBeregner
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
+import no.nav.amt.deltaker.service.HendelseFactory
 import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.service.VeilederEndringService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
@@ -208,7 +210,7 @@ abstract class IntegrationTestBase {
             navAnsattService = navAnsattService,
             navEnhetRepository = navEnhetRepository,
             navEnhetService = navEnhetService,
-            deltakerHistorikkService = deltakerHistorikkService,
+            hendelseFactory = HendelseFactory(deltakerHistorikkService),
             vurderingService = vurderingService,
             unleashToggle = unleashToggle,
         )
@@ -329,17 +331,23 @@ abstract class IntegrationTestBase {
             importertFraArenaRepository = importertFraArenaRepository,
         )
     }
-    protected open val tiltakskoordinatorService: TiltakskoordinatorService by lazy {
-        TiltakskoordinatorService(
-            deltakerRepository = deltakerRepository,
+    protected open val tiltakskoordinatorEndringService: TiltakskoordinatorEndringService by lazy {
+        TiltakskoordinatorEndringService(
+            deltakerService = deltakerService,
             deltakerProducerService = deltakerProducerService,
             vedtakService = vedtakService,
             endringFraTiltakskoordinatorRepository = endringFraTiltakskoordinatorRepository,
             distribuerEndringService = distribuerEndringService,
+        )
+    }
+
+    protected open val tiltakskoordinatorService: TiltakskoordinatorService by lazy {
+        TiltakskoordinatorService(
+            deltakerRepository = deltakerRepository,
             navEnhetService = navEnhetService,
             navAnsattService = navAnsattService,
-            deltakerService = deltakerService,
             deltakerLaaseService = deltakerLaaseService,
+            tiltakskoordinatorEndringService = tiltakskoordinatorEndringService,
         )
     }
 

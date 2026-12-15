@@ -1,10 +1,12 @@
 package no.nav.amt.deltaker.service
 
+import kotlinx.coroutines.CancellationException
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.job.DeltakerProgresjonHandler
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
+import no.nav.amt.deltaker.repository.DELTAKER_STATUS_UPDATE_BATCH_SIZE
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.DeltakerStatusRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
@@ -231,61 +233,117 @@ class DeltakerService(
         distribuerEndringService.hendelseForSistBesokt(deltaker, sistBesokt)
     }
 
-    fun oppdaterDeltakerStatuser() {
-        val deltakereSomSkalHaAvsluttendeStatus = deltakerRepository
-            .getDeltakereHvorSluttdatoHarPassert()
-            .plus(deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste())
-            .distinct()
+    fun oppdaterDeltakereHvorSluttdatoHarPassert(batchSize: Int = DELTAKER_STATUS_UPDATE_BATCH_SIZE): Set<UUID> {
+        requireBatchSize(batchSize)
+        val deltakereSomFeilet = mutableSetOf<UUID>()
 
-        Database.transaction {
-            // avsluttDeltakere burde ha mer finkornede transaksjoner
-            avsluttDeltakere(deltakereSomSkalHaAvsluttendeStatus)
-        }
+        do {
+            val deltakere = deltakerRepository.getDeltakereHvorSluttdatoHarPassert(
+                ekskluderteDeltakerIder = deltakereSomFeilet,
+                batchSize = batchSize,
+            )
+            oppdaterAvsluttendeStatus(deltakere, deltakereSomFeilet)
+        } while (deltakere.size == batchSize)
 
-        val deltakereMedStatusDeltar = deltakerRepository.skalHaStatusDeltar().distinct()
-
-        var antallOppdatert = 0
-        deltakereMedStatusDeltar.forEach { deltaker ->
-            runCatching {
-                Database.transaction {
-                    val nyStatus = nyDeltakerStatus(DeltakerStatus.Type.DELTAR)
-
-                    // kun status er endret, skipper upsert av deltaker
-                    val gjeldendeStatus = lagreDeltakerStatus(
-                        deltakerId = deltaker.id,
-                        nyDeltakerStatus = nyStatus,
-                        erDeltakerSluttdatoEndret = true,
-                    )
-
-                    deltakerProducerService.produce(deltaker.copy(status = gjeldendeStatus))
-                }
-            }.onSuccess {
-                antallOppdatert++
-            }.onFailure { e ->
-                log.error("Feil ved oppdatering av deltaker ${deltaker.id} til DELTAR", e)
-            }
-        }
-
-        log.info("Endret status til DELTAR for $antallOppdatert av ${deltakereMedStatusDeltar.size}")
+        return deltakereSomFeilet
     }
 
-    fun avsluttDeltakere(deltakereSomSkalAvsluttes: List<Deltaker>) {
-        DeltakerProgresjonHandler
-            .getAvsluttendeStatusUtfall(deltakereSomSkalAvsluttes)
-            .map { oppdaterVedtakForAvbruttUtkast(it) }
-            .forEach { deltaker ->
-                val nyStatus = deltaker.status.copy(gyldigFra = LocalDateTime.now())
-                deltakerRepository.upsert(deltaker.copy(sistEndret = LocalDateTime.now()))
-                lagreDeltakerStatus(
-                    deltakerId = deltaker.id,
-                    nyDeltakerStatus = nyStatus,
-                    erDeltakerSluttdatoEndret = true,
-                )
+    fun oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(
+        ekskluderteDeltakerIder: Set<UUID>,
+        batchSize: Int = DELTAKER_STATUS_UPDATE_BATCH_SIZE,
+    ): Set<UUID> {
+        requireBatchSize(batchSize)
+        val deltakereSomFeilet = ekskluderteDeltakerIder.toMutableSet()
 
-                // henter oppdatert deltaker fra db før publisering på Kafka
-                val deltakerFromDb = getOrThrow(deltaker.id)
-                deltakerProducerService.produce(deltakerFromDb)
+        do {
+            val deltakere = deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste(
+                ekskluderteDeltakerIder = deltakereSomFeilet,
+                batchSize = batchSize,
+            )
+            oppdaterAvsluttendeStatus(deltakere, deltakereSomFeilet)
+        } while (deltakere.size == batchSize)
+
+        return deltakereSomFeilet
+    }
+
+    internal fun oppdaterAvsluttendeStatus(
+        deltakere: List<Deltaker>,
+        deltakereSomFeilet: MutableSet<UUID>,
+    ) {
+        // Hver deltaker får sin egen transaksjon, slik at en feil ikke ruller tilbake de andre.
+        deltakere.forEach { deltaker ->
+            try {
+                Database.transaction {
+                    DeltakerProgresjonHandler
+                        .getAvsluttendeStatusUtfall(listOf(deltaker))
+                        .forEach(::avsluttDeltaker)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                deltakereSomFeilet.add(deltaker.id)
+                log.error("Feil ved avslutning av deltaker ${deltaker.id}", e)
             }
+        }
+    }
+
+    fun oppdaterDeltakereSomSkalHaStatusDeltar(
+        ekskluderteDeltakerIder: Set<UUID>,
+        batchSize: Int = DELTAKER_STATUS_UPDATE_BATCH_SIZE,
+    ) {
+        requireBatchSize(batchSize)
+        val deltakereSomFeilet = ekskluderteDeltakerIder.toMutableSet()
+        var antallTotalt = 0
+        var antallOppdatert = 0
+
+        do {
+            val deltakereMedStatusDeltar = deltakerRepository.skalHaStatusDeltar(
+                ekskluderteDeltakerIder = deltakereSomFeilet,
+                batchSize = batchSize,
+            )
+
+            deltakereMedStatusDeltar.forEach { deltaker ->
+                try {
+                    Database.transaction {
+                        val nyStatus = nyDeltakerStatus(DeltakerStatus.Type.DELTAR)
+
+                        // kun status er endret, skipper upsert av deltaker
+                        val gjeldendeStatus = lagreDeltakerStatus(
+                            deltakerId = deltaker.id,
+                            nyDeltakerStatus = nyStatus,
+                            erDeltakerSluttdatoEndret = true,
+                        )
+
+                        deltakerProducerService.produce(deltaker.copy(status = gjeldendeStatus))
+                    }
+                    antallOppdatert++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    deltakereSomFeilet.add(deltaker.id)
+                    log.error("Feil ved oppdatering av deltaker ${deltaker.id} til DELTAR", e)
+                }
+
+                antallTotalt++
+            }
+        } while (deltakereMedStatusDeltar.size == batchSize)
+
+        log.info("Endret status til DELTAR for $antallOppdatert av $antallTotalt")
+    }
+
+    fun avsluttDeltaker(deltakerMedAvsluttendeStatus: Deltaker) {
+        val deltaker = oppdaterVedtakForAvbruttUtkast(deltakerMedAvsluttendeStatus)
+        val nyStatus = deltaker.status.copy(gyldigFra = LocalDateTime.now())
+        deltakerRepository.upsert(deltaker.copy(sistEndret = LocalDateTime.now()))
+        lagreDeltakerStatus(
+            deltakerId = deltaker.id,
+            nyDeltakerStatus = nyStatus,
+            erDeltakerSluttdatoEndret = true,
+        )
+
+        // henter oppdatert deltaker fra db før publisering på Kafka
+        val deltakerFromDb = getOrThrow(deltaker.id)
+        deltakerProducerService.produce(deltakerFromDb)
     }
 
     private fun oppdaterVedtakForAvbruttUtkast(deltaker: Deltaker) = if (deltaker.status.type == DeltakerStatus.Type.AVBRUTT_UTKAST) {
@@ -295,6 +353,10 @@ class DeltakerService(
         deltaker.copy(vedtaksinformasjon = vedtak.tilVedtaksInformasjon())
     } else {
         deltaker
+    }
+
+    private fun requireBatchSize(batchSize: Int) {
+        require(batchSize > 0) { "batchSize must be greater than zero" }
     }
 
     companion object {
