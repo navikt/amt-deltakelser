@@ -19,6 +19,7 @@ import no.nav.amt.deltaker.repository.TiltakskoordinatorViewRepository
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerliste
 import no.nav.amt.deltaker.veileder.DeltakerLaaseService
 import no.nav.amt.internapi.tiltakskoordinator.request.TiltaksKoordinatorDeltakerlisteRequest
+import no.nav.amt.internapi.tiltakskoordinator.response.DeltakerOppdateringFeilkode
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltakerliste.GjennomforingPameldingType
@@ -57,6 +58,52 @@ class TiltakskoordinatorResponseBuilderTest {
     @BeforeEach
     fun setup() {
         clearAllMocks()
+    }
+
+    @Test
+    fun `buildResponse - deltakeroppdateringer mapper rader og beholder feilkoder`() = runTest {
+        // Arrange
+        val rad1 = lagRow(erDigitalCached = true)
+        val rad2 = lagRow(erDigitalCached = null, harAdresse = false)
+        val deltakerIder = listOf(rad1.id, rad2.id)
+        every { viewRepository.getDeltakere(deltakerIder) } returns listOf(rad1, rad2)
+        every {
+            deltakerLaaseService.erLaastForEndringerForDeltakere(
+                deltakerIdToPersonIdentMap = mapOf(rad1.id to rad1.personident, rad2.id to rad2.personident),
+                gjennomforingId = gjennomforingId,
+            )
+        } returns mapOf(rad1.id to true, rad2.id to false)
+        coEvery {
+            digitalBrukerService.hentErDigitalForPersonidenter(setOf(rad2.personident))
+        } returns mapOf(rad2.personident to false)
+
+        // Act
+        val respons = builder.buildResponse(
+            gjennomforingId = gjennomforingId,
+            deltakerIder = deltakerIder,
+            feilkoder = mapOf(rad1.id to IllegalArgumentException("Ugyldig endring"), rad2.id to null),
+        )
+
+        // Assert
+        respons.map { it.deltaker.id } shouldBe deltakerIder
+        assertSoftly(respons.first()) {
+            feilkode shouldBe DeltakerOppdateringFeilkode.UGYLDIG_STATE
+            deltaker.kanEndres shouldBe false
+            deltaker.navBruker.ikkeDigitalOgManglerAdresse shouldBe false
+        }
+        assertSoftly(respons.last()) {
+            feilkode shouldBe null
+            deltaker.kanEndres shouldBe true
+            deltaker.navBruker.ikkeDigitalOgManglerAdresse shouldBe true
+        }
+        verify(exactly = 1) { viewRepository.getDeltakere(deltakerIder) }
+        verify(exactly = 1) {
+            deltakerLaaseService.erLaastForEndringerForDeltakere(
+                deltakerIdToPersonIdentMap = mapOf(rad1.id to rad1.personident, rad2.id to rad2.personident),
+                gjennomforingId = gjennomforingId,
+            )
+        }
+        coVerify(exactly = 1) { digitalBrukerService.hentErDigitalForPersonidenter(setOf(rad2.personident)) }
     }
 
     @Test
