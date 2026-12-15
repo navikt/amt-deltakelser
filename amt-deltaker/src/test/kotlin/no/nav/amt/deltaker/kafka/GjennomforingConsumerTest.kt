@@ -18,6 +18,7 @@ import no.nav.amt.deltaker.model.Gjennomforing
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.service.DeltakerService
+import no.nav.amt.deltaker.service.DeltakerStatusOppdateringService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltaker
@@ -51,6 +52,7 @@ class GjennomforingConsumerTest {
     private val tiltakRepository = mockk<TiltakRepository>()
     private val arrangorService = mockk<ArrangorService>()
     private val deltakerService = mockk<DeltakerService>()
+    private val deltakerStatusOppdateringService = mockk<DeltakerStatusOppdateringService>()
     private val deltakerProducerService = mockk<DeltakerProducerService>()
     private val kladdService = mockk<KladdService>()
     private val amtGjennomforingProducer = mockk<AmtGjennomforingProducer>()
@@ -62,6 +64,7 @@ class GjennomforingConsumerTest {
         tiltakRepository = tiltakRepository,
         arrangorService = arrangorService,
         deltakerService = deltakerService,
+        deltakerStatusOppdateringService = deltakerStatusOppdateringService,
         deltakerProducerService = deltakerProducerService,
         kladdService = kladdService,
         amtGjennomforingProducer = amtGjennomforingProducer,
@@ -93,7 +96,7 @@ class GjennomforingConsumerTest {
         every { deltakerRepository.getKladderForDeltakerliste(any()) } returns emptyList()
         every { deltakerProducerService.produce(any<Deltaker>(), any<Boolean>()) } just runs
         every { deltakerProducerService.produce(any<Deltaker>()) } just runs
-        every { deltakerService.avsluttDeltaker(any<Deltaker>()) } just runs
+        every { deltakerStatusOppdateringService.avsluttDeltaker(any<Deltaker>()) } just runs
         every { kladdService.slettKladd(any()) } just runs
         every { amtGjennomforingProducer.produce(any()) } just runs
         every { amtGjennomforingProducer.produceTombstone(any()) } returns mockk<OutboxRecord>()
@@ -191,7 +194,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(gruppeDeltakerliste)
 
             // Assert
-            verify(exactly = 0) { deltakerService.avsluttDeltaker(any()) }
+            verify(exactly = 0) { deltakerStatusOppdateringService.avsluttDeltaker(any()) }
         }
 
         @Test
@@ -222,8 +225,8 @@ class GjennomforingConsumerTest {
                     },
                 )
             }
-            verify { deltakerService.avsluttDeltaker(match { it.id == deltaker.id }) }
-            verify { deltakerService.avsluttDeltaker(match { it.id == deltaker2.id }) }
+            verify { deltakerStatusOppdateringService.avsluttDeltaker(match { it.id == deltaker.id }) }
+            verify { deltakerStatusOppdateringService.avsluttDeltaker(match { it.id == deltaker2.id }) }
         }
 
         @Test
@@ -243,7 +246,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(avbruttGruppeDeltakerliste)
 
             // Assert
-            verify { deltakerService.avsluttDeltaker(any()) }
+            verify { deltakerStatusOppdateringService.avsluttDeltaker(any()) }
         }
 
         @Test
@@ -291,7 +294,7 @@ class GjennomforingConsumerTest {
             consumePayloadFor(deltakerliste)
 
             // Assert
-            verify(exactly = 0) { deltakerService.avsluttDeltaker(any()) }
+            verify(exactly = 0) { deltakerStatusOppdateringService.avsluttDeltaker(any()) }
             verify(exactly = 0) { deltakerProducerService.produce(any<Deltaker>(), any()) }
         }
 
@@ -313,7 +316,7 @@ class GjennomforingConsumerTest {
             // Assert — publiserEnkeltplassDeltaker is called even though deltakerliste is unchanged
             verify { deltakerProducerService.produce(deltaker) }
             // Assert — handterDeltakere is NOT called
-            verify(exactly = 0) { deltakerService.avsluttDeltaker(any()) }
+            verify(exactly = 0) { deltakerStatusOppdateringService.avsluttDeltaker(any()) }
         }
     }
 

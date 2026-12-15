@@ -83,7 +83,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
+            deltakerStatusOppdateringService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
 
             // Assert
             assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
@@ -115,7 +115,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             every { unleashToggle.skalLeseArenaDataForTiltakstype(any<Tiltakskode>()) } returns true
 
             // Act
-            deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
+            deltakerStatusOppdateringService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
 
             // Assert
             val deltakerFraDb = deltakerRepository.get(deltaker.id).shouldNotBeNull()
@@ -139,7 +139,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
+            deltakerStatusOppdateringService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
 
             // Assert
             outboxService.assertProduced<DeltakerKafkaPayload>(deltaker.id, DELTAKER_V2_TOPIC)
@@ -186,7 +186,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             } throws RuntimeException("Simulert feil for deltaker1")
 
             // Act
-            deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
+            deltakerStatusOppdateringService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
 
             // Assert
             deltakerRepository
@@ -224,7 +224,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             } throws RuntimeException("Simulert feil for deltaker")
 
             // Act
-            deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(
+            deltakerStatusOppdateringService.oppdaterDeltakereSomSkalHaStatusDeltar(
                 emptySet(),
                 batchSize = testBatchSize,
             )
@@ -276,7 +276,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert()
+            deltakerStatusOppdateringService.oppdaterDeltakereHvorSluttdatoHarPassert()
 
             // Assert
             assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
@@ -317,7 +317,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
                 DeltakerStatusRepository.lagreStatus(deltaker.id, fremtidigStatus)
 
                 // Act
-                deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert()
+                deltakerStatusOppdateringService.oppdaterDeltakereHvorSluttdatoHarPassert()
 
                 // Assert
                 assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
@@ -349,7 +349,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert()
+            deltakerStatusOppdateringService.oppdaterDeltakereHvorSluttdatoHarPassert()
 
             // Assert
             assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
@@ -380,7 +380,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert()
+            deltakerStatusOppdateringService.oppdaterDeltakereHvorSluttdatoHarPassert()
 
             // Assert
             assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
@@ -413,7 +413,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             } throws RuntimeException("Simulert feil for deltaker")
 
             // Act
-            deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert(batchSize = testBatchSize)
+            deltakerStatusOppdateringService.oppdaterDeltakereHvorSluttdatoHarPassert(batchSize = testBatchSize)
 
             // Assert
             deltakere.forEach { deltaker ->
@@ -464,7 +464,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
                 TestRepository.insert(deltaker, vedtak)
 
                 // Act
-                deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
+                deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
 
                 // Assert
                 assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
@@ -497,7 +497,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
+            deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
 
             // Assert
             assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
@@ -530,7 +530,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
+            deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
 
             // Assert
             assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
@@ -564,7 +564,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
                 TestRepository.insert(deltaker, vedtak)
 
                 // Act
-                deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
+                deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
 
                 // Assert
                 assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
@@ -596,7 +596,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
+            deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
 
             // Assert
             assertSoftly(deltakerRepository.get(deltaker.id).shouldNotBeNull()) {
@@ -633,7 +633,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
+            deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
 
             // Assert
             deltakerRepository
@@ -667,7 +667,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
+            deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
 
             // Assert
             deltakerRepository
@@ -701,7 +701,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             TestRepository.insert(deltaker, vedtak)
 
             // Act
-            deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
+            deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(emptySet())
 
             // Assert
             deltakerRepository
@@ -740,7 +740,7 @@ class DeltakerStatusOppdateringTest : IntegrationTestWithDbBase() {
             } throws RuntimeException("Simulert feil for deltaker")
 
             // Act
-            deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(
+            deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(
                 emptySet(),
                 batchSize = testBatchSize,
             )

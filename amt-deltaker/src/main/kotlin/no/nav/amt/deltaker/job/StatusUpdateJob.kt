@@ -6,7 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import no.nav.amt.deltaker.service.DeltakerService
+import no.nav.amt.deltaker.service.DeltakerStatusOppdateringService
 import no.nav.amt.lib.ktor.routing.isReadyKey
 import no.nav.amt.lib.utils.leaderelection.LeaderElectionClient
 import org.slf4j.Logger
@@ -21,7 +21,7 @@ import kotlin.concurrent.fixedRateTimer
 class StatusUpdateJob(
     private val leaderElection: LeaderElectionClient,
     private val attributes: Attributes,
-    private val deltakerService: DeltakerService,
+    private val deltakerStatusOppdateringService: DeltakerStatusOppdateringService,
 ) {
     private val log: Logger = LoggerFactory.getLogger(javaClass)
     private val job = Job()
@@ -37,11 +37,13 @@ class StatusUpdateJob(
                 try {
                     log.info("Kjører jobb for å oppdatere deltakerstatuser")
                     val deltakereSomFeiletVedSluttdato =
-                        deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert()
+                        deltakerStatusOppdateringService.oppdaterDeltakereHvorSluttdatoHarPassert()
                     val deltakereSomFeiletVedAvsluttetDeltakerliste =
-                        deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(deltakereSomFeiletVedSluttdato)
+                        deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(
+                            deltakereSomFeiletVedSluttdato,
+                        )
 
-                    deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(
+                    deltakerStatusOppdateringService.oppdaterDeltakereSomSkalHaStatusDeltar(
                         deltakereSomFeiletVedAvsluttetDeltakerliste,
                     )
 

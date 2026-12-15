@@ -30,14 +30,14 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 
-class DeltakerProgresjonServiceTest {
+class DeltakerStatusOppdateringServiceTest {
     private val deltakerRepository = mockk<DeltakerRepository>()
     private val deltakerOppslagService = mockk<DeltakerOppslagService>()
     private val deltakerStatusLagringService = mockk<DeltakerStatusLagringService>()
     private val deltakerProducerService = mockk<DeltakerProducerService>()
     private val vedtakService = mockk<VedtakService>()
     private val distribuerEndringService = mockk<DistribuerEndringService>()
-    private val service = DeltakerProgresjonService(
+    private val service = DeltakerStatusOppdateringService(
         deltakerRepository = deltakerRepository,
         deltakerOppslagService = deltakerOppslagService,
         deltakerStatusLagringService = deltakerStatusLagringService,
@@ -51,9 +51,9 @@ class DeltakerProgresjonServiceTest {
         mockkObject(Database, DeltakerProgresjonHandler)
         every { Database.transaction<Any>(any()) } answers { firstArg<() -> Any>().invoke() }
         every { DeltakerProgresjonHandler.getAvsluttendeStatusUtfall(any()) } returns emptyList()
-        every { deltakerRepository.getDeltakereHvorSluttdatoHarPassert() } returns emptyList()
-        every { deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste() } returns emptyList()
-        every { deltakerRepository.skalHaStatusDeltar() } returns emptyList()
+        every { deltakerRepository.getDeltakereHvorSluttdatoHarPassert(any(), any()) } returns emptyList()
+        every { deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste(any(), any()) } returns emptyList()
+        every { deltakerRepository.skalHaStatusDeltar(any(), any()) } returns emptyList()
         every { deltakerRepository.upsert(any()) } just Runs
         every { deltakerStatusLagringService.lagreDeltakerStatus(any(), any(), any()) } answers { secondArg() }
         every { deltakerProducerService.produce(any<Deltaker>()) } just Runs
@@ -215,7 +215,7 @@ class DeltakerProgresjonServiceTest {
     @Nested
     inner class OppdaterDeltakerStatuserTests {
         @Test
-        fun `fjerner duplikater og avslutter samlet før overgang til DELTAR i egen transaksjon`() {
+        fun `avslutter deltakere før overganger til DELTAR`() {
             // Arrange
             val avsluttet = lagDeltaker()
             val starter = lagDeltaker()
@@ -230,16 +230,16 @@ class DeltakerProgresjonServiceTest {
                     iTransaksjon = false
                 }
             }
-            every { deltakerRepository.getDeltakereHvorSluttdatoHarPassert() } returns listOf(avsluttet, avsluttet)
-            every { deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste() } returns listOf(avsluttet)
+            every { deltakerRepository.getDeltakereHvorSluttdatoHarPassert(any(), any()) } returns listOf(avsluttet)
+            every { deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste(any(), any()) } returns emptyList()
             every { DeltakerProgresjonHandler.getAvsluttendeStatusUtfall(listOf(avsluttet)) } answers {
                 iTransaksjon shouldBe true
                 listOf(avsluttet)
             }
             every { deltakerOppslagService.getOrThrow(avsluttet.id) } returns avsluttet
-            every { deltakerRepository.skalHaStatusDeltar() } answers {
+            every { deltakerRepository.skalHaStatusDeltar(any(), any()) } answers {
                 iTransaksjon shouldBe false
-                listOf(starter, starter)
+                listOf(starter)
             }
             every {
                 deltakerStatusLagringService.lagreDeltakerStatus(starter.id, match { it.type == DeltakerStatus.Type.DELTAR }, true)
@@ -254,11 +254,11 @@ class DeltakerProgresjonServiceTest {
 
             // Assert
             verifyOrder {
-                deltakerRepository.getDeltakereHvorSluttdatoHarPassert()
-                deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste()
+                deltakerRepository.getDeltakereHvorSluttdatoHarPassert(any(), any())
                 DeltakerProgresjonHandler.getAvsluttendeStatusUtfall(listOf(avsluttet))
                 deltakerProducerService.produce(avsluttet)
-                deltakerRepository.skalHaStatusDeltar()
+                deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste(any(), any())
+                deltakerRepository.skalHaStatusDeltar(any(), any())
                 deltakerStatusLagringService.lagreDeltakerStatus(starter.id, any(), true)
                 deltakerProducerService.produce(starter.copy(status = gjeldendeStatus))
             }
@@ -275,18 +275,21 @@ class DeltakerProgresjonServiceTest {
         }
 
         @Test
-        fun `kaster feil under avslutning videre uten å starte overganger til DELTAR`() {
+        fun `ekskluderer deltaker med avslutningsfeil fra overgang til DELTAR`() {
             // Arrange
+            val deltaker = lagDeltaker()
             val feil = IllegalStateException("Kunne ikke avslutte")
-            every { DeltakerProgresjonHandler.getAvsluttendeStatusUtfall(any()) } throws feil
+            every { deltakerRepository.getDeltakereHvorSluttdatoHarPassert(any(), any()) } returns listOf(deltaker)
+            every { DeltakerProgresjonHandler.getAvsluttendeStatusUtfall(listOf(deltaker)) } throws feil
+            every { deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste(any(), any()) } returns emptyList()
+            every { deltakerRepository.skalHaStatusDeltar(any(), any()) } returns emptyList()
 
             // Act
-            val kastet = shouldThrow<IllegalStateException> { service.oppdaterDeltakerStatuser() }
+            service.oppdaterDeltakerStatuser()
 
             // Assert
-            kastet shouldBe feil
             verify(exactly = 1) { Database.transaction<Any>(any()) }
-            verify(exactly = 0) { deltakerRepository.skalHaStatusDeltar() }
+            verify { deltakerRepository.skalHaStatusDeltar(setOf(deltaker.id), any()) }
             verify { listOf(deltakerStatusLagringService, deltakerProducerService) wasNot Called }
         }
 
@@ -294,7 +297,7 @@ class DeltakerProgresjonServiceTest {
         fun `fortsetter med neste deltaker når statuslagring for DELTAR feiler`() {
             // Arrange
             val deltakere = List(2) { lagDeltaker() }
-            every { deltakerRepository.skalHaStatusDeltar() } returns deltakere
+            every { deltakerRepository.skalHaStatusDeltar(any(), any()) } returns deltakere
             every {
                 deltakerStatusLagringService.lagreDeltakerStatus(deltakere[0].id, any(), true)
             } throws IllegalStateException("Kunne ikke lagre status")
@@ -303,7 +306,7 @@ class DeltakerProgresjonServiceTest {
             service.oppdaterDeltakerStatuser()
 
             // Assert
-            verify(exactly = 3) { Database.transaction<Any>(any()) }
+            verify(exactly = 2) { Database.transaction<Any>(any()) }
             verify(exactly = 0) { deltakerProducerService.produce(match<Deltaker> { it.id == deltakere[0].id }) }
             verify(exactly = 1) {
                 deltakerProducerService.produce(
@@ -316,7 +319,7 @@ class DeltakerProgresjonServiceTest {
         fun `fortsetter med neste deltaker når publisering av DELTAR feiler`() {
             // Arrange
             val deltakere = List(2) { lagDeltaker() }
-            every { deltakerRepository.skalHaStatusDeltar() } returns deltakere
+            every { deltakerRepository.skalHaStatusDeltar(any(), any()) } returns deltakere
             every {
                 deltakerProducerService.produce(match<Deltaker> { it.id == deltakere[0].id })
             } throws IllegalStateException("Kunne ikke publisere")
@@ -325,7 +328,7 @@ class DeltakerProgresjonServiceTest {
             service.oppdaterDeltakerStatuser()
 
             // Assert
-            verify(exactly = 3) { Database.transaction<Any>(any()) }
+            verify(exactly = 2) { Database.transaction<Any>(any()) }
             verifyOrder {
                 deltakerStatusLagringService.lagreDeltakerStatus(deltakere[0].id, any(), true)
                 deltakerProducerService.produce(match<Deltaker> { it.id == deltakere[0].id })
@@ -338,7 +341,7 @@ class DeltakerProgresjonServiceTest {
         fun `kaster oppslagsfeil videre før transaksjon og skriving`() {
             // Arrange
             val feil = IllegalStateException("Kunne ikke hente deltakere")
-            every { deltakerRepository.getDeltakereHvorSluttdatoHarPassert() } throws feil
+            every { deltakerRepository.getDeltakereHvorSluttdatoHarPassert(any(), any()) } throws feil
 
             // Act
             val kastet = shouldThrow<IllegalStateException> { service.oppdaterDeltakerStatuser() }

@@ -29,7 +29,6 @@ import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.VedtakRepository
 import no.nav.amt.deltaker.service.DeltakerOppslagService
-import no.nav.amt.deltaker.service.DeltakerProgresjonService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DeltakerStatusLagringService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
@@ -86,7 +85,6 @@ class EnkeltplassDeltakerConsumerTest {
         importertFraArenaRepository = importertFraArenaRepository,
         deltakerEndringRepository = DeltakerEndringRepository(),
         vedtakRepository = VedtakRepository(),
-        deltakerProgresjonService = mockk(),
         distribuerEndringService = mockk(),
         endringFraArrangorRepository = EndringFraArrangorRepository(),
         deltakerOppslagService = DeltakerOppslagService(
