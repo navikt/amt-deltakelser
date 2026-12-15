@@ -674,7 +674,7 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
     }
 
     @Nested
-    inner class FinnPrisinfoTests {
+    inner class PrisinformasjonResponseBuilderWiringTests {
         private val gjennomforingId = UUID.randomUUID()
         private val gjennomforing = lagDeltakerliste(
             id = gjennomforingId,
@@ -682,7 +682,6 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
             tiltakstype = lagTiltakstype(tiltakskode = Tiltakskode.ARBEIDSMARKEDSOPPLAERING),
         )
         private val gjeldendePrisinfo = Anskaffelse(pris = 10000)
-        private val endringPrisinfo = Anskaffelse(pris = 12000)
 
         @BeforeEach
         fun setup() = mockkObject(PrisinfoRepoAdapter)
@@ -691,74 +690,7 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
         fun teardown() = unmockkObject(PrisinfoRepoAdapter)
 
         @Test
-        fun `ingen prisinfo - returnerer null`() {
-            // Arrange
-            every { PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId) } returns emptyMap()
-
-            // Act
-            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(gjennomforing)
-
-            // Assert
-            funnet shouldBe null
-        }
-
-        @Test
-        fun `kun ENDRING finnes med status UTKAST_TIL_PAMELDING - returnerer endringen som aktiv prisinfo`() {
-            // Arrange
-            every {
-                PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
-            } returns mapOf(PrisinfoDbo.Rolle.ENDRING to endringPrisinfo)
-
-            // Act
-            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(
-                gjennomforing,
-                DeltakerStatus.Type.UTKAST_TIL_PAMELDING,
-            )
-
-            // Assert
-            funnet?.aktiv shouldBe endringPrisinfo
-            funnet?.tilGodkjenning shouldBe null
-        }
-
-        @Test
-        fun `kun ENDRING finnes med status IKKE_AKTUELL - returnerer endringen som aktiv prisinfo`() {
-            // Arrange
-            every {
-                PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
-            } returns mapOf(PrisinfoDbo.Rolle.ENDRING to endringPrisinfo)
-
-            // Act
-            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(
-                gjennomforing,
-                DeltakerStatus.Type.IKKE_AKTUELL,
-            )
-
-            // Assert
-            funnet.shouldNotBeNull().aktiv shouldBe endringPrisinfo
-            funnet.tilGodkjenning shouldBe null
-        }
-
-        @Test
-        fun `kun ENDRING finnes, deltakerstatus DELTAR - returnerer endringen til godkjenning`() {
-            // Arrange
-            every {
-                PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
-            } returns mapOf(PrisinfoDbo.Rolle.ENDRING to endringPrisinfo)
-
-            // Act
-            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(
-                gjennomforing = gjennomforing,
-                deltakerStatus = DeltakerStatus.Type.DELTAR,
-                includePrisinfo = true,
-            )
-
-            // Assert
-            funnet!!.aktiv shouldBe null
-            funnet.tilGodkjenning shouldBe endringPrisinfo
-        }
-
-        @Test
-        fun `kun GJELDENDE finnes - returnerer Funnet(gjeldende, null)`() {
+        fun `henter prisinfo for enkeltplass når prisinfo er inkludert`() {
             // Arrange
             every {
                 PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
@@ -768,26 +700,34 @@ class DeltakerResponseBuilderTest : IntegrationTestBase() {
             val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(gjennomforing)
 
             // Assert
-            funnet!!.aktiv shouldBe gjeldendePrisinfo
-            funnet.tilGodkjenning shouldBe null
+            funnet.shouldNotBeNull()
+            verify(exactly = 1) { PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId) }
         }
 
         @Test
-        fun `GJELDENDE og ENDRING finnes - returnerer Funnet(gjeldende, endring)`() {
-            // Arrange
-            every {
-                PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
-            } returns mapOf(
-                PrisinfoDbo.Rolle.GJELDENDE to gjeldendePrisinfo,
-                PrisinfoDbo.Rolle.ENDRING to endringPrisinfo,
+        fun `henter ikke prisinfo når prisinfo er utelatt`() {
+            // Act
+            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(
+                gjennomforing = gjennomforing,
+                includePrisinfo = false,
             )
 
+            // Assert
+            funnet shouldBe null
+            verify(exactly = 0) { PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId) }
+        }
+
+        @Test
+        fun `henter ikke prisinfo for en gjennomføring som ikke er enkeltplass`() {
+            // Arrange
+            val gruppeGjennomforing = lagDeltakerliste(gjennomforingstype = GjennomforingType.Gruppe)
+
             // Act
-            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(gjennomforing)
+            val funnet = PrisinformasjonResponseBuilder.buildPrisinformasjonResponse(gruppeGjennomforing)
 
             // Assert
-            funnet!!.aktiv shouldBe gjeldendePrisinfo
-            funnet.tilGodkjenning shouldBe endringPrisinfo
+            funnet shouldBe null
+            verify(exactly = 0) { PrisinfoRepoAdapter.hentPrisinfoMap(gruppeGjennomforing.id) }
         }
     }
 }
