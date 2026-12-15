@@ -22,7 +22,7 @@ import no.nav.amt.internapi.deltaker.toInnhold
 import no.nav.amt.internapi.tiltakskoordinator.response.TiltakskoordinatorDeltakerIListeResponse
 import no.nav.amt.internapi.tiltakskoordinator.response.TiltakskoordinatorNavBrukerResponse
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.Arrangor
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
@@ -159,6 +159,7 @@ object TestData {
         apentForPamelding: Boolean = true,
         oppmoteSted: String = "~oppmoteSted~",
         pameldingType: GjennomforingPameldingType? = GjennomforingPameldingType.TRENGER_GODKJENNING,
+        lopenummer: String? = null,
     ) = GjennomforingResponse(
         id = id,
         tiltakstype = tiltakstype,
@@ -179,6 +180,7 @@ object TestData {
         prisinformasjonTilGodkjenning = PrisinformasjonDto.Anskaffelse(
             pris = 20000,
         ),
+        lopenummer = lopenummer,
         visningsnavn = VisningsnavnResponse("Tittel"),
     )
 
@@ -276,6 +278,7 @@ object TestData {
         apentForPamelding: Boolean = true,
         oppmoteSted: String? = "~oppmoteSted~",
         pameldingstype: GjennomforingPameldingType? = GjennomforingPameldingType.DIREKTE_VEDTAK,
+        lopenummer: String? = null,
     ) = GjennomforingModel(
         id = id,
         type = type,
@@ -289,6 +292,7 @@ object TestData {
         apentForPamelding = apentForPamelding,
         oppmoteSted = oppmoteSted,
         pameldingstype = pameldingstype,
+        lopenummer = lopenummer,
     )
 
     fun lagDeltakerOld(
@@ -358,7 +362,7 @@ object TestData {
         navBrukerResponse: NavBrukerResponse = lagNavBrukerResponse(),
         gjennomforingResponse: GjennomforingResponse = lagGjennomforingResponse(),
         deltakelsesinnhold: Deltakelsesinnhold? = lagDeltakelsesinnhold(),
-        endringsforslagFraArrangor: List<Forslag> = emptyList(),
+        endringsforslagFraArrangor: List<ForslagFraTiltaksarrangor> = emptyList(),
         status: DeltakerStatus = lagDeltakerStatus(DeltakerStatus.Type.DELTAR),
     ) = ModelMapper.toDeltaker(
         lagDeltakerResponse(
@@ -473,7 +477,7 @@ object TestData {
         erManueltDeltMedArrangor: Boolean = false,
         deltakelsesinnhold: Deltakelsesinnhold? = lagDeltakelsesinnhold(),
         vedtaksinformasjon: VedtaksinformasjonResponse? = lagVedtaksinformasjonResponse(),
-        endringsforslagFraArrangor: List<Forslag> = listOf(lagForslag()),
+        endringsforslagFraArrangor: List<ForslagFraTiltaksarrangor> = listOf(lagForslag()),
         opprettet: LocalDateTime = LocalDateTime.now(),
         erLaastForEndringer: Boolean = false,
     ) = DeltakerResponse(
@@ -622,7 +626,7 @@ object TestData {
         endretAv: UUID = UUID.randomUUID(),
         endretAvEnhet: UUID = UUID.randomUUID(),
         endret: LocalDateTime = LocalDateTime.now(),
-        forslag: Forslag? = null,
+        forslag: ForslagFraTiltaksarrangor? = null,
     ) = DeltakerEndring(id, deltakerId, endring, endretAv, endretAvEnhet, endret, forslag)
 
     fun lagForslag(
@@ -631,9 +635,9 @@ object TestData {
         opprettetAvArrangorAnsattId: UUID = UUID.randomUUID(),
         opprettet: LocalDateTime = LocalDateTime.now(),
         begrunnelse: String = "Begrunnelse fra arrangør",
-        endring: Forslag.Endring = Forslag.ForlengDeltakelse(LocalDate.now().plusWeeks(2)),
-        status: Forslag.Status = Forslag.Status.VenterPaSvar,
-    ) = Forslag(id, deltakerId, opprettetAvArrangorAnsattId, opprettet, begrunnelse, endring, status)
+        endring: ForslagFraTiltaksarrangor.Endring = ForslagFraTiltaksarrangor.ForlengDeltakelse(LocalDate.now().plusWeeks(2)),
+        status: ForslagFraTiltaksarrangor.Status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
+    ) = ForslagFraTiltaksarrangor(id, deltakerId, opprettetAvArrangorAnsattId, opprettet, begrunnelse, endring, status)
 
     fun lagEndringFraArrangor(
         id: UUID = UUID.randomUUID(),

@@ -1,6 +1,6 @@
 package no.nav.tiltaksarrangor.testutils
 
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurdering
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
@@ -171,16 +171,16 @@ fun getEndringsmelding(deltakerId: UUID): EndringsmeldingDbo = EndringsmeldingDb
     sendt = LocalDateTime.now(),
 )
 
-fun getForslag(deltakerId: UUID): Forslag = Forslag(
+fun getForslag(deltakerId: UUID): ForslagFraTiltaksarrangor = ForslagFraTiltaksarrangor(
     id = UUID.randomUUID(),
     deltakerId = deltakerId,
     opprettetAvArrangorAnsattId = UUID.randomUUID(),
     opprettet = LocalDateTime.now(),
     begrunnelse = null,
-    endring = Forslag.ForlengDeltakelse(
+    endring = ForslagFraTiltaksarrangor.ForlengDeltakelse(
         sluttdato = LocalDate.now().plusWeeks(3),
     ),
-    status = Forslag.Status.VenterPaSvar,
+    status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
 )
 
 fun getAdresse(): Adresse = Adresse(

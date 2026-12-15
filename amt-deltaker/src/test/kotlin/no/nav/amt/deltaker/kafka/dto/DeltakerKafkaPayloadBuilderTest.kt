@@ -21,9 +21,11 @@ import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerStatus
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerliste
 import no.nav.amt.deltaker.utils.data.TestData.lagTiltakstype
 import no.nav.amt.deltaker.utils.data.TestData.lagVedtak
+import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
+import no.nav.amt.lib.models.deltaker.Innhold
 import no.nav.amt.lib.models.deltaker.Vedtak
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengder
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
@@ -74,6 +76,62 @@ class DeltakerKafkaPayloadBuilderTest {
         every { deltakerHistorikkService.getForDeltaker(deltaker.id) } returns historikk
         every { navAnsattRepository.getOrThrow(veileder.id) } returns veileder
         every { navEnhetRepository.getOrThrow(navEnhet.id) } returns navEnhet
+    }
+
+    @Test
+    fun `V1 og ekstern V1 bruker innholdsmapperne med ulik friteksthåndtering`() {
+        // Arrange
+        val innhold = Deltakelsesinnhold(
+            "Ledetekst",
+            listOf(
+                Innhold("Ikke valgt", "ikke-valgt", false, null),
+                Innhold.createFritekstInnhold("Valgt fritekst"),
+                Innhold("Valgt", "valgt", true, null),
+            ),
+        )
+        val deltakerMedInnhold = deltaker.copy(deltakelsesinnhold = innhold)
+
+        // Act
+        val v1 = deltakerKafkaPayloadBuilder.buildDeltakerV1Record(deltakerMedInnhold)
+        val eksternV1 = deltakerKafkaPayloadBuilder.buildDeltakerEksternV1Record(deltakerMedInnhold)
+
+        // Assert
+        v1.innhold shouldBe DeltakerV1Dto.DeltakelsesinnholdDto(
+            "Ledetekst",
+            listOf(DeltakerV1Dto.InnholdDto("Annet", "annet"), DeltakerV1Dto.InnholdDto("Valgt", "valgt")),
+        )
+        eksternV1.innhold shouldBe DeltakerEksternV1Dto.DeltakelsesinnholdDto(
+            "Ledetekst",
+            listOf(DeltakerEksternV1Dto.InnholdDto("Valgt fritekst", "annet"), DeltakerEksternV1Dto.InnholdDto("Valgt", "valgt")),
+        )
+    }
+
+    @Test
+    fun `V1 og ekstern V1 bevarer manglende innhold som null`() {
+        // Arrange
+        val deltakerUtenInnhold = deltaker.copy(deltakelsesinnhold = null)
+
+        // Act
+        val v1 = deltakerKafkaPayloadBuilder.buildDeltakerV1Record(deltakerUtenInnhold)
+        val eksternV1 = deltakerKafkaPayloadBuilder.buildDeltakerEksternV1Record(deltakerUtenInnhold)
+
+        // Assert
+        v1.innhold.shouldBeNull()
+        eksternV1.innhold.shouldBeNull()
+    }
+
+    @Test
+    fun `V1 og ekstern V1 bevarer tomt innhold og ledetekst`() {
+        // Arrange
+        val deltakerMedTomtInnhold = deltaker.copy(deltakelsesinnhold = Deltakelsesinnhold("Ledetekst", emptyList()))
+
+        // Act
+        val v1 = deltakerKafkaPayloadBuilder.buildDeltakerV1Record(deltakerMedTomtInnhold)
+        val eksternV1 = deltakerKafkaPayloadBuilder.buildDeltakerEksternV1Record(deltakerMedTomtInnhold)
+
+        // Assert
+        v1.innhold shouldBe DeltakerV1Dto.DeltakelsesinnholdDto("Ledetekst", emptyList())
+        eksternV1.innhold shouldBe DeltakerEksternV1Dto.DeltakelsesinnholdDto("Ledetekst", emptyList())
     }
 
     @Test

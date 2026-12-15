@@ -9,7 +9,7 @@ import no.nav.amt.internapi.deltaker.response.EndringFraTiltakskoordinatorEndrin
 import no.nav.amt.internapi.deltaker.response.ForslagEndringResponse
 import no.nav.amt.internapi.deltaker.response.ForslagResponseStatus
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
@@ -164,7 +164,7 @@ data class ForslagHistorikkResponse(
     val endring: ForslagEndringResponse,
     val status: ForslagResponseStatus,
 ) : DeltakerHistorikkResponse {
-    constructor(model: Forslag, arrangornavn: String) : this(
+    constructor(model: ForslagFraTiltaksarrangor, arrangornavn: String) : this(
         model = model,
         arrangornavn = arrangornavn,
         ansatte = emptyMap(),
@@ -172,7 +172,7 @@ data class ForslagHistorikkResponse(
     )
 
     constructor(
-        model: Forslag,
+        model: ForslagFraTiltaksarrangor,
         arrangornavn: String,
         ansatte: Map<UUID, NavAnsatt>,
         enheter: Map<UUID, NavEnhet>,
@@ -258,13 +258,13 @@ data class EndringFraTiltakskoordinatorResponse(
     )
 }
 
-private fun Forslag.getForslagResponseStatus(
+private fun ForslagFraTiltaksarrangor.getForslagResponseStatus(
     ansatte: Map<UUID, NavAnsatt>,
     enheter: Map<UUID, NavEnhet>,
 ): ForslagResponseStatus = when (val status = status) {
-    is Forslag.Status.VenterPaSvar -> ForslagResponseStatus.VenterPaSvar
-    is Forslag.Status.Godkjent -> ForslagResponseStatus.Godkjent(status.godkjent)
-    is Forslag.Status.Avvist -> {
+    is ForslagFraTiltaksarrangor.Status.VenterPaSvar -> ForslagResponseStatus.VenterPaSvar
+    is ForslagFraTiltaksarrangor.Status.Godkjent -> ForslagResponseStatus.Godkjent(status.godkjent)
+    is ForslagFraTiltaksarrangor.Status.Avvist -> {
         val avvist = status
         ForslagResponseStatus.Avvist(
             avvistAv = ansatte[avvist.avvistAv.id]!!.navn,
@@ -274,6 +274,6 @@ private fun Forslag.getForslagResponseStatus(
         )
     }
 
-    is Forslag.Status.Tilbakekalt -> ForslagResponseStatus.Tilbakekalt(status.tilbakekalt)
-    is Forslag.Status.Erstattet -> ForslagResponseStatus.Erstattet(status.erstattet)
+    is ForslagFraTiltaksarrangor.Status.Tilbakekalt -> ForslagResponseStatus.Tilbakekalt(status.tilbakekalt)
+    is ForslagFraTiltaksarrangor.Status.Erstattet -> ForslagResponseStatus.Erstattet(status.erstattet)
 }

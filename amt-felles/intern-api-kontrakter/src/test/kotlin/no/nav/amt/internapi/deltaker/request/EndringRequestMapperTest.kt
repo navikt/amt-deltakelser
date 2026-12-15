@@ -16,7 +16,6 @@ import no.nav.amt.lib.testing.utils.TestData.randomEnhetsnummer
 import no.nav.amt.lib.testing.utils.TestData.randomNavIdent
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.util.UUID
 
 class EndringRequestMapperTest {
@@ -31,7 +30,7 @@ class EndringRequestMapperTest {
             pavirkerPris = false,
         )
 
-        val endring = EndringRequestMapper.toEndring(request) as DeltakerEndring.Endring.ForlengDeltakelse
+        val endring = EndringRequestMapper.toDeltakerEndring(request) as DeltakerEndring.Endring.ForlengDeltakelse
 
         endring.sluttdato shouldBe request.sluttdato
         endring.begrunnelse shouldBe request.begrunnelse
@@ -50,7 +49,7 @@ class EndringRequestMapperTest {
             pavirkerPris = true,
         )
 
-        val endring = EndringRequestMapper.toEndring(request) as DeltakerEndring.Endring.EndreStartdato
+        val endring = EndringRequestMapper.toDeltakerEndring(request) as DeltakerEndring.Endring.EndreStartdato
 
         endring.pavirkerPris shouldBe true
     }
@@ -68,7 +67,7 @@ class EndringRequestMapperTest {
             pavirkerPris = true,
         )
 
-        val endring = EndringRequestMapper.toEndring(request) as DeltakerEndring.Endring.EndreDeltakelsesmengde
+        val endring = EndringRequestMapper.toDeltakerEndring(request) as DeltakerEndring.Endring.EndreDeltakelsesmengde
 
         endring.pavirkerPris shouldBe true
     }
@@ -82,7 +81,7 @@ class EndringRequestMapperTest {
             innholdselementer = emptyList(),
         )
 
-        val endring = EndringRequestMapper.toEndring(request, tiltakstype = tiltakstype) as DeltakerEndring.Endring.EndreInnhold
+        val endring = EndringRequestMapper.toDeltakerEndring(request, tiltakstype = tiltakstype) as DeltakerEndring.Endring.EndreInnhold
 
         endring.ledetekst shouldBe tiltakstype.innhold?.ledetekst
     }
@@ -96,7 +95,7 @@ class EndringRequestMapperTest {
         )
 
         shouldThrow<IllegalArgumentException> {
-            EndringRequestMapper.toEndring(request)
+            EndringRequestMapper.toDeltakerEndring(request)
         }
     }
 
@@ -117,7 +116,7 @@ class EndringRequestMapperTest {
             pavirkerPris = true,
         )
 
-        val endring = EndringRequestMapper.toEndring(
+        val endring = EndringRequestMapper.toDeltakerEndring(
             request,
             opplaringKategoriseringValg = kategoriseringValg,
         ) as DeltakerEndring.Endring.EndreOpplaringKategorisering
@@ -139,7 +138,7 @@ class EndringRequestMapperTest {
         )
 
         shouldThrow<IllegalArgumentException> {
-            EndringRequestMapper.toEndring(request)
+            EndringRequestMapper.toDeltakerEndring(request)
         }
     }
 
@@ -149,13 +148,13 @@ class EndringRequestMapperTest {
         val request = TilbakekaltPrisendringRequest(
             endretAv = randomNavIdent(),
             endretAvEnhet = randomEnhetsnummer(),
-            prisinformasjonId = prisinformasjonId,
         )
         val prisinfo = PrisinformasjonDto.Anskaffelse(pris = 5000)
 
-        val endring = EndringRequestMapper.toEndring(
+        val endring = EndringRequestMapper.toDeltakerEndring(
             request = request,
-            prisinfo = prisinfo,
+            prisinfoSomSkalTilbakekalles = prisinfo,
+            prisinformasjonId = prisinformasjonId,
         ) as DeltakerEndring.Endring.EndrePrisinfo
 
         endring.prisinfo shouldBe prisinfo
@@ -171,28 +170,35 @@ class EndringRequestMapperTest {
         )
 
         shouldThrow<IllegalArgumentException> {
-            EndringRequestMapper.toEndring(request)
+            EndringRequestMapper.toDeltakerEndring(request)
         }
     }
 
     @Test
-    fun `endret prisinfo - vedtak ikke fattet - mapper til ENDRET_DIREKTE`() {
-        val endring = EndringRequestMapper.toEndring(
+    fun `endret prisinfo - status ENDRET_DIREKTE - mapper status`() {
+        val endring = EndringRequestMapper.toDeltakerEndring(
             request = lagEndretPrisinfoRequest(),
-            vedtakFattet = null,
+            prisinfoStatus = DeltakerEndring.Endring.EndrePrisinfo.Status.ENDRET_DIREKTE,
         ) as DeltakerEndring.Endring.EndrePrisinfo
 
         endring.status shouldBe DeltakerEndring.Endring.EndrePrisinfo.Status.ENDRET_DIREKTE
     }
 
     @Test
-    fun `endret prisinfo - vedtak fattet - mapper til SENDT_TIL_GODKJENNING`() {
-        val endring = EndringRequestMapper.toEndring(
+    fun `endret prisinfo - status SENDT_TIL_GODKJENNING - mapper status`() {
+        val endring = EndringRequestMapper.toDeltakerEndring(
             request = lagEndretPrisinfoRequest(),
-            vedtakFattet = LocalDateTime.now(),
+            prisinfoStatus = DeltakerEndring.Endring.EndrePrisinfo.Status.SENDT_TIL_GODKJENNING,
         ) as DeltakerEndring.Endring.EndrePrisinfo
 
         endring.status shouldBe DeltakerEndring.Endring.EndrePrisinfo.Status.SENDT_TIL_GODKJENNING
+    }
+
+    @Test
+    fun `endret prisinfo - uten status - kaster IllegalArgumentException`() {
+        shouldThrow<IllegalArgumentException> {
+            EndringRequestMapper.toDeltakerEndring(request = lagEndretPrisinfoRequest())
+        }
     }
 
     private fun lagEndretPrisinfoRequest() = EndretPrisinfoRequest(

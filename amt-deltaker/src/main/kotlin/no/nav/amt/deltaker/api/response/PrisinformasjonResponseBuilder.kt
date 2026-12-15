@@ -4,44 +4,29 @@ import no.nav.amt.deltaker.model.Gjennomforing
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
-import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
-import java.util.UUID
 
-object GjennomforingPrisinformasjon {
-    data class PrisinformasjonData(
-        val aktiv: PrisinformasjonDto?,
-        val tilGodkjenning: PrisinformasjonDto?,
-    )
-
-    fun hent(
-        gjennomforing: Gjennomforing,
-        includePrisinfo: Boolean,
-        deltakerStatus: DeltakerStatus.Type? = null,
-    ): PrisinformasjonData? {
-        val skalHenteEnkeltplassPrisinfo = includePrisinfo && gjennomforing.erEnkeltplassOpplaring
-
-        if (!skalHenteEnkeltplassPrisinfo) return null
-
-        return finnPrisInfo(gjennomforing.id, deltakerStatus)
-    }
-
+object PrisinformasjonResponseBuilder {
     /**
      * Henter gjeldende prisinfo for deltakelse.
      *
      * ENDRING uten GJELDENDE betyr at prisinfo ikke er godkjent ennå.
      *
-     * For KLADD og UTKAST_TIL_PAMELDING er ENDRING den aktive prisinformasjonen forslaget
+     * For KLADD, UTKAST_TIL_PAMELDING og SOKT_INN er ENDRING den aktive prisinformasjonen forslaget
      * (siden disse vises flatt på deltakelsen og godkjennes i tiltaksadministrasjon sammen med deltakelsen i sin helhet).
      * For andre deltakelsesstatuser skal endringen være GJELDENDE.
      *
-     * @param gjennomforingId Deltakerliste-ID
+     * @param gjennomforing Deltakerliste-ID
      * @param deltakerStatus Deltakerens status
      */
-    fun finnPrisInfo(
-        gjennomforingId: UUID,
+    fun buildPrisinformasjonResponse(
+        gjennomforing: Gjennomforing,
         deltakerStatus: DeltakerStatus.Type? = null,
-    ): PrisinformasjonData? {
-        val prisinfoMap = PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforingId)
+        includePrisinfo: Boolean = true,
+    ): PrisinformasjonResponse? {
+        val skalHenteEnkeltplassPrisinfo = includePrisinfo && gjennomforing.erEnkeltplassOpplaring
+
+        if (!skalHenteEnkeltplassPrisinfo) return null
+        val prisinfoMap = PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforing.id)
 
         if (prisinfoMap.isEmpty()) return null
 
@@ -49,7 +34,7 @@ object GjennomforingPrisinformasjon {
         val prisinfoTilGodkjenning = prisinfoMap[PrisinfoDbo.Rolle.ENDRING]
 
         if (gjeldendePrisinfo != null) {
-            return PrisinformasjonData(
+            return PrisinformasjonResponse(
                 aktiv = gjeldendePrisinfo,
                 tilGodkjenning = prisinfoTilGodkjenning,
             )
@@ -63,16 +48,18 @@ object GjennomforingPrisinformasjon {
                 DeltakerStatus.Type.KLADD,
                 DeltakerStatus.Type.UTKAST_TIL_PAMELDING,
                 DeltakerStatus.Type.SOKT_INN,
+                DeltakerStatus.Type.IKKE_AKTUELL,
             )
         ) {
-            // Hvis statusen er kladd eller utkast, så er prisinformasjon med status ENDRING den aktive endringen på deltakelsen
-            PrisinformasjonData(
+            // Hvis deltakelsen har en av disse statusene så ønsker vi å vise det som en
+            // godkjent endring når man er inne på deltakelsen, selv om endringen egentlig ikke er godkjent
+            PrisinformasjonResponse(
                 aktiv = prisinfoTilGodkjenning,
                 tilGodkjenning = null,
             )
         } else {
             // Arenadeltakere kan ha andre statuser enn kladd og utkast og i tillegg mangle prisinformasjon(uten at FORSLAG blir aktiv)
-            PrisinformasjonData(
+            PrisinformasjonResponse(
                 aktiv = null, // gjeldendePrisinfo
                 tilGodkjenning = prisinfoTilGodkjenning,
             )

@@ -4,7 +4,7 @@ import io.mockk.verify
 import no.nav.amt.deltaker.Environment
 import no.nav.amt.internapi.hendelse.Hendelse
 import no.nav.amt.internapi.hendelse.HendelseType
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.outbox.OutboxService
 import java.util.UUID
 
@@ -62,12 +62,12 @@ inline fun <reified T : HendelseType> OutboxService.assertNotProducedHendelse(ex
     }
 }
 
-inline fun <reified T : Forslag.Status> OutboxService.assertProducedForslag(expectedForslagId: UUID) {
+inline fun <reified T : ForslagFraTiltaksarrangor.Status> OutboxService.assertProducedForslag(expectedForslagId: UUID) {
     verify {
         insertRecord(
             key = expectedForslagId,
             value = match {
-                it is Forslag && it.status is T
+                it is ForslagFraTiltaksarrangor && it.status is T
             },
             topic = Environment.ARRANGOR_MELDING_TOPIC,
             suppressOutsideTxWarning = any(),

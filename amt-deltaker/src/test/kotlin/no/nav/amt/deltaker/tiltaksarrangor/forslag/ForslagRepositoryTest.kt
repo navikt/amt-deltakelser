@@ -4,7 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import no.nav.amt.deltaker.utils.data.TestData
 import no.nav.amt.deltaker.utils.data.TestRepository
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.testing.DatabaseTestExtension
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -46,8 +46,8 @@ class ForslagRepositoryTest {
             val forslag = TestData.lagForslag(
                 deltakerId = deltaker.id,
                 begrunnelse = "Gammel",
-                status = Forslag.Status.Godkjent(
-                    godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+                status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                    godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                     godkjent = LocalDateTime.now(),
                 ),
             )
@@ -89,20 +89,20 @@ class ForslagRepositoryTest {
         @Test
         fun `upsert - foreldet VenterPaSvar etter annen status - beholder lagret forslag uendret`() {
             val avgjorteStatuser = listOf(
-                Forslag.Status.Godkjent(
-                    godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+                ForslagFraTiltaksarrangor.Status.Godkjent(
+                    godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                     godkjent = LocalDateTime.now(),
                 ),
-                Forslag.Status.Avvist(
-                    avvistAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+                ForslagFraTiltaksarrangor.Status.Avvist(
+                    avvistAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                     avvist = LocalDateTime.now(),
                     begrunnelseFraNav = "Avslått",
                 ),
-                Forslag.Status.Erstattet(
+                ForslagFraTiltaksarrangor.Status.Erstattet(
                     erstattetMedForslagId = UUID.randomUUID(),
                     erstattet = LocalDateTime.now(),
                 ),
-                Forslag.Status.Tilbakekalt(
+                ForslagFraTiltaksarrangor.Status.Tilbakekalt(
                     tilbakekaltAvArrangorAnsattId = UUID.randomUUID(),
                     tilbakekalt = LocalDateTime.now(),
                 ),
@@ -117,7 +117,7 @@ class ForslagRepositoryTest {
 
                 val foreldetForslag = lagretForslag.copy(
                     begrunnelse = "Foreldet melding",
-                    status = Forslag.Status.VenterPaSvar,
+                    status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
                 )
 
                 forslagRepository.upsert(foreldetForslag)
@@ -135,8 +135,8 @@ class ForslagRepositoryTest {
             val ventendeForslagFraDb = forslagRepository.getOrThrow(ventendeForslag.id)
 
             val godkjentForslag = ventendeForslag.copy(
-                status = Forslag.Status.Godkjent(
-                    godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+                status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                    godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                     godkjent = LocalDateTime.now(),
                 ),
             )
@@ -194,11 +194,11 @@ class ForslagRepositoryTest {
             // Arrange
             val deltaker = TestData.lagDeltaker()
             TestRepository.insert(deltaker)
-            val venter = TestData.lagForslag(deltakerId = deltaker.id, status = Forslag.Status.VenterPaSvar)
+            val venter = TestData.lagForslag(deltakerId = deltaker.id, status = ForslagFraTiltaksarrangor.Status.VenterPaSvar)
             val godkjent = TestData.lagForslag(
                 deltakerId = deltaker.id,
-                status = Forslag.Status.Godkjent(
-                    godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+                status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                    godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                     godkjent = LocalDateTime.now(),
                 ),
             )

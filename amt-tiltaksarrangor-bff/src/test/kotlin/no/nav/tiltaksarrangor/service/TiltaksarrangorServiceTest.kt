@@ -5,7 +5,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.every
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurdering
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
@@ -464,8 +464,8 @@ class TiltaksarrangorServiceTest(
             deltakerId,
             Oppdatering.AvvistForslag(
                 forlengDeltakelseForslag(
-                    status = Forslag.Status.Avvist(
-                        Forslag.NavAnsatt(
+                    status = ForslagFraTiltaksarrangor.Status.Avvist(
+                        ForslagFraTiltaksarrangor.NavAnsatt(
                             navAnsattId,
                             navEnhetId,
                         ),

@@ -46,8 +46,10 @@ updates:
           - "*"
 
   - package-ecosystem: "docker"
-    directory: "/amt-pdfgen"
+    directories:
+      - "/amt-pdfgen"
+      - "/amt-iac/kafka-manager"
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
       default-days: 0

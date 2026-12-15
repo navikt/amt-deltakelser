@@ -1,7 +1,7 @@
 package no.nav.amt.lib.models.deltaker.deltakelsesmengde.utils
 
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
@@ -79,7 +79,7 @@ object TestData {
     fun lagDeltakerHistorikk(
         vedtak: List<Vedtak> = emptyList(),
         endringer: List<DeltakerEndring> = emptyList(),
-        forslag: List<Forslag> = emptyList(),
+        forslag: List<ForslagFraTiltaksarrangor> = emptyList(),
         importertFraArena: List<ImportertFraArena> = emptyList(),
         endringerFraArrangor: List<EndringFraArrangor> = emptyList(),
     ) = emptyList<DeltakerHistorikk>()
@@ -153,6 +153,6 @@ object TestData {
         endretAv: UUID = UUID.randomUUID(),
         endretAvEnhet: UUID = UUID.randomUUID(),
         endret: LocalDateTime = LocalDateTime.now(),
-        forslag: Forslag? = null,
+        forslag: ForslagFraTiltaksarrangor? = null,
     ) = DeltakerEndring(id, deltakerId, endring, endretAv, endretAvEnhet, endret, forslag)
 }

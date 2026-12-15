@@ -11,7 +11,7 @@ import no.nav.amt.deltaker.tiltaksarrangor.vurdering.VurderingRepository
 import no.nav.amt.deltaker.utils.buildManagedKafkaConsumer
 import no.nav.amt.lib.kafka.Consumer
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Melding
 import no.nav.amt.lib.models.arrangor.melding.Vurdering
 import no.nav.amt.lib.utils.database.Database
@@ -58,12 +58,12 @@ class ArrangorMeldingConsumer(
 
         when (melding) {
             is EndringFraArrangor -> endringFraArrangorService.upsertEndretDeltaker(melding)
-            is Forslag -> handleForslag(melding)
+            is ForslagFraTiltaksarrangor -> handleForslag(melding)
             is Vurdering -> handleVurdering(melding)
         }
     }
 
-    private fun handleForslag(forslag: Forslag) = Database.transaction {
+    private fun handleForslag(forslag: ForslagFraTiltaksarrangor) = Database.transaction {
         forslagService.upsertAndProduce(forslag)
     }
 

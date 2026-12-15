@@ -69,9 +69,14 @@ class DeltakerProducerService(
         }
     }
 
-    fun tombstone(deltakerId: UUID) {
+    fun tombstone(
+        deltakerId: UUID,
+        publiserTilDeltakerV1: Boolean = true,
+    ) {
         deltakerProducer.produceTombstone(deltakerId)
-        deltakerV1Producer.produceTombstone(deltakerId)
         deltakerEksternV1Producer.produceTombstone(deltakerId)
+        if (publiserTilDeltakerV1) {
+            deltakerV1Producer.produceTombstone(deltakerId)
+        }
     }
 }

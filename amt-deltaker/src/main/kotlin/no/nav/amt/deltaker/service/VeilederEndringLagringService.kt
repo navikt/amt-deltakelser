@@ -1,6 +1,6 @@
 package no.nav.amt.deltaker.service
 
-import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.veileder.endring.DeltakerEndringService
 import no.nav.amt.deltaker.veileder.endring.VellykketEndring
@@ -12,7 +12,7 @@ import no.nav.amt.internapi.enkeltplass.OpplaringKategoriseringResponse
 import no.nav.amt.lib.models.person.NavAnsatt
 
 class VeilederEndringLagringService(
-    private val gjennomforingProducerService: GjennomforingProducerService,
+    private val enkeltplassGjennomforingService: EnkeltplassGjennomforingService,
     private val deltakerEndringService: DeltakerEndringService,
 ) {
     /**
@@ -35,65 +35,29 @@ class VeilederEndringLagringService(
         navAnsatt: NavAnsatt,
         kategoriseringForTiltak: OpplaringKategoriseringResponse?,
     ) {
-        val endringsRequestForUpsert = lagreGjennomforingsendring(
-            deltaker = deltaker,
-            endringRequest = endringRequest,
-            navAnsatt = navAnsatt,
-            kategoriseringForTiltak = kategoriseringForTiltak,
-        )
+        val prisinformasjonId = if (deltaker.erEnkeltplass) {
+            enkeltplassGjennomforingService.utforEndring(
+                endringRequest = endringRequest,
+                deltaker = deltaker,
+                kategoriseringForTiltak = kategoriseringForTiltak,
+                navAnsatt = navAnsatt,
+            )
+        } else {
+            require(
+                endringRequest !is EndretPrisinfoRequest &&
+                    endringRequest !is TilbakekaltPrisendringRequest &&
+                    endringRequest !is EndretOpplaringKategoriseringRequest,
+            ) {
+                "${endringRequest::class.simpleName} er bare tillatt for enkeltplass, deltaker ${deltaker.id}"
+            }
+            null
+        }
 
         deltakerEndringService.upsertEndring(
-            endringRequest = endringsRequestForUpsert,
+            endringRequest = endringRequest,
             endringResultat = endringResultat,
             endretAvNavAnsatt = navAnsatt,
+            prisinformasjonId = prisinformasjonId,
         )
-    }
-
-    /**
-     * Lagrer og produserer gjennomføringsendringen for kategorisering, prisendring eller tilbakekall.
-     * Returnerer forespørselen med eventuell prisinformasjons-ID. Andre endringstyper returneres uendret.
-     */
-    private fun lagreGjennomforingsendring(
-        deltaker: Deltaker,
-        endringRequest: EndringRequest,
-        navAnsatt: NavAnsatt,
-        kategoriseringForTiltak: OpplaringKategoriseringResponse?,
-    ): EndringRequest = when (endringRequest) {
-        is EndretOpplaringKategoriseringRequest -> {
-            gjennomforingProducerService.lagreOgProduserEnkeltplassEndreInnhold(
-                gjennomforingId = deltaker.gjennomforing.id,
-                kodeverkValg = endringRequest.kodeverkValg(),
-                sertifiseringValg = endringRequest.sertifiseringValg,
-                kategoriseringForTiltak = kategoriseringForTiltak ?: error("Kodeverk mangler"),
-                endretAvNavIdent = navAnsatt.navIdent,
-            )
-
-            endringRequest
-        }
-
-        is EndretPrisinfoRequest -> {
-            val prisinformasjonId = gjennomforingProducerService.lagreOgProduserPrisinfoEndring(
-                gjennomforingId = deltaker.gjennomforing.id,
-                prisinfo = endringRequest.prisinfo,
-                begrunnelse = requireNotNull(endringRequest.begrunnelse) {
-                    "${endringRequest::class.simpleName} krever begrunnelse for deltaker ${deltaker.id}"
-                },
-                endretAvNavIdent = endringRequest.endretAv,
-                deltakerStatus = deltaker.status.type,
-            )
-
-            endringRequest.copy(prisinformasjonId = prisinformasjonId)
-        }
-
-        is TilbakekaltPrisendringRequest -> {
-            val prisinformasjonId = gjennomforingProducerService.produserTilbakekallPrisendring(
-                deltakerId = deltaker.id,
-                endretAvNavIdent = endringRequest.endretAv,
-            )
-
-            endringRequest.copy(prisinformasjonId = prisinformasjonId)
-        }
-
-        else -> endringRequest
     }
 }

@@ -7,7 +7,7 @@ import io.mockk.mockk
 import no.nav.amt.deltaker.api.response.SharedResponseMappers
 import no.nav.amt.deltaker.tiltaksarrangor.forslag.ForslagRepository
 import no.nav.amt.deltaker.tiltaksarrangor.vurdering.VurderingRepository
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.Vurdering
 import org.junit.jupiter.api.Test
@@ -22,18 +22,18 @@ class SharedResponseMappersTest {
         val deltakerId = UUID.randomUUID()
         val forslagRepository = mockk<ForslagRepository>()
 
-        val venter = lagForslag(deltakerId, Forslag.Status.VenterPaSvar)
+        val venter = lagForslag(deltakerId, ForslagFraTiltaksarrangor.Status.VenterPaSvar)
         val tilbakekalt = lagForslag(
             deltakerId,
-            Forslag.Status.Tilbakekalt(
+            ForslagFraTiltaksarrangor.Status.Tilbakekalt(
                 tilbakekaltAvArrangorAnsattId = UUID.randomUUID(),
                 tilbakekalt = LocalDateTime.now(),
             ),
         )
         val godkjent = lagForslag(
             deltakerId,
-            Forslag.Status.Godkjent(
-                godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+            ForslagFraTiltaksarrangor.Status.Godkjent(
+                godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                 godkjent = LocalDateTime.now(),
             ),
         )
@@ -96,14 +96,14 @@ class SharedResponseMappersTest {
 
     private fun lagForslag(
         deltakerId: UUID,
-        status: Forslag.Status,
-    ) = Forslag(
+        status: ForslagFraTiltaksarrangor.Status,
+    ) = ForslagFraTiltaksarrangor(
         id = UUID.randomUUID(),
         deltakerId = deltakerId,
         opprettetAvArrangorAnsattId = UUID.randomUUID(),
         opprettet = LocalDateTime.now(),
         begrunnelse = null,
-        endring = Forslag.ForlengDeltakelse(LocalDate.now().plusWeeks(2)),
+        endring = ForslagFraTiltaksarrangor.ForlengDeltakelse(LocalDate.now().plusWeeks(2)),
         status = status,
     )
 

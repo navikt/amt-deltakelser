@@ -29,6 +29,7 @@ locals {
   ]
 
   deltaker_view_ids = [
+    "prisinformasjon_view",
     "deltaker_endring_view",
     "deltaker_status_view",
     "deltaker_underoppfolging_view",

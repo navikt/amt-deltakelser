@@ -6,7 +6,7 @@ import no.nav.amt.deltaker.bff.utils.weeks
 import no.nav.amt.deltaker.bff.utils.years
 import no.nav.amt.internapi.deltaker.response.DeltakelsesmengderResponse
 import no.nav.amt.internapi.deltaker.response.VurderingResponse
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.ImportertFraArena
@@ -32,7 +32,7 @@ data class DeltakerModel(
     val sistEndret: LocalDateTime,
     val erManueltDeltMedArrangor: Boolean,
     val erLaastForEndringer: Boolean,
-    val endringsforslagFraArrangor: List<Forslag>,
+    val endringsforslagFraArrangor: List<ForslagFraTiltaksarrangor>,
     val sisteVurdering: VurderingResponse?,
     val deltakelsesmengder: DeltakelsesmengderResponse?,
     val soktInnDato: LocalDate?,

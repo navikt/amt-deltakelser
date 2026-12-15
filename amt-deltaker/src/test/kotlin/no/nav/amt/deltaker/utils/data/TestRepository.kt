@@ -22,7 +22,7 @@ import no.nav.amt.deltaker.tiltaksarrangor.forslag.ForslagRepository
 import no.nav.amt.deltaker.veileder.InnsokRepository
 import no.nav.amt.deltaker.veileder.endring.DeltakerEndringRepository
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.Arrangor
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
@@ -127,7 +127,7 @@ object TestRepository {
                 is Gjennomforing -> insert(it)
                 is Deltaker -> insert(it)
                 is Vedtak -> insert(it)
-                is Forslag -> ForslagRepository().upsert(it)
+                is ForslagFraTiltaksarrangor -> ForslagRepository().upsert(it)
                 is DeltakerEndring -> DeltakerEndringRepository().upsert(it)
                 is EndringFraArrangor -> EndringFraArrangorRepository().insert(it)
                 is ImportertFraArena -> ImportertFraArenaRepository().upsert(it)

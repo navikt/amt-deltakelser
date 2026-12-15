@@ -9,25 +9,15 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import no.nav.amt.deltaker.api.response.DeltakerResponseBuilder
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
-import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
 import no.nav.amt.deltaker.extensions.getDeltakerId
-import no.nav.amt.deltaker.navansatt.NavAnsattService
-import no.nav.amt.deltaker.service.DeltakerService
-import no.nav.amt.deltaker.service.DistribuerEndringService
 import no.nav.amt.internapi.DeltakerIdResponse
 import no.nav.amt.internapi.enkeltplass.EnkeltplassPameldingDecoratedRequest
-import no.nav.amt.internapi.enkeltplass.EnkeltplassTilbakekallPrisinfoRequest
 import no.nav.amt.internapi.enkeltplass.OppdaterEnkeltplassKladdRequest
 import no.nav.amt.internapi.enkeltplass.OpprettKladdEnkeltplassRequest
-import no.nav.amt.lib.utils.database.Database
 
 fun Routing.registerEnkeltplassApi(
     enkeltplassService: EnkeltplassService,
     deltakerResponseBuilder: DeltakerResponseBuilder,
-    gjennomforingProducerService: GjennomforingProducerService,
-    distribuerEndringService: DistribuerEndringService,
-    deltakerService: DeltakerService,
-    navAnsattService: NavAnsattService,
 ) {
     authenticate("SYSTEM") {
         route("/enkeltplass") {
@@ -99,31 +89,6 @@ fun Routing.registerEnkeltplassApi(
 
                     call.respond(HttpStatusCode.OK)
                 }
-            }
-
-            post("/tilbakekall-prisendring/{deltakerId}") {
-                val deltakerId = call.getDeltakerId()
-                val request: EnkeltplassTilbakekallPrisinfoRequest = call.receive()
-
-                val deltaker = deltakerService.getOrThrow(deltakerId)
-
-                val (navAnsatt, navEnhet) = navAnsattService.hentNavAnsattOgEnhet(request.endretAv)
-
-                Database.transaction {
-                    val prisinformasjonId = gjennomforingProducerService.produserTilbakekallPrisendring(
-                        deltakerId = deltakerId,
-                        endretAvNavIdent = request.endretAv,
-                    )
-
-                    distribuerEndringService.produserHendelseForTilbakekallPrisendring(
-                        deltaker = deltaker,
-                        navAnsatt = navAnsatt,
-                        navEnhet = navEnhet,
-                        prisinformasjonId = prisinformasjonId,
-                    )
-                }
-
-                call.respond(HttpStatusCode.OK)
             }
         }
     }

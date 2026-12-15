@@ -21,7 +21,7 @@ import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringValg
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakstype
 import java.time.LocalDate
-import java.time.LocalDateTime
+import java.util.UUID
 
 object EndringRequestMapper {
     /**
@@ -34,17 +34,19 @@ object EndringRequestMapper {
      * @param request requesten som skal konverteres
      * @param tiltakstype tiltakstypen til deltakerens gjennomføring
      * @param opplaringKategoriseringValg gjeldende kategorisering for gjennomføringen
-     * @param vedtakFattet tidspunktet deltakerens vedtak ble fattet, eller `null` hvis det ikke er fattet.
-     * Avgjør om en prisendring vises direkte i historikken eller som sendt til godkjenning.
+     * @param prisinfoStatus påkrevd status for [EndretPrisinfoRequest].
+     * Hvis status mangler, kastes [IllegalArgumentException]; ingen status velges automatisk.
+     * @param prisinformasjonId id til prisinfoen som ble lagret eller tilbakekalt. Påkrevd for [TilbakekaltPrisendringRequest].
      * @return domeneobjektet som representerer endringen
      * @throws IllegalArgumentException hvis påkrevd kontekst mangler for den aktuelle request-typen
      */
-    fun toEndring(
+    fun toDeltakerEndring(
         request: EndringRequest,
         tiltakstype: Tiltakstype? = null,
         opplaringKategoriseringValg: OpplaringKategoriseringValg? = null,
-        prisinfo: PrisinformasjonDto? = null,
-        vedtakFattet: LocalDateTime? = null,
+        prisinfoSomSkalTilbakekalles: PrisinformasjonDto? = null,
+        prisinfoStatus: Status? = null,
+        prisinformasjonId: UUID? = null,
     ): DeltakerEndring.Endring = when (request) {
         is AvbrytDeltakelseRequest -> AvbrytDeltakelse(
             aarsak = request.aarsak,
@@ -98,16 +100,14 @@ object EndringRequestMapper {
         is EndretPrisinfoRequest -> EndrePrisinfo(
             prisinfo = request.prisinfo,
             begrunnelse = request.begrunnelse,
-            prisinformasjonId = request.prisinformasjonId,
-            // Før vedtaket er fattet inngår prisendringen i den opprinnelige godkjenningen av deltakelsen,
-            // og vises direkte i historikken. Etter at vedtaket er fattet må endringen godkjennes for seg.
-            status = if (vedtakFattet == null) Status.ENDRET_DIREKTE else Status.SENDT_TIL_GODKJENNING,
+            prisinformasjonId = prisinformasjonId,
+            status = requireNotNull(prisinfoStatus) { "Må ha prisstatus for å endre prisinfo" },
         )
 
         is TilbakekaltPrisendringRequest -> EndrePrisinfo(
-            prisinfo = requireNotNull(prisinfo) { "${request::class.simpleName} krever prisinfo" },
+            prisinfo = requireNotNull(prisinfoSomSkalTilbakekalles) { "${request::class.simpleName} krever prisinfo" },
             begrunnelse = null,
-            prisinformasjonId = requireNotNull(request.prisinformasjonId) { "${request::class.simpleName} krever prisinformasjonId" },
+            prisinformasjonId = requireNotNull(prisinformasjonId) { "${request::class.simpleName} krever prisinformasjonId" },
             status = Status.TILBAKEKALT,
         )
 

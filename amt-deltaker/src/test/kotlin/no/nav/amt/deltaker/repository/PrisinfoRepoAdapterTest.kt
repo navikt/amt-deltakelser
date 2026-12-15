@@ -445,7 +445,7 @@ class PrisinfoRepoAdapterTest {
             // Arrange
             TestRepository.insert(gjennomforingInTest)
             val prisinfo = Anskaffelse(pris = 20000)
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = gjennomforingInTest.id,
                 prisinformasjon = prisinfo,
                 begrunnelse = "Lagret begrunnelse",
@@ -542,13 +542,13 @@ class PrisinfoRepoAdapterTest {
                 prisinformasjonId = gjeldendePrisinfoId,
             )
 
-            val stalePrisinfoId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val stalePrisinfoId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = gjennomforingInTest.id,
                 prisinformasjon = Anskaffelse(pris = 15000),
                 begrunnelse = "Historisk prisendring",
             )
             val endringPrisinfo = Anskaffelse(pris = 20000)
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = gjennomforingInTest.id,
                 prisinformasjon = endringPrisinfo,
                 begrunnelse = "Begrunnelse",
@@ -693,7 +693,7 @@ class PrisinfoRepoAdapterTest {
             val anskaffelse = Anskaffelse(pris = 30000)
 
             // Act
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = anskaffelse,
                 begrunnelse = "Begrunnelse",
@@ -729,7 +729,7 @@ class PrisinfoRepoAdapterTest {
             )
 
             // Act
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = tilskudd,
                 begrunnelse = "Begrunnelse",
@@ -751,7 +751,7 @@ class PrisinfoRepoAdapterTest {
             )
 
             // Act
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = ingenKostnader,
                 begrunnelse = "Begrunnelse",
@@ -773,7 +773,7 @@ class PrisinfoRepoAdapterTest {
                 prisinformasjon = Anskaffelse(pris = 10000),
             )
             godkjennMedTestGodkjenner(gjennomforingId = deltakerliste.id, prisinformasjonId = gjeldendeId)
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = Anskaffelse(pris = 20000),
                 begrunnelse = "Ny begrunnelse",
@@ -794,7 +794,7 @@ class PrisinfoRepoAdapterTest {
             TestRepository.insert(deltakerliste)
 
             // Act
-            val prisinfoId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val prisinfoId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = Anskaffelse(pris = 10000),
                 begrunnelse = "Prisen har økt",
@@ -811,7 +811,7 @@ class PrisinfoRepoAdapterTest {
             TestRepository.insert(deltakerliste)
 
             val forste = Anskaffelse(pris = 10000)
-            val forsteId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val forsteId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = forste,
                 begrunnelse = "Begrunnelse",
@@ -820,7 +820,7 @@ class PrisinfoRepoAdapterTest {
             val andre = Anskaffelse(pris = 20000)
 
             // Act
-            val andreId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val andreId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = andre,
                 begrunnelse = "Begrunnelse",
@@ -851,7 +851,7 @@ class PrisinfoRepoAdapterTest {
             val endring = Anskaffelse(pris = 15000)
 
             // Act
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = endring,
                 begrunnelse = "Begrunnelse",
@@ -872,7 +872,7 @@ class PrisinfoRepoAdapterTest {
             TestRepository.insert(deltakerliste)
 
             val endring = Anskaffelse(pris = 20000)
-            val prisinformasjonId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val prisinformasjonId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = endring,
                 begrunnelse = "Begrunnelse",
@@ -917,7 +917,7 @@ class PrisinfoRepoAdapterTest {
                 prisinformasjonId = gjeldendId,
             )
 
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = Anskaffelse(pris = 15000),
                 begrunnelse = "Begrunnelse",
@@ -1086,7 +1086,7 @@ class PrisinfoRepoAdapterTest {
                     TilskuddInfo(type = Tilskuddstype.STUDIEREISE, pris = 3000),
                 ),
             )
-            val andreId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val andreId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = andreTilskudd,
                 begrunnelse = "Begrunnelse",
@@ -1114,7 +1114,7 @@ class PrisinfoRepoAdapterTest {
             settGodkjenningstidspunkt(forsteId, vedtakFattet.minusMinutes(1))
 
             // Arrange - prisendringen ble godkjent etter at vedtaket var fattet
-            val endringId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val endringId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = Anskaffelse(pris = 20000),
                 begrunnelse = "Begrunnelse",
@@ -1139,7 +1139,7 @@ class PrisinfoRepoAdapterTest {
             NavEnhetRepository().upsert(annenEnhet)
             TestRepository.insert(annenAnsatt)
 
-            val endringId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val endringId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = Anskaffelse(pris = 20000),
                 begrunnelse = "Begrunnelse",
@@ -1166,7 +1166,7 @@ class PrisinfoRepoAdapterTest {
         @Test
         fun `returnerer godkjenner når godkjenning er lagret`() {
             // Arrange
-            val endringId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val endringId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltakerliste.id,
                 prisinformasjon = Anskaffelse(pris = 20000),
                 begrunnelse = "Begrunnelse",

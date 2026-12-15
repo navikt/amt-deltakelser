@@ -23,6 +23,7 @@ import no.nav.amt.internapi.deltaker.request.ReaktiverDeltakelseRequest
 import no.nav.amt.internapi.deltaker.request.SluttarsakRequest
 import no.nav.amt.internapi.deltaker.request.SluttdatoRequest
 import no.nav.amt.internapi.deltaker.request.StartdatoRequest
+import no.nav.amt.internapi.deltaker.request.TilbakekaltPrisendringRequest
 import no.nav.amt.internapi.deltaker.response.DeltakerHistorikkDataResponse
 import no.nav.amt.internapi.deltaker.response.DeltakerResponse
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
@@ -622,6 +623,42 @@ class AmtDeltakerClientTest {
                 expectedUrl = expectedEndreDeltakerUrl,
                 expectedResponse = deltakerEndringResponseInTest,
                 block = fjernOppstartsdatoLambda,
+            )
+        }
+    }
+
+    @Nested
+    inner class TilbakekallPrisendring {
+        val tilbakekallPrisendringLambda: suspend (AmtDeltakerClient) -> DeltakerResponse =
+            { client ->
+                client.postEndreDeltaker(
+                    deltakerId = deltakerInTest.id,
+                    requestBody = TilbakekaltPrisendringRequest(
+                        endretAv = "~endretAv~",
+                        endretAvEnhet = "~endretAvEnhet~",
+                    ),
+                )
+            }
+
+        @ParameterizedTest
+        @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
+        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
+            val (statusCode, expectedExceptionType) = testCase
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedEndreDeltakerUrl,
+                expectedErrorMessage = createExpectedErrorMessage<TilbakekaltPrisendringRequest>(),
+                block = tilbakekallPrisendringLambda,
+            )
+        }
+
+        @Test
+        fun `skal sende tilbakekalling til endre-deltaker`() {
+            runHappyPathTest(
+                expectedUrl = expectedEndreDeltakerUrl,
+                expectedResponse = deltakerEndringResponseInTest,
+                block = tilbakekallPrisendringLambda,
             )
         }
     }

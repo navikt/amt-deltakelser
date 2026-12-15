@@ -6,7 +6,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.tiltakskoordinator.EndringFraTiltakskoordinator
 import no.nav.amt.lib.utils.objectMapper
@@ -171,20 +171,20 @@ class DeltakerHistorikkTest {
     @Test
     fun `Forslag har korrekte properties`() {
         val forslag =
-            Forslag(
+            ForslagFraTiltaksarrangor(
                 id = UUID.randomUUID(),
                 deltakerId = UUID.randomUUID(),
                 opprettetAvArrangorAnsattId = UUID.randomUUID(),
                 opprettet = now.minusDays(7),
                 begrunnelse = null,
                 endring =
-                    Forslag.ForlengDeltakelse(
+                    ForslagFraTiltaksarrangor.ForlengDeltakelse(
                         sluttdato = now.plusDays(8).toLocalDate(),
                     ),
                 status =
-                    Forslag.Status.Avvist(
+                    ForslagFraTiltaksarrangor.Status.Avvist(
                         avvistAv =
-                            Forslag.NavAnsatt(
+                            ForslagFraTiltaksarrangor.NavAnsatt(
                                 id = UUID.randomUUID(),
                                 enhetId = UUID.randomUUID(),
                             ),

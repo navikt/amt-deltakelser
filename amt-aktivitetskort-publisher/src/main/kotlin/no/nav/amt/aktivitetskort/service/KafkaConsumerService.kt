@@ -7,7 +7,6 @@ import no.nav.amt.aktivitetskort.domain.AktivitetStatus
 import no.nav.amt.aktivitetskort.domain.Arrangor
 import no.nav.amt.aktivitetskort.domain.Deltaker
 import no.nav.amt.aktivitetskort.domain.DeltakerDbo
-import no.nav.amt.aktivitetskort.domain.DeltakerStatusModel
 import no.nav.amt.aktivitetskort.kafka.consumer.dto.ArrangorDto
 import no.nav.amt.aktivitetskort.kafka.consumer.toDeltakerliste
 import no.nav.amt.aktivitetskort.repositories.ArrangorRepository
@@ -19,8 +18,10 @@ import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.kafka.AmtGjennomforingPayload
 import no.nav.amt.lib.models.kafka.DeltakerKafkaPayload
 import no.nav.amt.lib.models.kafka.GjennomforingV2KafkaPayload.Companion.deltakerlisteTombstoneBlacklist
+import no.nav.amt.lib.spring.boot.client.exception.UpstreamServiceException
 import org.slf4j.LoggerFactory
 import org.springframework.dao.ConcurrencyFailureException
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.ObjectMapper
@@ -47,34 +48,68 @@ class KafkaConsumerService(
     ) {
         if (deltakerPayload == null) return handterSlettetDeltaker(id)
 
-        if (deltakerStatusTilAktivitetStatus(deltakerPayload.status.type).isFailure) {
-            log.info("Kan ikke lage aktivitetskort for deltaker ${deltakerPayload.id} med status ${deltakerPayload.status.type}")
+        val deltakerResponse = try {
+            amtDeltakerClient.getDeltaker(deltakerPayload.id)
+        } catch (e: UpstreamServiceException) {
+            if (e.statusCode != HttpStatus.NOT_FOUND.value()) throw e
+            log.info("Ignorerer oppdatering for deltaker $id som ikke finnes i amt-deltaker. Avventer tombstone.")
             return
         }
-        val deltaker = amtDeltakerClient
-            .getDeltaker(deltakerPayload.id)
-            .let { Deltaker.fromDeltakerResponse(it) }
-        val deltakerDbo = deltakerPayload.toDbo()
-        val buyPassEqualityCheck = deltaker.gjennomforing.tiltakstype.erOpplaeringstiltak && deltaker.kilde == Kilde.KOMET
-        if (!deltakerRepository.skalOppdatere(deltakerDbo, offset, buyPassEqualityCheck)) {
+
+        if (deltakerStatusTilAktivitetStatus(deltakerResponse.status.type).isFailure) {
+            log.info("Kan ikke lage aktivitetskort for deltaker $id med status ${deltakerResponse.status.type}")
+            return
+        }
+
+        val deltaker = Deltaker.fromDeltakerResponse(deltakerResponse)
+
+        // Bruk deltakerdata fra samme API-respons i både endringssjekken og aktivitetskortet.
+        // deltarPaKurs finnes ikke i API-responsen og hentes derfor fra Kafka-meldingen.
+        val deltakerDbo = deltaker.toDbo(deltarPaKurs = deltakerPayload.deltarPaKurs)
+        val sistLagredeAktivitetskortmelding = aktivitetskortService
+            .getSisteMeldingForDeltaker(deltaker.id)
+
+        // Deltakeren kan være lagret selv om forrige kortoppdatering ble avvist.
+        val harUtdatertKort = sistLagredeAktivitetskortmelding != null &&
+            aktivitetskortService.erAktivitetskortUtdatert(
+                deltaker = deltaker,
+                melding = sistLagredeAktivitetskortmelding,
+            )
+
+        // Uendret deltaker skal ikke hindre korrigering av et utdatert kort.
+        // For Komet-opplæring dekker ikke likhetssjekken alle relevante endringer
+        // og omgås derfor alltid.
+        // Offset- og periodesjekkene gjelder fortsatt.
+        val bypassEqualityCheck = harUtdatertKort ||
+            (
+                deltaker.gjennomforing.tiltakstype.erOpplaeringstiltak &&
+                    deltaker.kilde == Kilde.KOMET
+            )
+
+        if (!deltakerRepository.skalOppdatere(
+                deltaker = deltakerDbo,
+                offset = offset,
+                bypassEqualityCheck = bypassEqualityCheck,
+            )
+        ) {
             log.info("Ny hendelse for deltaker ${deltaker.id}: Ingen endring")
             log.info("Konsumerte melding med deltaker $id, offset $offset")
             return
         }
-        val meldingForForberedelse = aktivitetskortService.getSisteMeldingForDeltaker(deltaker.id)
+
         val forberedtMelding = aktivitetskortService.forberedMelding(deltaker)
 
         transactionTemplate.executeWithoutResult {
             val deltakerUpsertResult = deltakerRepository.upsert(
                 deltaker = deltakerDbo,
                 offset = offset,
-                buyPassEqualityCheck = buyPassEqualityCheck,
+                bypassEqualityCheck = bypassEqualityCheck,
             )
             if (deltakerUpsertResult !is RepositoryResult.NoChange) {
                 val gjeldendeMelding = aktivitetskortService.getSisteMeldingForDeltaker(deltaker.id)
-                if (gjeldendeMelding?.id != meldingForForberedelse?.id ||
-                    gjeldendeMelding?.oppfolgingperiode != meldingForForberedelse?.oppfolgingperiode ||
-                    gjeldendeMelding?.modifiedAt != meldingForForberedelse?.modifiedAt
+                if (gjeldendeMelding?.id != sistLagredeAktivitetskortmelding?.id ||
+                    gjeldendeMelding?.oppfolgingperiode != sistLagredeAktivitetskortmelding?.oppfolgingperiode ||
+                    gjeldendeMelding?.modifiedAt != sistLagredeAktivitetskortmelding?.modifiedAt
                 ) {
                     throw ConcurrencyFailureException(
                         "Meldingshistorikken for deltaker ${deltaker.id} er endret. Aktivitetskortet må forberedes på nytt.",
@@ -247,14 +282,14 @@ class KafkaConsumerService(
         else -> false
     }
 
-    fun DeltakerKafkaPayload.toDbo() = DeltakerDbo(
+    private fun Deltaker.toDbo(deltarPaKurs: Boolean) = DeltakerDbo(
         id = id,
-        personident = personalia.personident,
-        deltakerlisteId = deltakerliste.id,
-        status = DeltakerStatusModel(status.type, status.aarsak, status.gyldigFra),
+        personident = personident,
+        deltakerlisteId = gjennomforing.id,
+        status = status,
         dagerPerUke = dagerPerUke,
-        prosentStilling = prosentStilling,
-        oppstartsdato = oppstartsdato,
+        prosentStilling = deltakelsesprosent?.toDouble(),
+        oppstartsdato = startdato,
         sluttdato = sluttdato,
         deltarPaKurs = deltarPaKurs,
         kilde = kilde,

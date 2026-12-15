@@ -1,6 +1,6 @@
 package no.nav.tiltaksarrangor.koordinator.service
 
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltakerliste.GjennomforingPameldingType
 import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import no.nav.tiltaksarrangor.consumer.model.AnsattRolle
@@ -273,7 +273,7 @@ class KoordinatorService(
         veiledere: List<Veileder>,
         endringsmeldinger: List<EndringsmeldingDbo>,
         ansattId: UUID,
-        aktiveForslag: List<Forslag>,
+        aktiveForslag: List<ForslagFraTiltaksarrangor>,
         erKometMasterForTiltakstype: Boolean,
         ulesteEndringer: List<UlestEndring>,
     ): List<Deltaker> = deltakere.map { deltaker ->

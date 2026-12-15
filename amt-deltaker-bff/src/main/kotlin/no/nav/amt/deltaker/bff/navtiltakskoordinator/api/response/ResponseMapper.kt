@@ -8,7 +8,7 @@ import no.nav.amt.deltaker.bff.veileder.api.response.ForslagResponse
 import no.nav.amt.internapi.deltaker.response.DeltakerStatusResponse.Aarsak
 import no.nav.amt.internapi.deltaker.response.GjennomforingResponse
 import no.nav.amt.internapi.deltaker.response.NavVeilederResponse
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltakerliste.GjennomforingPameldingType
 import no.nav.amt.lib.models.deltakerliste.GjennomforingType
@@ -21,7 +21,7 @@ object ResponseMapper {
     ) = with(deltaker) {
         val (fornavn, mellomnavn, etternavn) = deltaker.navBruker.getVisningsnavn(tilgangTilBruker)
         val aktiveForslag = endringsforslagFraArrangor
-            .filter { forslag -> forslag.status == Forslag.Status.VenterPaSvar }
+            .filter { forslag -> forslag.status == ForslagFraTiltaksarrangor.Status.VenterPaSvar }
             .map {
                 ForslagResponse.fromForslag(
                     forslag = it,

@@ -43,6 +43,13 @@ import no.nav.amt.lib.utils.database.Database
 import java.time.LocalDate
 import java.util.UUID
 
+/*
+    Service for håndtering av endringer på enkeltplass deltakere som enda ikke er godkjent(status kladd/utkast)
+    Endringer på enkeltplassdeltakere med disse statusene er spesielle fordi de automatisk trer i kraft på deltakelsen
+    og må ikke godkjennes i tiltaksadministrasjon (utenom at deltakelsen i sin helhet må godkjennes for å være aktiv)
+    Disse endringene lagres direkte i deltaker tabellen og tilkoblede tabeller, og fremstår ikke for brukeren som et Forslag
+    som må godkjennes
+ */
 class EnkeltplassService(
     private val deltakerRepository: DeltakerRepository,
     private val deltakerService: DeltakerService,
@@ -57,7 +64,7 @@ class EnkeltplassService(
     private val deltakerProducerService: DeltakerProducerService,
     private val innsokService: InnsokService,
     private val distribuerEndringService: DistribuerEndringService,
-    private val gjennomforingProducerService: GjennomforingProducerService,
+    private val gjennomforingRequestProducerService: GjennomforingRequestProducerService,
 ) {
     suspend fun opprettKladd(
         tiltakskode: Tiltakskode,
@@ -327,7 +334,7 @@ class EnkeltplassService(
                 innsokService.nyttInnsokUtkastGodkjentAvNav(deltakerMedVedtak, deltaker.status)
             }
 
-            gjennomforingProducerService.produserGjennomforingUpsert(
+            gjennomforingRequestProducerService.produserGjennomforingUpsert(
                 deltaker = deltakerMedVedtak,
                 endretAvNavIdent = decoratedRequest.endretAv,
                 endretAvEnhet = decoratedRequest.endretAvEnhet,

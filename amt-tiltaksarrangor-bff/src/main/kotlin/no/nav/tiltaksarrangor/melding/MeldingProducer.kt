@@ -1,7 +1,7 @@
 package no.nav.tiltaksarrangor.melding
 
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurdering
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordStorage
 import no.nav.common.kafka.producer.util.ProducerUtils
@@ -22,15 +22,15 @@ class MeldingProducer(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    fun produce(forslag: Forslag) {
+    fun produce(forslag: ForslagFraTiltaksarrangor) {
         when (forslag.status) {
-            is Forslag.Status.Avvist,
-            is Forslag.Status.Godkjent,
+            is ForslagFraTiltaksarrangor.Status.Avvist,
+            is ForslagFraTiltaksarrangor.Status.Godkjent,
             -> error("Forsøkte å produsere forslag ${forslag.id} med status ${forslag.status::class.simpleName}")
 
-            is Forslag.Status.Tilbakekalt,
-            is Forslag.Status.Erstattet,
-            is Forslag.Status.VenterPaSvar,
+            is ForslagFraTiltaksarrangor.Status.Tilbakekalt,
+            is ForslagFraTiltaksarrangor.Status.Erstattet,
+            is ForslagFraTiltaksarrangor.Status.VenterPaSvar,
             -> {
                 produce(forslag.id.toString(), objectMapper.writeValueAsString(forslag))
                 log.info(

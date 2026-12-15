@@ -1,7 +1,7 @@
 package no.nav.tiltaksarrangor.melding.forslag
 
 import io.kotest.matchers.shouldBe
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.tiltaksarrangor.RepositoryTestBase
 import no.nav.tiltaksarrangor.testutils.DbTestDataUtils.shouldBeCloseTo
 import org.junit.jupiter.api.Test
@@ -34,14 +34,14 @@ class ForslagRepositoryTest : RepositoryTestBase() {
         with(ForslagCtx(applicationContext, forlengDeltakelseForslag())) {
             repository.upsert(forslag)
 
-            val nyStatus = Forslag.Status.Godkjent(
-                godkjentAv = Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+            val nyStatus = ForslagFraTiltaksarrangor.Status.Godkjent(
+                godkjentAv = ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                 godkjent = LocalDateTime.now(),
             )
 
             val oppdatertForslag = forslag.copy(status = nyStatus)
 
-            val oppdatertStatus = repository.upsert(oppdatertForslag).status as Forslag.Status.Godkjent
+            val oppdatertStatus = repository.upsert(oppdatertForslag).status as ForslagFraTiltaksarrangor.Status.Godkjent
 
             oppdatertStatus.godkjent shouldBe nyStatus.godkjent
             oppdatertStatus.godkjentAv shouldBe nyStatus.godkjentAv

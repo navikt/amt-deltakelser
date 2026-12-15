@@ -11,8 +11,8 @@ import no.nav.amt.internapi.deltaker.response.ForslagEndringResponse
 import no.nav.amt.internapi.deltaker.response.ForslagResponseStatus
 import no.nav.amt.internapi.deltaker.response.OpplaringKategoriseringValgResponse
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
 import no.nav.amt.lib.models.arrangor.melding.ForslagDecorator
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
@@ -350,16 +350,16 @@ data class ForslagResponse(
 ) : DeltakerHistorikkResponse {
     companion object {
         private fun fromStatus(
-            status: Forslag.Status,
+            status: ForslagFraTiltaksarrangor.Status,
             decorator: ForslagDecorator,
             avvistAvNavnProvider: (UUID) -> String,
             avvistAvEnhetNavnProvider: (UUID) -> String,
         ): ForslagResponseStatus = when (status) {
-            is Forslag.Status.VenterPaSvar -> ForslagResponseStatus.VenterPaSvar
-            is Forslag.Status.Godkjent -> ForslagResponseStatus.Godkjent(status.godkjent)
-            is Forslag.Status.Tilbakekalt -> ForslagResponseStatus.Tilbakekalt(status.tilbakekalt)
-            is Forslag.Status.Erstattet -> ForslagResponseStatus.Erstattet(status.erstattet)
-            is Forslag.Status.Avvist -> {
+            is ForslagFraTiltaksarrangor.Status.VenterPaSvar -> ForslagResponseStatus.VenterPaSvar
+            is ForslagFraTiltaksarrangor.Status.Godkjent -> ForslagResponseStatus.Godkjent(status.godkjent)
+            is ForslagFraTiltaksarrangor.Status.Tilbakekalt -> ForslagResponseStatus.Tilbakekalt(status.tilbakekalt)
+            is ForslagFraTiltaksarrangor.Status.Erstattet -> ForslagResponseStatus.Erstattet(status.erstattet)
+            is ForslagFraTiltaksarrangor.Status.Avvist -> {
                 // Hent avvist-info fra decorator hvis det er AvvistStatusDecorator
                 val (avvistAvNavn, avvistAvEnhet) = (decorator as? ForslagDecorator.AvvistStatusDecorator)
                     ?.let { it.avvistAvAnsattNavn to it.avvistAvEnhetNavn }
@@ -399,7 +399,7 @@ data class ForslagResponse(
 
         /** Lager en ForslagResponse direkte fra et Forslag */
         fun fromForslag(
-            forslag: Forslag,
+            forslag: ForslagFraTiltaksarrangor,
             arrangornavn: String,
             enheter: Map<UUID, NavEnhet>,
             ansatte: Map<UUID, NavAnsatt>,

@@ -1,7 +1,7 @@
 package no.nav.tiltaksarrangor.consumer
 
 import no.nav.amt.lib.models.arrangor.melding.EndringFraArrangor
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Melding
 import no.nav.amt.lib.models.arrangor.melding.Vurdering
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
@@ -243,11 +243,11 @@ class KafkaConsumerService(
         is DeltakerHistorikk.Endring -> Oppdatering.DeltakelsesEndring(historikk.endring)
         is DeltakerHistorikk.Forslag -> {
             when (historikk.forslag.status) {
-                is Forslag.Status.Avvist -> Oppdatering.AvvistForslag(historikk.forslag)
-                is Forslag.Status.Godkjent,
-                is Forslag.Status.Erstattet,
-                is Forslag.Status.Tilbakekalt,
-                Forslag.Status.VenterPaSvar,
+                is ForslagFraTiltaksarrangor.Status.Avvist -> Oppdatering.AvvistForslag(historikk.forslag)
+                is ForslagFraTiltaksarrangor.Status.Godkjent,
+                is ForslagFraTiltaksarrangor.Status.Erstattet,
+                is ForslagFraTiltaksarrangor.Status.Tilbakekalt,
+                ForslagFraTiltaksarrangor.Status.VenterPaSvar,
                 -> null
             }
         }
@@ -388,7 +388,7 @@ class KafkaConsumerService(
             return
         }
         when (melding) {
-            is Forslag -> handleForslag(melding)
+            is ForslagFraTiltaksarrangor -> handleForslag(melding)
             is EndringFraArrangor,
             is Vurdering,
             -> {
@@ -396,17 +396,17 @@ class KafkaConsumerService(
         }
     }
 
-    private fun handleForslag(forslag: Forslag) {
+    private fun handleForslag(forslag: ForslagFraTiltaksarrangor) {
         when (forslag.status) {
-            is Forslag.Status.Avvist,
-            is Forslag.Status.Godkjent,
+            is ForslagFraTiltaksarrangor.Status.Avvist,
+            is ForslagFraTiltaksarrangor.Status.Godkjent,
             -> {
                 forslagService.delete(forslag.id)
             }
 
-            is Forslag.Status.Erstattet,
-            is Forslag.Status.Tilbakekalt,
-            Forslag.Status.VenterPaSvar,
+            is ForslagFraTiltaksarrangor.Status.Erstattet,
+            is ForslagFraTiltaksarrangor.Status.Tilbakekalt,
+            ForslagFraTiltaksarrangor.Status.VenterPaSvar,
             -> {
                 log.debug("Håndterer ikke forslag {} med status {}", forslag.id, forslag.status.javaClass.simpleName)
             }

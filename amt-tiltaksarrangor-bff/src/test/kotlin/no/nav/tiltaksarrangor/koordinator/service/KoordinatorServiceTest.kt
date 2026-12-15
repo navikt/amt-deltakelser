@@ -8,7 +8,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltakerliste.GjennomforingPameldingType
@@ -977,8 +977,8 @@ class KoordinatorServiceTest(
                 deltaker.id,
                 Oppdatering.AvvistForslag(
                     forlengDeltakelseForslag(
-                        status = Forslag.Status.Avvist(
-                            Forslag.NavAnsatt(
+                        status = ForslagFraTiltaksarrangor.Status.Avvist(
+                            ForslagFraTiltaksarrangor.NavAnsatt(
                                 UUID.randomUUID(),
                                 UUID.randomUUID(),
                             ),
@@ -994,8 +994,8 @@ class KoordinatorServiceTest(
                 Oppdatering.DeltakelsesEndring(
                     endring = DeltakerEndring(
                         forslag = forlengDeltakelseForslag(
-                            status = Forslag.Status.Godkjent(
-                                Forslag.NavAnsatt(
+                            status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                                ForslagFraTiltaksarrangor.NavAnsatt(
                                     UUID.randomUUID(),
                                     UUID.randomUUID(),
                                 ),

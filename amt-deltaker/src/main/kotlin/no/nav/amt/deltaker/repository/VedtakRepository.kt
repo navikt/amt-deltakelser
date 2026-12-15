@@ -10,6 +10,24 @@ import tools.jackson.module.kotlin.readValue
 import java.util.UUID
 
 class VedtakRepository {
+    fun fattVedtakForInnbygger(vedtakId: UUID): Boolean = Database.query { session ->
+        session.update(
+            queryOf(
+                """
+                UPDATE vedtak
+                SET 
+                    fattet = CURRENT_TIMESTAMP,
+                    modified_at = CURRENT_TIMESTAMP
+                WHERE 
+                    id = ?
+                    AND fattet IS NULL
+                    AND gyldig_til IS NULL
+                """.trimIndent(),
+                vedtakId,
+            ),
+        ) == 1
+    }
+
     fun upsert(vedtak: Vedtak): Vedtak {
         val sql =
             """

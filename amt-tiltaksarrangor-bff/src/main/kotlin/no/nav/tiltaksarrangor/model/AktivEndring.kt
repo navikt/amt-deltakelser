@@ -1,6 +1,6 @@
 package no.nav.tiltaksarrangor.model
 
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.tiltaksarrangor.repositories.model.EndringsmeldingDbo
 import java.time.LocalDate
 import java.util.UUID
@@ -41,22 +41,22 @@ fun getTypeFromEndringsmelding(endringsmeldingtype: Endringsmelding.Type): Aktiv
     Endringsmelding.Type.ENDRE_SLUTTDATO -> AktivEndring.EndringsType.Sluttdato
 }
 
-fun getTypeFromForslag(endring: Forslag.Endring): AktivEndring.EndringsType = when (endring) {
-    is Forslag.ForlengDeltakelse -> AktivEndring.EndringsType.ForlengDeltakelse
-    is Forslag.IkkeAktuell -> AktivEndring.EndringsType.IkkeAktuell
-    is Forslag.Sluttarsak -> AktivEndring.EndringsType.Sluttarsak
-    is Forslag.AvsluttDeltakelse -> AktivEndring.EndringsType.AvsluttDeltakelse
-    is Forslag.Deltakelsesmengde -> AktivEndring.EndringsType.Deltakelsesmengde
-    is Forslag.Sluttdato -> AktivEndring.EndringsType.Sluttdato
-    is Forslag.Startdato -> AktivEndring.EndringsType.Startdato
-    is Forslag.FjernOppstartsdato -> AktivEndring.EndringsType.FjernOppstartsdato
-    is Forslag.EndreAvslutning -> AktivEndring.EndringsType.EndreAvslutning
+fun getTypeFromForslag(endring: ForslagFraTiltaksarrangor.Endring): AktivEndring.EndringsType = when (endring) {
+    is ForslagFraTiltaksarrangor.ForlengDeltakelse -> AktivEndring.EndringsType.ForlengDeltakelse
+    is ForslagFraTiltaksarrangor.IkkeAktuell -> AktivEndring.EndringsType.IkkeAktuell
+    is ForslagFraTiltaksarrangor.Sluttarsak -> AktivEndring.EndringsType.Sluttarsak
+    is ForslagFraTiltaksarrangor.AvsluttDeltakelse -> AktivEndring.EndringsType.AvsluttDeltakelse
+    is ForslagFraTiltaksarrangor.Deltakelsesmengde -> AktivEndring.EndringsType.Deltakelsesmengde
+    is ForslagFraTiltaksarrangor.Sluttdato -> AktivEndring.EndringsType.Sluttdato
+    is ForslagFraTiltaksarrangor.Startdato -> AktivEndring.EndringsType.Startdato
+    is ForslagFraTiltaksarrangor.FjernOppstartsdato -> AktivEndring.EndringsType.FjernOppstartsdato
+    is ForslagFraTiltaksarrangor.EndreAvslutning -> AktivEndring.EndringsType.EndreAvslutning
 }
 
 fun getAktivEndring(
     deltakerId: UUID,
     endringsmeldinger: List<EndringsmeldingDbo>,
-    aktiveForslag: List<Forslag>,
+    aktiveForslag: List<ForslagFraTiltaksarrangor>,
     erKometMasterForTiltakstype: Boolean,
 ): AktivEndring? {
     val aktiveForslagForDeltaker = getAktiveForslag(deltakerId, aktiveForslag)
@@ -98,7 +98,7 @@ private fun getEndringsmeldinger(
 
 private fun getAktiveForslag(
     deltakerId: UUID,
-    aktiveForslag: List<Forslag>,
-): List<Forslag> = aktiveForslag.filter {
+    aktiveForslag: List<ForslagFraTiltaksarrangor>,
+): List<ForslagFraTiltaksarrangor> = aktiveForslag.filter {
     it.deltakerId == deltakerId
 }

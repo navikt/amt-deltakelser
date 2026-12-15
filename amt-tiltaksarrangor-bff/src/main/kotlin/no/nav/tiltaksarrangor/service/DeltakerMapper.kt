@@ -177,6 +177,7 @@ fun Deltaker.utenPersonligInformasjon() = this.copy(
     deltakelseProsent = null,
     dagerPerUke = null,
     bestillingTekst = null,
+    innhold = null,
     navInformasjon = NavInformasjon(
         navkontor = null,
         navVeileder = null,
@@ -186,6 +187,7 @@ fun Deltaker.utenPersonligInformasjon() = this.copy(
     historiskeEndringsmeldinger = emptyList(),
     gjeldendeVurderingFraArrangor = null,
     historikk = emptyList(),
+    ulesteEndringer = emptyList(),
 )
 
 fun DeltakerDbo.getAdresse(deltakerliste: DeltakerlisteDbo) = if (deltakerliste.skalViseAdresseForDeltaker()) {

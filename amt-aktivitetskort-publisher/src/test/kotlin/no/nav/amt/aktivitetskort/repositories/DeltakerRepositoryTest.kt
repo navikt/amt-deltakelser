@@ -269,10 +269,10 @@ class DeltakerRepositoryTest(
     fun `upsert - bypass oppdaterer uendret deltaker men ignorerer eldre offset`() {
         val deltaker = testDatabase.insertDeltaker(offset = 2)
 
-        deltakerRepository.skalOppdatere(deltaker, 2, buyPassEqualityCheck = true) shouldBe true
-        deltakerRepository.skalOppdatere(deltaker, 1, buyPassEqualityCheck = true) shouldBe false
-        (deltakerRepository.upsert(deltaker, 2, buyPassEqualityCheck = true) is RepositoryResult.Modified) shouldBe true
-        (deltakerRepository.upsert(deltaker, 1, buyPassEqualityCheck = true) is RepositoryResult.NoChange) shouldBe true
+        deltakerRepository.skalOppdatere(deltaker, 2, bypassEqualityCheck = true) shouldBe true
+        deltakerRepository.skalOppdatere(deltaker, 1, bypassEqualityCheck = true) shouldBe false
+        (deltakerRepository.upsert(deltaker, 2, bypassEqualityCheck = true) is RepositoryResult.Modified) shouldBe true
+        (deltakerRepository.upsert(deltaker, 1, bypassEqualityCheck = true) is RepositoryResult.NoChange) shouldBe true
     }
 
     @Test

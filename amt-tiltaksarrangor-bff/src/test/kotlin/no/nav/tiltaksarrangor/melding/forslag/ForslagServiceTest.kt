@@ -1,7 +1,7 @@
 package no.nav.tiltaksarrangor.melding.forslag
 
 import io.kotest.matchers.shouldBe
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.tiltaksarrangor.IntegrationTestBase
 import no.nav.tiltaksarrangor.melding.forslag.request.ForlengDeltakelseRequest
 import no.nav.tiltaksarrangor.testutils.DbTestDataUtils.shouldBeCloseTo
@@ -25,8 +25,8 @@ class ForslagServiceTest(
 
             opprettetForslag.deltakerId shouldBe deltaker.id
             opprettetForslag.opprettetAvArrangorAnsattId shouldBe koordinator.id
-            opprettetForslag.status shouldBe Forslag.Status.VenterPaSvar
-            opprettetForslag.endring shouldBe Forslag.ForlengDeltakelse(sluttdato)
+            opprettetForslag.status shouldBe ForslagFraTiltaksarrangor.Status.VenterPaSvar
+            opprettetForslag.endring shouldBe ForslagFraTiltaksarrangor.ForlengDeltakelse(sluttdato)
             opprettetForslag.begrunnelse shouldBe begrunnelse
             opprettetForslag.opprettet shouldBeCloseTo LocalDateTime.now()
 
@@ -49,13 +49,13 @@ class ForslagServiceTest(
             val opprettetForslag =
                 forslagService.opprettForslag(request, koordinator, deltaker)
 
-            opprettetForslag.status shouldBe Forslag.Status.VenterPaSvar
+            opprettetForslag.status shouldBe ForslagFraTiltaksarrangor.Status.VenterPaSvar
             opprettetForslag.opprettet shouldBeCloseTo LocalDateTime.now()
 
             repository.get(forslag.id).isFailure shouldBe true
             val erstattet = getProducedForslag(jdbcTemplate, forslag.id)
 
-            val status = erstattet.status as Forslag.Status.Erstattet
+            val status = erstattet.status as ForslagFraTiltaksarrangor.Status.Erstattet
             status.erstattetMedForslagId shouldBe opprettetForslag.id
             status.erstattet shouldBeCloseTo opprettetForslag.opprettet
 
@@ -75,7 +75,7 @@ class ForslagServiceTest(
 
             val aktiveForslag = forslagService.getAktiveForslag(deltaker.id)
             aktiveForslag.size shouldBe 1
-            aktiveForslag.first().status shouldBe Forslag.Status.VenterPaSvar
+            aktiveForslag.first().status shouldBe ForslagFraTiltaksarrangor.Status.VenterPaSvar
         }
     }
 
@@ -87,7 +87,7 @@ class ForslagServiceTest(
             forslagService.tilbakekall(forslag.id, koordinator)
 
             val tilbakekaltForslag = getProducedForslag(jdbcTemplate, forslag.id)
-            val status = tilbakekaltForslag.status as Forslag.Status.Tilbakekalt
+            val status = tilbakekaltForslag.status as ForslagFraTiltaksarrangor.Status.Tilbakekalt
 
             status.tilbakekalt shouldBeCloseTo LocalDateTime.now()
             status.tilbakekaltAvArrangorAnsattId shouldBe koordinator.id

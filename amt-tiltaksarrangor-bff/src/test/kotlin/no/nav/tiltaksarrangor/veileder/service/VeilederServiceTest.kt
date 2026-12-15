@@ -4,7 +4,7 @@ import com.ninjasquad.springmockk.MockkBean
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.every
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
@@ -430,8 +430,8 @@ class VeilederServiceTest(
                 deltaker.id,
                 Oppdatering.AvvistForslag(
                     forlengDeltakelseForslag(
-                        status = Forslag.Status.Avvist(
-                            Forslag.NavAnsatt(
+                        status = ForslagFraTiltaksarrangor.Status.Avvist(
+                            ForslagFraTiltaksarrangor.NavAnsatt(
                                 UUID.randomUUID(),
                                 UUID.randomUUID(),
                             ),
@@ -447,8 +447,8 @@ class VeilederServiceTest(
                 Oppdatering.DeltakelsesEndring(
                     endring = DeltakerEndring(
                         forslag = forlengDeltakelseForslag(
-                            status = Forslag.Status.Godkjent(
-                                Forslag.NavAnsatt(
+                            status = ForslagFraTiltaksarrangor.Status.Godkjent(
+                                ForslagFraTiltaksarrangor.NavAnsatt(
                                     UUID.randomUUID(),
                                     UUID.randomUUID(),
                                 ),

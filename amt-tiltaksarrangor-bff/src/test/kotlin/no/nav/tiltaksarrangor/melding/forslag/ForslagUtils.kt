@@ -2,7 +2,7 @@ package no.nav.tiltaksarrangor.melding.forslag
 
 import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.shouldBe
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.utils.objectMapper
 import no.nav.tiltaksarrangor.consumer.model.NavAnsatt
 import no.nav.tiltaksarrangor.consumer.model.NavEnhet
@@ -30,7 +30,7 @@ import kotlin.reflect.KClass
 
 class ForslagCtx(
     applicationContext: ApplicationContext,
-    var forslag: Forslag,
+    var forslag: ForslagFraTiltaksarrangor,
     arrangor: ArrangorDbo = getArrangor(),
     deltakerliste: DeltakerlisteDbo = getDeltakerliste(arrangorId = arrangor.id),
     koordinator: AnsattDbo = getKoordinator(
@@ -59,8 +59,8 @@ class ForslagCtx(
     }
 
     fun setForslagGodkjent() {
-        val status = Forslag.Status.Godkjent(
-            Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+        val status = ForslagFraTiltaksarrangor.Status.Godkjent(
+            ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
             LocalDateTime.now(),
         )
 
@@ -70,27 +70,27 @@ class ForslagCtx(
 
     fun medInaktiveForslag() {
         leggTilForslagMedStatus(
-            Forslag.Status.Tilbakekalt(
+            ForslagFraTiltaksarrangor.Status.Tilbakekalt(
                 UUID.randomUUID(),
                 LocalDateTime.now(),
             ),
         )
         leggTilForslagMedStatus(
-            Forslag.Status.Godkjent(
-                Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+            ForslagFraTiltaksarrangor.Status.Godkjent(
+                ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                 LocalDateTime.now(),
             ),
         )
         leggTilForslagMedStatus(
-            Forslag.Status.Avvist(
-                Forslag.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
+            ForslagFraTiltaksarrangor.Status.Avvist(
+                ForslagFraTiltaksarrangor.NavAnsatt(UUID.randomUUID(), UUID.randomUUID()),
                 LocalDateTime.now(),
                 "Avvist!",
             ),
         )
     }
 
-    fun leggTilForslagMedStatus(status: Forslag.Status) {
+    fun leggTilForslagMedStatus(status: ForslagFraTiltaksarrangor.Status) {
         forslagRepository.upsert(
             forlengDeltakelseForslag(
                 deltakerId = deltaker.id,
@@ -104,11 +104,11 @@ class ForslagCtx(
 
     private fun opprettNavAnsattForForslag() {
         val forslagNavAnsatt = when (val status = forslag.status) {
-            is Forslag.Status.Avvist -> status.avvistAv
-            is Forslag.Status.Godkjent -> status.godkjentAv
-            is Forslag.Status.Tilbakekalt -> null
-            Forslag.Status.VenterPaSvar -> null
-            is Forslag.Status.Erstattet -> null
+            is ForslagFraTiltaksarrangor.Status.Avvist -> status.avvistAv
+            is ForslagFraTiltaksarrangor.Status.Godkjent -> status.godkjentAv
+            is ForslagFraTiltaksarrangor.Status.Tilbakekalt -> null
+            ForslagFraTiltaksarrangor.Status.VenterPaSvar -> null
+            is ForslagFraTiltaksarrangor.Status.Erstattet -> null
         }
 
         if (forslagNavAnsatt != null) {
@@ -128,18 +128,18 @@ fun forlengDeltakelseForslag(
     opprettetAvArrangorAnsattId: UUID = UUID.randomUUID(),
     sluttdato: LocalDate = LocalDate.now(),
     begrunnelse: String = "Fordi...",
-    status: Forslag.Status = Forslag.Status.VenterPaSvar,
-) = Forslag(
+    status: ForslagFraTiltaksarrangor.Status = ForslagFraTiltaksarrangor.Status.VenterPaSvar,
+) = ForslagFraTiltaksarrangor(
     id = UUID.randomUUID(),
     deltakerId = deltakerId,
     opprettetAvArrangorAnsattId = opprettetAvArrangorAnsattId,
     opprettet = LocalDateTime.now(),
     begrunnelse = begrunnelse,
-    endring = Forslag.ForlengDeltakelse(sluttdato),
+    endring = ForslagFraTiltaksarrangor.ForlengDeltakelse(sluttdato),
     status = status,
 )
 
-fun <T : Forslag.Endring> assertProducedForslag(
+fun <T : ForslagFraTiltaksarrangor.Endring> assertProducedForslag(
     jdbcTemplate: JdbcTemplate,
     forslagId: UUID,
     endringstype: KClass<T>,
@@ -155,10 +155,10 @@ fun <T : Forslag.Endring> assertProducedForslag(
 fun getProducedForslag(
     jdbcTemplate: JdbcTemplate,
     id: UUID,
-): Forslag = jdbcTemplate
+): ForslagFraTiltaksarrangor = jdbcTemplate
     .query(
         "SELECT value FROM kafka_producer_record WHERE topic = ? ORDER BY id",
-        { rs, _ -> objectMapper.readValue<Forslag>(rs.getBytes("value").toString(Charsets.UTF_8)) },
+        { rs, _ -> objectMapper.readValue<ForslagFraTiltaksarrangor>(rs.getBytes("value").toString(Charsets.UTF_8)) },
         MELDING_TOPIC,
     ).lastOrNull { it.id == id }
     ?: error("Forslag med id $id ble ikke produsert")

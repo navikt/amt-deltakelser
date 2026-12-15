@@ -27,8 +27,9 @@ import no.nav.amt.deltaker.auth.TilgangskontrollService
 import no.nav.amt.deltaker.clients.oppfolgingstilfelle.IsOppfolgingstilfelleClient
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerCacheRepository
 import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
+import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
-import no.nav.amt.deltaker.enkeltplass.GjennomforingProducerService
+import no.nav.amt.deltaker.enkeltplass.GjennomforingRequestProducerService
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
 import no.nav.amt.deltaker.innbygger.DistribuerEndringProducer
 import no.nav.amt.deltaker.innbygger.NavBrukerRepository
@@ -45,6 +46,7 @@ import no.nav.amt.deltaker.navansatt.NavAnsattService
 import no.nav.amt.deltaker.navenhet.NavEnhetRepository
 import no.nav.amt.deltaker.navenhet.NavEnhetService
 import no.nav.amt.deltaker.navtiltakskoordinator.EndringFraTiltakskoordinatorRepository
+import no.nav.amt.deltaker.navtiltakskoordinator.TiltakskoordinatorEndringService
 import no.nav.amt.deltaker.navtiltakskoordinator.TiltakskoordinatorService
 import no.nav.amt.deltaker.navtiltakskoordinator.ulestdeltakerhendelse.UlestHendelseRepository
 import no.nav.amt.deltaker.repository.DeltakerRepository
@@ -52,9 +54,11 @@ import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.repository.ImportertFraArenaRepository
 import no.nav.amt.deltaker.repository.TiltakskoordinatorViewRepository
 import no.nav.amt.deltaker.repository.VedtakRepository
+import no.nav.amt.deltaker.service.DeltakerEndringBeregner
 import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DistribuerEndringService
+import no.nav.amt.deltaker.service.HendelseFactory
 import no.nav.amt.deltaker.service.VedtakService
 import no.nav.amt.deltaker.service.VeilederEndringLagringService
 import no.nav.amt.deltaker.service.VeilederEndringService
@@ -149,15 +153,21 @@ abstract class IntegrationTestBase {
         InnsokService(repository = innsokRepository)
     }
 
-    protected open val gjennomforingProducerService: GjennomforingProducerService by lazy {
-        GjennomforingProducerService(
+    protected open val gjennomforingRequestProducerService: GjennomforingRequestProducerService by lazy {
+        GjennomforingRequestProducerService(
             navAnsattRepository = navAnsattRepository,
             navEnhetRepository = navEnhetRepository,
             vedtakService = vedtakService,
             gjennomforingRequestProducer = gjennomforingRequestProducer,
-            deltakerService = deltakerService,
             gjennomforingRepository = gjennomforingRepository,
             amtGjennomforingProducer = amtGjennomforingProducer,
+        )
+    }
+
+    protected open val enkeltplassGjennomforingService: EnkeltplassGjennomforingService by lazy {
+        EnkeltplassGjennomforingService(
+            gjennomforingRequestProducerService = gjennomforingRequestProducerService,
+            deltakerService = deltakerService,
         )
     }
 
@@ -169,7 +179,7 @@ abstract class IntegrationTestBase {
             vedtakService = vedtakService,
             distribuerEndringService = distribuerEndringService,
             innsokService = innsokService,
-            gjennomforingProducerService = gjennomforingProducerService,
+            gjennomforingRequestProducerService = gjennomforingRequestProducerService,
         )
     }
 
@@ -201,7 +211,7 @@ abstract class IntegrationTestBase {
             navAnsattService = navAnsattService,
             navEnhetRepository = navEnhetRepository,
             navEnhetService = navEnhetService,
-            deltakerHistorikkService = deltakerHistorikkService,
+            hendelseFactory = HendelseFactory(deltakerHistorikkService),
             vurderingService = vurderingService,
             unleashToggle = unleashToggle,
         )
@@ -284,12 +294,14 @@ abstract class IntegrationTestBase {
         VeilederEndringService(
             deltakerService = deltakerService,
             deltakerRepository = deltakerRepository,
-            deltakerEndringService = deltakerEndringService,
-            deltakerHistorikkService = deltakerHistorikkService,
+            deltakerEndringBeregner = DeltakerEndringBeregner(
+                deltakerEndringService = deltakerEndringService,
+                deltakerHistorikkService = deltakerHistorikkService,
+            ),
             navAnsattService = navAnsattService,
             unleashToggle = unleashToggle,
             veilederEndringLagringService = VeilederEndringLagringService(
-                gjennomforingProducerService = gjennomforingProducerService,
+                enkeltplassGjennomforingService = enkeltplassGjennomforingService,
                 deltakerEndringService = deltakerEndringService,
             ),
             opplaringKategoriseringClient = opplaringKategoriseringClient,
@@ -322,17 +334,23 @@ abstract class IntegrationTestBase {
             importertFraArenaRepository = importertFraArenaRepository,
         )
     }
-    protected open val tiltakskoordinatorService: TiltakskoordinatorService by lazy {
-        TiltakskoordinatorService(
-            deltakerRepository = deltakerRepository,
+    protected open val tiltakskoordinatorEndringService: TiltakskoordinatorEndringService by lazy {
+        TiltakskoordinatorEndringService(
+            deltakerService = deltakerService,
             deltakerProducerService = deltakerProducerService,
             vedtakService = vedtakService,
             endringFraTiltakskoordinatorRepository = endringFraTiltakskoordinatorRepository,
             distribuerEndringService = distribuerEndringService,
+        )
+    }
+
+    protected open val tiltakskoordinatorService: TiltakskoordinatorService by lazy {
+        TiltakskoordinatorService(
+            deltakerRepository = deltakerRepository,
             navEnhetService = navEnhetService,
             navAnsattService = navAnsattService,
-            deltakerService = deltakerService,
             deltakerLaaseService = deltakerLaaseService,
+            tiltakskoordinatorEndringService = tiltakskoordinatorEndringService,
         )
     }
 
@@ -351,7 +369,7 @@ abstract class IntegrationTestBase {
             deltakerProducerService = deltakerProducerService,
             innsokService = innsokService,
             distribuerEndringService = distribuerEndringService,
-            gjennomforingProducerService = gjennomforingProducerService,
+            gjennomforingRequestProducerService = gjennomforingRequestProducerService,
         )
     }
 
@@ -494,7 +512,7 @@ abstract class IntegrationTestBase {
                     forslagService = forslagService,
                     forslagRepository = forslagRepository,
                     ulestHendelseRepository = ulestHendelseRepository,
-                    gjennomforingProducerService = gjennomforingProducerService,
+                    enkeltplassGjennomforingService = enkeltplassGjennomforingService,
                 )
                 setUpTestRoute()
 

@@ -9,7 +9,7 @@ import no.nav.amt.deltaker.veileder.endring.extensions.EndringTestUtils.mockDelt
 import no.nav.amt.internapi.deltaker.request.EndreAvslutningRequest
 import no.nav.amt.internapi.deltaker.request.toEndring
 import no.nav.amt.lib.models.arrangor.melding.EndringAarsak
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltakerliste.GjennomforingPameldingType
@@ -32,7 +32,7 @@ class EndreAvslutningExtensionsTest {
         )
         val forslag = TestData.lagForslag(
             deltakerId = deltaker.id,
-            endring = Forslag.EndreAvslutning(aarsak = EndringAarsak.FattJobb, harDeltatt = true, harFullfort = true),
+            endring = ForslagFraTiltaksarrangor.EndreAvslutning(aarsak = EndringAarsak.FattJobb, harDeltatt = true, harFullfort = true),
         )
         val endringsrequest = EndreAvslutningRequest(
             endretAv = randomNavIdent(),
@@ -69,7 +69,7 @@ class EndreAvslutningExtensionsTest {
         )
         val forslag = TestData.lagForslag(
             deltakerId = deltaker.id,
-            endring = Forslag.EndreAvslutning(EndringAarsak.FattJobb, null, false),
+            endring = ForslagFraTiltaksarrangor.EndreAvslutning(EndringAarsak.FattJobb, null, false),
         )
         val endringsrequest = EndreAvslutningRequest(
             endretAv = randomNavIdent(),
@@ -104,7 +104,7 @@ class EndreAvslutningExtensionsTest {
         )
         val forslag = TestData.lagForslag(
             deltakerId = deltaker.id,
-            endring = Forslag.EndreAvslutning(EndringAarsak.FattJobb, null, true),
+            endring = ForslagFraTiltaksarrangor.EndreAvslutning(EndringAarsak.FattJobb, null, true),
         )
         val endringsrequest = EndreAvslutningRequest(
             endretAv = randomNavIdent(),

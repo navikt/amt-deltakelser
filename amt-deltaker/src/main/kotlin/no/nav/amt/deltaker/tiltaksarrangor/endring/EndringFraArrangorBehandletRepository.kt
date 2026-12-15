@@ -15,8 +15,7 @@ class EndringFraArrangorBehandletRepository {
     }
 
     /**
-     * Registrerer meldings-ID-en som behandlet. Må kjøres i samme transaksjon som deltakeroppdateringen,
-     * hvis meldingen fører til en slik.
+     * Registrerer meldings-ID-en som behandlet.
      */
     fun markerSomBehandlet(
         id: UUID,

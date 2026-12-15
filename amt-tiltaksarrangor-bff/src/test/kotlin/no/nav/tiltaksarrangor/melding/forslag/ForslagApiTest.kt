@@ -3,7 +3,7 @@ package no.nav.tiltaksarrangor.melding.forslag
 import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.shouldBe
 import no.nav.amt.lib.models.arrangor.melding.EndringAarsak
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.tiltaksarrangor.IntegrationTestBase
 import no.nav.tiltaksarrangor.melding.forslag.request.AvsluttDeltakelseRequest
 import no.nav.tiltaksarrangor.melding.forslag.request.DeltakelsesmengdeRequest
@@ -137,7 +137,7 @@ class ForslagApiTest(
     @Test
     fun `forleng - nytt forslag - skal returnere 200 og riktig response`() {
         testOpprettetForslag(forlengDeltakelseRequest) { endring ->
-            endring as Forslag.ForlengDeltakelse
+            endring as ForslagFraTiltaksarrangor.ForlengDeltakelse
             endring.sluttdato shouldBe forlengDeltakelseRequest.sluttdato
         }
     }
@@ -145,7 +145,7 @@ class ForslagApiTest(
     @Test
     fun `avslutt - nytt forslag - skal returnere 200 og riktig response`() {
         testOpprettetForslag(avsluttDeltakelseRequest) { endring ->
-            endring as Forslag.AvsluttDeltakelse
+            endring as ForslagFraTiltaksarrangor.AvsluttDeltakelse
             endring.sluttdato shouldBe avsluttDeltakelseRequest.sluttdato
             endring.aarsak shouldBe avsluttDeltakelseRequest.aarsak
         }
@@ -154,7 +154,7 @@ class ForslagApiTest(
     @Test
     fun `ikke-aktuell - nytt forslag - skal returnere 200 og riktig response`() {
         testOpprettetForslag(ikkeAktuellRequest) { endring ->
-            endring as Forslag.IkkeAktuell
+            endring as ForslagFraTiltaksarrangor.IkkeAktuell
             endring.aarsak shouldBe avsluttDeltakelseRequest.aarsak
         }
     }
@@ -162,7 +162,7 @@ class ForslagApiTest(
     @Test
     fun `deltakelsesmengde - nytt forslag - skal returnere 200 og riktig response`() {
         testOpprettetForslag(deltakelsesmengdeRequest) { endring ->
-            endring as Forslag.Deltakelsesmengde
+            endring as ForslagFraTiltaksarrangor.Deltakelsesmengde
             endring.deltakelsesprosent shouldBe deltakelsesmengdeRequest.deltakelsesprosent
             endring.dagerPerUke shouldBe deltakelsesmengdeRequest.dagerPerUke
         }
@@ -171,7 +171,7 @@ class ForslagApiTest(
     @Test
     fun `sluttdato - nytt forslag - skal returnere 200 og riktig response`() {
         testOpprettetForslag(sluttdatoRequest) { endring ->
-            endring as Forslag.Sluttdato
+            endring as ForslagFraTiltaksarrangor.Sluttdato
             endring.sluttdato shouldBe sluttdatoRequest.sluttdato
         }
     }
@@ -179,7 +179,7 @@ class ForslagApiTest(
     @Test
     fun `startdato - nytt forslag - skal returnere 200 og riktig response`() {
         testOpprettetForslag(startdatoRequest) { endring ->
-            endring as Forslag.Startdato
+            endring as ForslagFraTiltaksarrangor.Startdato
             endring.startdato shouldBe startdatoRequest.startdato
             endring.sluttdato shouldBe startdatoRequest.sluttdato
         }
@@ -189,7 +189,7 @@ class ForslagApiTest(
     @DisplayName("POST /tiltaksarrangor/deltaker/{deltakerId}/forslag/sluttarsak - nytt forslag - skal returnere 200 og riktig response")
     fun `sluttårsak - nytt forslag - skal returnere 200 og riktig response`() {
         testOpprettetForslag(sluttarsakRequest) { endring ->
-            endring as Forslag.Sluttarsak
+            endring as ForslagFraTiltaksarrangor.Sluttarsak
             endring.aarsak shouldBe sluttarsakRequest.aarsak
         }
     }
@@ -197,7 +197,7 @@ class ForslagApiTest(
     @Test
     fun `fjern-oppstartsdato - nytt forslag - skal returnere 200 og riktig response`() {
         testOpprettetForslag(fjernOppstartdatoRequest) { endring ->
-            endring as Forslag.FjernOppstartsdato
+            endring as ForslagFraTiltaksarrangor.FjernOppstartsdato
         }
     }
 
@@ -218,7 +218,7 @@ class ForslagApiTest(
 
     private fun testOpprettetForslag(
         request: ForslagRequest,
-        block: (endring: Forslag.Endring) -> Unit,
+        block: (endring: ForslagFraTiltaksarrangor.Endring) -> Unit,
     ) {
         with(DeltakerContext(applicationContext)) {
             val response = mockMvc

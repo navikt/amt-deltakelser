@@ -7,7 +7,7 @@ import no.nav.amt.lib.kafka.ManagedKafkaConsumer
 import no.nav.amt.lib.kafka.config.KafkaConfig
 import no.nav.amt.lib.kafka.config.KafkaConfigImpl
 import no.nav.amt.lib.kafka.config.LocalKafkaConfig
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.arrangor.melding.Melding
 import no.nav.amt.lib.utils.objectMapper
 import org.apache.kafka.common.serialization.StringDeserializer
@@ -38,7 +38,7 @@ class ArrangorMeldingConsumer(
         value: String?,
     ) {
         val melding = value?.let { objectMapper.readValue<Melding>(value) }
-        if (melding is Forslag) {
+        if (melding is ForslagFraTiltaksarrangor) {
             log.info("Mottok forslag som skal distribueres på tiltakhendelse topic. deltakerId:${melding.deltakerId}")
             tiltakshendelseService.handleForslag(melding)
         }

@@ -50,6 +50,16 @@ class GjennomforingV2KafkaPayloadDeserializingTest {
     }
 
     @Test
+    fun `deserialiserer Gruppe uten deltidsprosent`() {
+        val json = gruppeJson.replace("\"deltidsprosent\": 50.0", "\"deltidsprosent\": null")
+
+        val payload = objectMapper.readValue<GjennomforingV2KafkaPayload>(json)
+
+        payload.shouldBeInstanceOf<GjennomforingV2KafkaPayload.Gruppe>()
+        payload.deltidsprosent shouldBe null
+    }
+
+    @Test
     fun `deserializes Enkeltplass payload`() {
         val json =
             """

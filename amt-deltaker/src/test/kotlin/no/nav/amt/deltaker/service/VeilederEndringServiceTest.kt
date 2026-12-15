@@ -12,7 +12,7 @@ import io.mockk.coEvery
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment
-import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestPayload
+import no.nav.amt.deltaker.enkeltplass.kafka.payload.gjennomforingrequest.GjennomforingRequestPayload
 import no.nav.amt.deltaker.kafka.payload.DeltakerEksternV1Dto
 import no.nav.amt.deltaker.kafka.payload.DeltakerV1Dto
 import no.nav.amt.deltaker.repository.DeltakerRepositoryTest
@@ -45,7 +45,7 @@ import no.nav.amt.internapi.deltaker.request.StartdatoRequest
 import no.nav.amt.internapi.deltaker.request.TilbakekaltPrisendringRequest
 import no.nav.amt.internapi.enkeltplass.OpplaringKategoriseringResponse
 import no.nav.amt.internapi.hendelse.HendelseType
-import no.nav.amt.lib.models.arrangor.melding.Forslag
+import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
 import no.nav.amt.lib.models.deltaker.Deltakelsesinnhold
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
@@ -53,6 +53,7 @@ import no.nav.amt.lib.models.deltaker.Innhold
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringType
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringValg
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
+import no.nav.amt.lib.models.deltakerliste.GjennomforingType
 import no.nav.amt.lib.models.deltakerliste.SertifiseringValg
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.models.kafka.DeltakerKafkaPayload
@@ -107,7 +108,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
             deltakerRepository.get(deltaker.id).shouldNotBeNull().sistEndret shouldBeCloseTo deltaker.sistEndret
             deltakerEndringRepository.getForDeltaker(deltaker.id).shouldBeEmpty()
             assertSoftly(forslagRepository.getOrThrow(forslag.id)) {
-                it.status.shouldBeInstanceOf<Forslag.Status.Godkjent>()
+                it.status.shouldBeInstanceOf<ForslagFraTiltaksarrangor.Status.Godkjent>()
             }
         }
 
@@ -160,7 +161,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
             )
 
             // Act
-            val prisinformasjonId = gjennomforingProducerService.lagreOgProduserPrisinfoEndring(
+            val prisinformasjonId = enkeltplassGjennomforingService.lagrePrisEndring(
                 gjennomforingId = gjennomforingId,
                 prisinfo = nyPrisinfo,
                 begrunnelse = "Første pris",
@@ -201,7 +202,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
             )
             TestRepository.insertAll(deltaker, vedtak)
             val prisinfo = PrisinformasjonDto.Anskaffelse(pris = 5000)
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltaker.gjennomforing.id,
                 prisinformasjon = prisinfo,
                 begrunnelse = "Begrunnelse",
@@ -237,6 +238,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
         fun `endret prisinfo lagrer ny pris og produserer hendelse`() = runTest {
             // Arrange
             val deltaker = lagDeltaker(
+                gjennomforing = lagDeltakerliste(gjennomforingstype = GjennomforingType.Enkeltplass),
                 status = lagDeltakerStatus(DeltakerStatus.Type.DELTAR),
             )
             val vedtak = lagVedtak(
@@ -248,7 +250,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
             )
             TestRepository.insertAll(deltaker, vedtak)
             val gammelPrisinfo = PrisinformasjonDto.Anskaffelse(pris = 5000)
-            PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltaker.gjennomforing.id,
                 prisinformasjon = gammelPrisinfo,
                 begrunnelse = "Begrunnelse",
@@ -289,6 +291,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
         @Test
         fun `tilbakekalt prisinfo lagrer historikk med status=tilbakekalt og prisinformasjonen persistert`() = runTest {
             val deltaker = lagDeltaker(
+                gjennomforing = lagDeltakerliste(gjennomforingstype = GjennomforingType.Enkeltplass),
                 status = lagDeltakerStatus(DeltakerStatus.Type.DELTAR),
             )
             val vedtak = lagVedtak(
@@ -300,7 +303,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
             )
             TestRepository.insertAll(deltaker, vedtak)
             val prisinfoTilGodkjenning = PrisinformasjonDto.Anskaffelse(pris = 6000)
-            val prisinformasjonId = PrisinfoRepoAdapter.lagrePrisinfoEndring(
+            val prisinformasjonId = PrisinfoRepoAdapter.lagreNyVentendePrisinfo(
                 gjennomforingId = deltaker.gjennomforing.id,
                 prisinformasjon = prisinfoTilGodkjenning,
                 begrunnelse = "Begrunnelse",
@@ -368,6 +371,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
         fun `endret kategorisering lagrer valg, historikk og hendelse`() = runTest {
             // Arrange
             val deltaker = lagDeltaker(
+                gjennomforing = lagDeltakerliste(gjennomforingstype = GjennomforingType.Enkeltplass),
                 status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
             )
             val vedtak = lagVedtak(
@@ -495,6 +499,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
             val beskrivelse = "Eksisterende beskrivelse"
             val gammelKodeverkId = UUID.randomUUID()
             val deltaker = lagDeltaker(
+                gjennomforing = lagDeltakerliste(gjennomforingstype = GjennomforingType.Enkeltplass),
                 status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
                 innhold = Deltakelsesinnhold(
                     ledetekst = "ledetekst",
@@ -556,6 +561,7 @@ class VeilederEndringServiceTest : IntegrationTestWithDbBase() {
         fun `kun beskrivelse endret oppdaterer deltaker`() = runTest {
             // Arrange — kodeverk-valg identisk, men beskrivelse er annerledes
             val deltaker = lagDeltaker(
+                gjennomforing = lagDeltakerliste(gjennomforingstype = GjennomforingType.Enkeltplass),
                 status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
                 innhold = Deltakelsesinnhold(
                     ledetekst = "ledetekst",
