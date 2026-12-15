@@ -9,7 +9,6 @@ import no.nav.amt.lib.utils.database.Database
 import no.nav.amt.lib.utils.objectMapper
 import no.nav.amt.lib.utils.toPGObject
 import tools.jackson.module.kotlin.readValue
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -100,7 +99,7 @@ class DeltakerEndringRepository {
             """
             de.behandlet IS NULL 
             AND de.endring->>'type' = :type
-            AND de.endring->>'gyldigFra' <= :now
+            AND (de.endring->>'gyldigFra')::date <= CURRENT_DATE
             """.trimIndent(),
             limit = limit,
             filterToStatusesForDeltakelsesmengder = true,
@@ -108,8 +107,6 @@ class DeltakerEndringRepository {
 
         val params = mapOf(
             "type" to DeltakerEndring.Endring.EndreDeltakelsesmengde::class.simpleName,
-            "now" to LocalDate.now(),
-            "status_feilregistrert" to DeltakerStatus.Type.FEILREGISTRERT.name,
             "status_venter_pa_oppstart" to DeltakerStatus.Type.VENTER_PA_OPPSTART.name,
             "status_deltar" to DeltakerStatus.Type.DELTAR.name,
         )
