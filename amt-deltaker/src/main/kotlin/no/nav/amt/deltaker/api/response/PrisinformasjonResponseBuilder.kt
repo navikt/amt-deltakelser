@@ -4,15 +4,17 @@ import no.nav.amt.deltaker.model.Gjennomforing
 import no.nav.amt.deltaker.repository.PrisinfoRepoAdapter
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
+import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 
 object PrisinformasjonResponseBuilder {
     /**
-     * Henter gjeldende prisinfo for deltakelse.
+     * Henter prisinfo og velger aktiv pris og pris til godkjenning for deltakelsen.
      *
      * ENDRING uten GJELDENDE betyr at prisinfo ikke er godkjent ennå.
      *
-     * For KLADD, UTKAST_TIL_PAMELDING og SOKT_INN er ENDRING den aktive prisinformasjonen forslaget
-     * (siden disse vises flatt på deltakelsen og godkjennes i tiltaksadministrasjon sammen med deltakelsen i sin helhet).
+     * For KLADD, UTKAST_TIL_PAMELDING, SOKT_INN og IKKE_AKTUELL er ENDRING den aktive
+     * prisinformasjonen (siden disse vises flatt på deltakelsen og godkjennes i
+     * tiltaksadministrasjon sammen med deltakelsen i sin helhet).
      * For andre deltakelsesstatuser skal endringen være GJELDENDE.
      *
      * @param gjennomforing Deltakerliste-ID
@@ -28,6 +30,23 @@ object PrisinformasjonResponseBuilder {
         if (!skalHenteEnkeltplassPrisinfo) return null
         val prisinfoMap = PrisinfoRepoAdapter.hentPrisinfoMap(gjennomforing.id)
 
+        return velgPrisinfo(prisinfoMap, deltakerStatus)
+    }
+
+    /**
+     * Velger aktiv pris og pris til godkjenning uten databaseoppslag.
+     *
+     * Uten GJELDENDE brukes ENDRING som aktiv pris for KLADD, UTKAST_TIL_PAMELDING,
+     * SOKT_INN og IKKE_AKTUELL. For andre statuser vises ENDRING som pris til godkjenning.
+     *
+     * @param prisinfoMap prisinfo fordelt på rolle
+     * @param deltakerStatus deltakerens status
+     * @return valgt prisinformasjon, eller `null` hvis ingen relevant prisinfo finnes
+     */
+    internal fun velgPrisinfo(
+        prisinfoMap: Map<PrisinfoDbo.Rolle, PrisinformasjonDto>,
+        deltakerStatus: DeltakerStatus.Type? = null,
+    ): PrisinformasjonResponse? {
         if (prisinfoMap.isEmpty()) return null
 
         val gjeldendePrisinfo = prisinfoMap[PrisinfoDbo.Rolle.GJELDENDE]
