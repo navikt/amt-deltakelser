@@ -1,6 +1,7 @@
 package no.nav.amt.deltaker.kafka
 
 import no.nav.amt.deltaker.Environment
+import no.nav.amt.deltaker.job.DeltakerProgresjonHandler
 import no.nav.amt.deltaker.model.Gjennomforing
 import no.nav.amt.deltaker.model.toModel
 import no.nav.amt.deltaker.repository.DeltakerRepository
@@ -199,7 +200,9 @@ class GjennomforingConsumer(
             .getDeltakereForAvsluttetDeltakerliste(gjennomforing.id)
             .map { it.copy(gjennomforing = gjennomforing) }
 
-        deltakerService.avsluttDeltakere(deltakerePaAvbruttDeltakerliste)
+        DeltakerProgresjonHandler
+            .getAvsluttendeStatusUtfall(deltakerePaAvbruttDeltakerliste)
+            .forEach(deltakerService::avsluttDeltaker)
     }
 
     internal fun avgrensSluttdatoerTil(gjennomforing: Gjennomforing) {

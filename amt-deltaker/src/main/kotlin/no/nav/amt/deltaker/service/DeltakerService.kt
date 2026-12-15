@@ -1,5 +1,6 @@
 package no.nav.amt.deltaker.service
 
+import kotlinx.coroutines.CancellationException
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.job.DeltakerProgresjonHandler
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
@@ -237,16 +238,30 @@ class DeltakerService(
             .plus(deltakerRepository.getDeltakereSomDeltarPaAvsluttetDeltakerliste())
             .distinct()
 
-        Database.transaction {
-            // avsluttDeltakere burde ha mer finkornede transaksjoner
-            avsluttDeltakere(deltakereSomSkalHaAvsluttendeStatus)
+        // Hver deltaker får sin egen transaksjon, slik at en feil ikke ruller tilbake de andre.
+        deltakereSomSkalHaAvsluttendeStatus.forEach { deltaker ->
+            try {
+                Database.transaction {
+                    DeltakerProgresjonHandler
+                        .getAvsluttendeStatusUtfall(listOf(deltaker))
+                        .forEach(::avsluttDeltaker)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.error("Feil ved avslutning av deltaker ${deltaker.id}", e)
+            }
         }
 
-        val deltakereMedStatusDeltar = deltakerRepository.skalHaStatusDeltar().distinct()
+        val deltakerIderSomSkalAvsluttes = deltakereSomSkalHaAvsluttendeStatus.map { it.id }.toSet()
+        val deltakereMedStatusDeltar = deltakerRepository
+            .skalHaStatusDeltar()
+            .distinct()
+            .filterNot { it.id in deltakerIderSomSkalAvsluttes }
 
         var antallOppdatert = 0
         deltakereMedStatusDeltar.forEach { deltaker ->
-            runCatching {
+            try {
                 Database.transaction {
                     val nyStatus = nyDeltakerStatus(DeltakerStatus.Type.DELTAR)
 
@@ -259,9 +274,10 @@ class DeltakerService(
 
                     deltakerProducerService.produce(deltaker.copy(status = gjeldendeStatus))
                 }
-            }.onSuccess {
                 antallOppdatert++
-            }.onFailure { e ->
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 log.error("Feil ved oppdatering av deltaker ${deltaker.id} til DELTAR", e)
             }
         }
@@ -269,23 +285,19 @@ class DeltakerService(
         log.info("Endret status til DELTAR for $antallOppdatert av ${deltakereMedStatusDeltar.size}")
     }
 
-    fun avsluttDeltakere(deltakereSomSkalAvsluttes: List<Deltaker>) {
-        DeltakerProgresjonHandler
-            .getAvsluttendeStatusUtfall(deltakereSomSkalAvsluttes)
-            .map { oppdaterVedtakForAvbruttUtkast(it) }
-            .forEach { deltaker ->
-                val nyStatus = deltaker.status.copy(gyldigFra = LocalDateTime.now())
-                deltakerRepository.upsert(deltaker.copy(sistEndret = LocalDateTime.now()))
-                lagreDeltakerStatus(
-                    deltakerId = deltaker.id,
-                    nyDeltakerStatus = nyStatus,
-                    erDeltakerSluttdatoEndret = true,
-                )
+    fun avsluttDeltaker(deltakerMedAvsluttendeStatus: Deltaker) {
+        val deltaker = oppdaterVedtakForAvbruttUtkast(deltakerMedAvsluttendeStatus)
+        val nyStatus = deltaker.status.copy(gyldigFra = LocalDateTime.now())
+        deltakerRepository.upsert(deltaker.copy(sistEndret = LocalDateTime.now()))
+        lagreDeltakerStatus(
+            deltakerId = deltaker.id,
+            nyDeltakerStatus = nyStatus,
+            erDeltakerSluttdatoEndret = true,
+        )
 
-                // henter oppdatert deltaker fra db før publisering på Kafka
-                val deltakerFromDb = getOrThrow(deltaker.id)
-                deltakerProducerService.produce(deltakerFromDb)
-            }
+        // henter oppdatert deltaker fra db før publisering på Kafka
+        val deltakerFromDb = getOrThrow(deltaker.id)
+        deltakerProducerService.produce(deltakerFromDb)
     }
 
     private fun oppdaterVedtakForAvbruttUtkast(deltaker: Deltaker) = if (deltaker.status.type == DeltakerStatus.Type.AVBRUTT_UTKAST) {
