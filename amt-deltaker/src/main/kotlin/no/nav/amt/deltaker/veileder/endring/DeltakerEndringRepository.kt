@@ -149,7 +149,7 @@ class DeltakerEndringRepository {
             val statusTypeFilter = if (filterToStatusesForDeltakelsesmengder) {
                 "AND ds.type IN (:status_venter_pa_oppstart, :status_deltar)"
             } else {
-                ""
+                "AND ds.type != :status_feilregistrert"
             }
 
             return """
@@ -178,7 +178,6 @@ class DeltakerEndringRepository {
                     WHERE ds.deltaker_id = de.deltaker_id
                         AND ds.gyldig_til IS NULL
                         AND ds.gyldig_fra <= CURRENT_TIMESTAMP
-                        AND ds.type != :status_feilregistrert
                         $statusTypeFilter
                 )
                 ORDER BY de.created_at, de.id
