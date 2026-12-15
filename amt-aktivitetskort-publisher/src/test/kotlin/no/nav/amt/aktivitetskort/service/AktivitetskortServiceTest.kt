@@ -5,6 +5,7 @@ import io.kotest.assertions.assertSoftly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -41,6 +42,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.test.context.TestPropertySource
 import org.springframework.transaction.TransactionStatus
 import org.springframework.transaction.support.SimpleTransactionStatus
@@ -150,6 +154,34 @@ class AktivitetskortServiceTest {
     @Nested
     inner class ForberedMelding {
         @Test
+        fun `avviser nytt historisk Arena-kort selv om en annen melding finnes for deltakeren`() {
+            // Arrange
+            val avsluttet = nyPeriode.startDato.minusDays(10)
+            val ctx = TestData.MockContext(
+                deltaker = TestData.lagDeltaker(
+                    kilde = Kilde.ARENA,
+                    status = DeltakerStatusModel(DeltakerStatus.Type.HAR_SLUTTET, null, avsluttet),
+                    oppstartsdato = avsluttet.toLocalDate().minusMonths(3),
+                    sluttdato = avsluttet.toLocalDate(),
+                ),
+                oppfolgingsperiodeId = UUID.randomUUID(),
+            )
+            every { meldingRepository.getByDeltakerId(ctx.deltaker.id) } returns listOf(ctx.melding)
+            every { veilarboppfolgingClient.hentOppfolgingperiode(ctx.deltaker.personident) } returns nyPeriode
+
+            // Act
+            val forberedt = aktivitetskortService.forberedMelding(ctx.deltakerModel(), UUID.randomUUID())
+
+            // Assert
+            val avvist = forberedt.shouldBeInstanceOf<AktivitetskortService.ForberedtMelding.Avvist>()
+            avvist.feil.shouldBeInstanceOf<FeilOppfolgingsperiodeException>()
+            verify(exactly = 0) { amtArenaAclClient.getArenaIdForAmtId(any()) }
+            verify(exactly = 0) { aktivitetArenaAclClient.getAktivitetIdForArenaId(any()) }
+            verify(exactly = 0) { meldingRepository.upsert(any()) }
+            verify(exactly = 0) { aktivitetskortProducer.send(any()) }
+        }
+
+        @Test
         fun `forbereder kort uten a lagre eller publisere`() {
             val ctx = TestData.MockContext()
             every { meldingRepository.getByDeltakerId(ctx.deltaker.id) } returns emptyList()
@@ -207,6 +239,123 @@ class AktivitetskortServiceTest {
 
     @Nested
     inner class LagAktivitetskort {
+        @ParameterizedTest
+        @CsvSource(
+            "HAR_SLUTTET,false",
+            "HAR_SLUTTET,true",
+            "FULLFORT,false",
+            "FULLFORT,true",
+            "AVBRUTT,false",
+            "AVBRUTT,true",
+            "IKKE_AKTUELL,false",
+            "IKKE_AKTUELL,true",
+            "FEILREGISTRERT,false",
+            "FEILREGISTRERT,true",
+            "AVBRUTT_UTKAST,false",
+            "AVBRUTT_UTKAST,true",
+        )
+        fun `oppretter ikke nytt kort i nyere periode for avsluttet Arena-deltaker med eksisterende kort`(
+            status: DeltakerStatus.Type,
+            harLagretOppfolgingsperiode: Boolean,
+        ) {
+            // Arrange
+            val avsluttet = nyPeriode.startDato.minusDays(10)
+            val ctx = TestData.MockContext(
+                deltaker = TestData.lagDeltaker(
+                    kilde = Kilde.ARENA,
+                    status = DeltakerStatusModel(status, null, avsluttet),
+                    oppstartsdato = avsluttet.toLocalDate().minusMonths(3),
+                    sluttdato = avsluttet.toLocalDate(),
+                ),
+                oppfolgingsperiodeId = if (harLagretOppfolgingsperiode) UUID.randomUUID() else null,
+            )
+            val nyAktivitetskortId = UUID.randomUUID()
+            every { meldingRepository.getByDeltakerId(ctx.deltaker.id) } returns listOf(ctx.melding)
+            every { veilarboppfolgingClient.hentOppfolgingperiode(ctx.deltaker.personident) } returns nyPeriode
+            every { amtArenaAclClient.getArenaIdForAmtId(ctx.deltaker.id) } returns 1L
+            every { aktivitetArenaAclClient.getAktivitetIdForArenaId(1L) } returns nyAktivitetskortId
+
+            // Act
+            val aktivitetskort = aktivitetskortService.lagAktivitetskort(ctx.deltakerModel())
+
+            // Assert
+            assertSoftly {
+                if (aktivitetskort != null) {
+                    aktivitetskort.id shouldBe ctx.aktivitetskortId
+                }
+                verify(exactly = 0) {
+                    meldingRepository.upsert(
+                        match { it.id != ctx.aktivitetskortId || it.oppfolgingperiode != ctx.melding.oppfolgingperiode },
+                    )
+                }
+                verify(exactly = 0) { aktivitetskortProducer.send(match { it.id != ctx.aktivitetskortId }) }
+                verify(exactly = 0) { amtArenaAclClient.getArenaIdForAmtId(any()) }
+                verify(exactly = 0) { aktivitetArenaAclClient.getAktivitetIdForArenaId(any()) }
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(longs = [0, 1])
+        fun `oppdaterer eksisterende Arena-kort ved avslutning på eller etter periodestart`(dagerEtterPeriodestart: Long) {
+            // Arrange
+            val avsluttet = nyPeriode.startDato.plusDays(dagerEtterPeriodestart)
+            val ctx = TestData.MockContext(
+                deltaker = TestData.lagDeltaker(
+                    kilde = Kilde.ARENA,
+                    status = DeltakerStatusModel(DeltakerStatus.Type.FULLFORT, null, avsluttet),
+                    oppstartsdato = nyPeriode.startDato.toLocalDate(),
+                    sluttdato = avsluttet.toLocalDate(),
+                ),
+                oppfolgingsperiodeId = nyPeriode.id,
+            )
+            every { meldingRepository.getByDeltakerId(ctx.deltaker.id) } returns listOf(ctx.melding)
+            every { veilarboppfolgingClient.hentOppfolgingperiode(ctx.deltaker.personident) } returns nyPeriode
+            every { amtArenaAclClient.getArenaIdForAmtId(ctx.deltaker.id) } returns 1L
+            every { aktivitetArenaAclClient.getAktivitetIdForArenaId(1L) } returns ctx.aktivitetskortId
+
+            // Act
+            val aktivitetskort = aktivitetskortService.lagAktivitetskort(ctx.deltakerModel())
+
+            // Assert
+            val oppdatertKort = aktivitetskort.shouldNotBeNull()
+            oppdatertKort.id shouldBe ctx.aktivitetskortId
+            oppdatertKort.aktivitetStatus shouldBe AktivitetStatus.FULLFORT
+            verify(exactly = 1) {
+                meldingRepository.upsert(match { it.id == ctx.aktivitetskortId && it.oppfolgingperiode == nyPeriode.id })
+            }
+            verify(exactly = 1) { aktivitetskortProducer.send(oppdatertKort) }
+        }
+
+        @Test
+        fun `oppretter nytt Arena-kort i ny periode for aktiv deltaker med historisk kort`() {
+            // Arrange
+            val ctx = TestData.MockContext(
+                deltaker = TestData.lagDeltaker(
+                    kilde = Kilde.ARENA,
+                    status = DeltakerStatusModel(DeltakerStatus.Type.DELTAR, null, nyPeriode.startDato),
+                    oppstartsdato = nyPeriode.startDato.toLocalDate(),
+                ),
+                oppfolgingsperiodeId = UUID.randomUUID(),
+            )
+            val nyAktivitetskortId = UUID.randomUUID()
+            every { meldingRepository.getByDeltakerId(ctx.deltaker.id) } returns listOf(ctx.melding)
+            every { veilarboppfolgingClient.hentOppfolgingperiode(ctx.deltaker.personident) } returns nyPeriode
+            every { amtArenaAclClient.getArenaIdForAmtId(ctx.deltaker.id) } returns 1L
+            every { aktivitetArenaAclClient.getAktivitetIdForArenaId(1L) } returns nyAktivitetskortId
+
+            // Act
+            val aktivitetskort = aktivitetskortService.lagAktivitetskort(ctx.deltakerModel())
+
+            // Assert
+            val opprettetKort = aktivitetskort.shouldNotBeNull()
+            opprettetKort.id shouldBe nyAktivitetskortId
+            verify(exactly = 1) {
+                meldingRepository.upsert(match { it.id == nyAktivitetskortId && it.oppfolgingperiode == nyPeriode.id })
+            }
+            verify(exactly = 0) { meldingRepository.upsert(match { it.id == ctx.aktivitetskortId }) }
+            verify(exactly = 1) { aktivitetskortProducer.send(opprettetKort) }
+        }
+
         @Test
         fun `lagAktivitetskort - kilde=ARENA - lager nytt aktivitetskort`() {
             // Arrange
@@ -443,6 +592,41 @@ class AktivitetskortServiceTest {
 
     @Nested
     inner class OppdaterAktivitetskortDeltakerliste {
+        @ParameterizedTest
+        @ValueSource(booleans = [false, true])
+        fun `flytter ikke historisk Arena-kort til gjeldende periode ved oppdatering av deltakerliste`(
+            harLagretOppfolgingsperiode: Boolean,
+        ) {
+            // Arrange
+            val avsluttet = nyPeriode.startDato.minusDays(10)
+            val ctx = TestData.MockContext(
+                deltaker = TestData.lagDeltaker(
+                    kilde = Kilde.ARENA,
+                    status = DeltakerStatusModel(DeltakerStatus.Type.HAR_SLUTTET, null, avsluttet),
+                    oppstartsdato = avsluttet.toLocalDate().minusMonths(3),
+                    sluttdato = avsluttet.toLocalDate(),
+                ),
+                oppfolgingsperiodeId = if (harLagretOppfolgingsperiode) UUID.randomUUID() else null,
+            )
+            ctx.stubDeltakerFraAmtDeltaker()
+            every { meldingRepository.getByDeltakerlisteId(ctx.deltakerliste.id) } returns listOf(ctx.melding)
+            every { meldingRepository.getByDeltakerId(ctx.deltaker.id) } returns listOf(ctx.melding)
+            every { veilarboppfolgingClient.hentOppfolgingperiode(ctx.deltaker.personident) } returns nyPeriode
+
+            // Act
+            aktivitetskortService.oppdaterAktivitetskort(ctx.deltakerliste.id)
+
+            // Assert
+            verify(exactly = 0) {
+                meldingRepository.upsert(match { it.oppfolgingperiode != ctx.melding.oppfolgingperiode })
+            }
+            verify(exactly = 1) {
+                meldingRepository.upsert(match { it.id == ctx.aktivitetskortId && it.oppfolgingperiode == ctx.melding.oppfolgingperiode })
+            }
+            verify(exactly = 1) { aktivitetskortProducer.send(match { it.id == ctx.aktivitetskortId }) }
+            verify(exactly = 0) { aktivitetArenaAclClient.getAktivitetIdForArenaId(any()) }
+        }
+
         @Test
         fun `oppdaterAktivitetskort(deltakerliste) - meldinger finnes - lager nye aktivitetskort`() {
             // Arrange
@@ -470,6 +654,40 @@ class AktivitetskortServiceTest {
 
     @Nested
     inner class OppdaterAktivitetskortArrangor {
+        @ParameterizedTest
+        @ValueSource(booleans = [false, true])
+        fun `flytter ikke historisk Arena-kort til gjeldende periode ved oppdatering av arrangør`(harLagretOppfolgingsperiode: Boolean) {
+            // Arrange
+            val avsluttet = nyPeriode.startDato.minusDays(1)
+            val ctx = TestData.MockContext(
+                deltaker = TestData.lagDeltaker(
+                    kilde = Kilde.ARENA,
+                    status = DeltakerStatusModel(DeltakerStatus.Type.HAR_SLUTTET, null, avsluttet),
+                    oppstartsdato = avsluttet.toLocalDate().minusMonths(3),
+                    sluttdato = avsluttet.toLocalDate(),
+                ),
+                oppfolgingsperiodeId = if (harLagretOppfolgingsperiode) UUID.randomUUID() else null,
+            )
+            ctx.stubDeltakerFraAmtDeltaker()
+            every { arrangorRepository.getUnderordnedeArrangorer(ctx.arrangor.id) } returns emptyList()
+            every { meldingRepository.getByArrangorId(ctx.arrangor.id) } returns listOf(ctx.melding)
+            every { meldingRepository.getByDeltakerId(ctx.deltaker.id) } returns listOf(ctx.melding)
+            every { veilarboppfolgingClient.hentOppfolgingperiode(ctx.deltaker.personident) } returns nyPeriode
+
+            // Act
+            aktivitetskortService.oppdaterAktivitetskort(ctx.arrangor)
+
+            // Assert
+            verify(exactly = 0) {
+                meldingRepository.upsert(match { it.oppfolgingperiode != ctx.melding.oppfolgingperiode })
+            }
+            verify(exactly = 1) {
+                meldingRepository.upsert(match { it.id == ctx.aktivitetskortId && it.oppfolgingperiode == ctx.melding.oppfolgingperiode })
+            }
+            verify(exactly = 1) { aktivitetskortProducer.send(match { it.id == ctx.aktivitetskortId }) }
+            verify(exactly = 0) { aktivitetArenaAclClient.getAktivitetIdForArenaId(any()) }
+        }
+
         @Test
         fun `oppdaterAktivitetskort(arrangor) - meldinger finnes, deltaker er aktiv - oppdaterer aktivitetskort`() {
             // Arrange
