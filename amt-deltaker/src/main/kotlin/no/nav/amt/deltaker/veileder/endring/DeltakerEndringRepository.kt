@@ -146,12 +146,11 @@ class DeltakerEndringRepository {
             limit: Int? = null,
             filterToStatusesForDeltakelsesmengder: Boolean = false,
         ): String {
-            val statusTypeFilter =
-                if (filterToStatusesForDeltakelsesmengder) {
-                    "AND ds.type IN (:status_venter_pa_oppstart, :status_deltar)"
-                } else {
-                    ""
-                }
+            val statusTypeFilter = if (filterToStatusesForDeltakelsesmengder) {
+                "AND ds.type IN (:status_venter_pa_oppstart, :status_deltar)"
+            } else {
+                ""
+            }
 
             return """
                 SELECT 
