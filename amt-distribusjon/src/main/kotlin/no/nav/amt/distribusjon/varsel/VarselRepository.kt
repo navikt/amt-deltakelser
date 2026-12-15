@@ -155,18 +155,34 @@ class VarselRepository {
         ) ?: false
     }
 
-    /**
-     * TODO: Avklar og håndhev invariant for ventende beskjeder per deltaker.
-     * `VarselRepository.getVentendeVarsel` filtrerer bare på deltaker og status, men kalles for å slå
-     * sammen en ny beskjed; `Varsel.merge` krever et ventende `BESKJED`. Legg til typefilter hvis dette
-     * er riktig domeneregel. Undersøk og rydd eventuelle duplikater før en partiell unik indeks vurderes
-     * på `varsel(deltaker_id) WHERE status = 'VENTER_PA_UTSENDELSE' AND type = 'BESKJED'`.
-     */
     fun getVentendeVarsel(deltakerId: UUID): Varsel? = Database.query { session ->
         session.run(
             queryOf(
-                "SELECT * FROM varsel WHERE deltaker_id = :deltaker_id AND status = 'VENTER_PA_UTSENDELSE'",
-                mapOf("deltaker_id" to deltakerId),
+                """
+                SELECT
+                    id,
+                    type,
+                    hendelser,
+                    status,
+                    aktiv_fra,
+                    aktiv_til,
+                    deltaker_id,
+                    personident,
+                    tekst,
+                    er_eksternt_varsel,
+                    revarsel_for_varsel,
+                    revarsles
+                FROM varsel
+                WHERE
+                    deltaker_id = :deltaker_id
+                    AND status = :status
+                    AND type = :type
+                """.trimIndent(),
+                mapOf(
+                    "deltaker_id" to deltakerId,
+                    "status" to Varsel.Status.VENTER_PA_UTSENDELSE.name,
+                    "type" to Varsel.Type.BESKJED.name,
+                ),
             ).map(::rowMapper).asSingle,
         )
     }

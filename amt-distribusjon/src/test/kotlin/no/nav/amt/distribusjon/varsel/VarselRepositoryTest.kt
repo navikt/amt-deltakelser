@@ -39,16 +39,54 @@ class VarselRepositoryTest : IntegrationTestBase() {
     @Nested
     inner class GetVentendeVarselTests {
         @Test
-        fun `flere ventende varsler - kaster unntak`() {
+        fun `returnerer ventende beskjed`() {
+            // Arrange
+            val deltakerId = UUID.randomUUID()
+            val beskjed = Varselsdata.beskjed(deltakerId = deltakerId)
+            varselRepository.upsert(beskjed)
+
+            // Act
+            val funnet = varselRepository.getVentendeVarsel(deltakerId)
+
+            // Assert
+            funnet?.id shouldBe beskjed.id
+        }
+
+        @Test
+        fun `ignorerer ventende oppgave`() {
+            // Arrange
+            val deltakerId = UUID.randomUUID()
+            varselRepository.upsert(
+                Varselsdata.varsel(
+                    type = Varsel.Type.OPPGAVE,
+                    status = Varsel.Status.VENTER_PA_UTSENDELSE,
+                    deltakerId = deltakerId,
+                ),
+            )
+
+            // Act
+            val funnet = varselRepository.getVentendeVarsel(deltakerId)
+
+            // Assert
+            funnet shouldBe null
+        }
+    }
+
+    @Nested
+    inner class VentendeVarselConstraintTests {
+        @Test
+        fun `flere ventende varsler uansett type for samme deltaker avvises ved lagring`() {
             // Arrange
             val deltakerId = UUID.randomUUID()
             varselRepository.upsert(Varselsdata.beskjed(deltakerId = deltakerId))
-            varselRepository.upsert(Varselsdata.beskjed(deltakerId = deltakerId))
+            val oppgave = Varselsdata.varsel(
+                type = Varsel.Type.OPPGAVE,
+                status = Varsel.Status.VENTER_PA_UTSENDELSE,
+                deltakerId = deltakerId,
+            )
 
-            // Act og assert
-            shouldThrow<SQLException> {
-                varselRepository.getVentendeVarsel(deltakerId)
-            }
+            // Act & Assert
+            shouldThrow<SQLException> { varselRepository.upsert(oppgave) }
         }
     }
 

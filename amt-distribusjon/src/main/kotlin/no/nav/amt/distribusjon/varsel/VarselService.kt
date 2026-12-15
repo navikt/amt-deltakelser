@@ -98,8 +98,10 @@ class VarselService(
         }
     }
 
-    private fun slaSammenMedVentendeVarsel(nyttVarsel: Varsel): Varsel =
-        varselRepository.getVentendeVarsel(nyttVarsel.deltakerId)?.merge(nyttVarsel) ?: nyttVarsel
+    private fun slaSammenMedVentendeVarsel(nyttVarsel: Varsel): Varsel = varselRepository
+        .getVentendeVarsel(nyttVarsel.deltakerId)
+        ?.merge(nyttVarsel)
+        ?: nyttVarsel
 
     private fun handleNyttVarsel(
         varsel: Varsel,
