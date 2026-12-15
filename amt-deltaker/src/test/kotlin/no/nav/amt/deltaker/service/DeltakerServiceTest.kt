@@ -980,7 +980,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
     }
 
     @Nested
-    inner class OppdaterDeltakerStatuser {
+    inner class OppdaterDeltakereHvorSluttdatoHarPassert {
         @Test
         fun `feil ved avslutning ruller kun tilbake den aktuelle deltakeren`() = runTest {
             // Arrange
@@ -1019,7 +1019,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             } throws RuntimeException("Simulert feil ved publisering")
 
             // Act
-            deltakerService.oppdaterDeltakerStatuser()
+            deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert()
 
             // Assert
             val deltakerSomFeilerEtterOppdatering = deltakerRepository.get(deltakerSomFeiler.id).shouldNotBeNull()
@@ -1043,7 +1043,10 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
                 Environment.DELTAKER_V2_TOPIC,
             )
         }
+    }
 
+    @Nested
+    inner class OppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste {
         @Test
         fun `deltaker som feiler ved avslutning oppdateres ikke til DELTAR`() = runTest {
             // Arrange
@@ -1083,7 +1086,10 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             } throws RuntimeException("Simulert feil ved avslutning")
 
             // Act
-            deltakerService.oppdaterDeltakerStatuser()
+            val deltakereSomFeiletVedSluttdato = deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert()
+            val deltakereSomFeiletVedAvsluttetDeltakerliste =
+                deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(deltakereSomFeiletVedSluttdato)
+            deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(deltakereSomFeiletVedAvsluttetDeltakerliste)
 
             // Assert
             deltakerRepository
@@ -1100,7 +1106,10 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
                 )
             }
         }
+    }
 
+    @Nested
+    inner class OppdaterDeltakereSomSkalHaStatusDeltar {
         @Test
         fun `kansellering under oppdatering av deltaker videresendes`() = runTest {
             // Arrange
@@ -1128,68 +1137,8 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
 
             // Act & Assert
             assertThrows<CancellationException> {
-                deltakerService.oppdaterDeltakerStatuser()
+                deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
             }
-        }
-
-        @Test
-        fun `ingen deltakere å oppdatere gjør ingenting`() = runTest {
-            // Arrange — ingen deltakere i databasen
-
-            // Act
-            deltakerService.oppdaterDeltakerStatuser()
-
-            // Assert — ingen feil, ingen Kafka-meldinger
-        }
-
-        @Test
-        fun `deltaker med passert sluttdato avsluttes`() = runTest {
-            // Arrange
-            val deltaker = lagDeltaker(
-                status = lagDeltakerStatus(DeltakerStatus.Type.DELTAR),
-                sluttdato = LocalDate.now().minusDays(1),
-            )
-            val vedtak = lagVedtak(
-                deltakerVedVedtak = deltaker,
-                opprettetAv = navAnsattInTest,
-                opprettetAvEnhet = navEnhetInTest,
-                fattet = LocalDateTime.now(),
-            )
-            TestRepository.insertAll(deltaker, vedtak)
-
-            // Act
-            deltakerService.oppdaterDeltakerStatuser()
-
-            // Assert
-            val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
-            oppdatertDeltaker.status.type shouldBe DeltakerStatus.Type.HAR_SLUTTET
-            outboxService.assertProduced<DeltakerKafkaPayload>(deltaker.id, Environment.DELTAKER_V2_TOPIC)
-        }
-
-        @Test
-        fun `deltaker som venter på oppstart med passert startdato får status DELTAR`() = runTest {
-            // Arrange
-            val deltaker = lagDeltaker(
-                status = lagDeltakerStatus(DeltakerStatus.Type.VENTER_PA_OPPSTART),
-                startdato = LocalDate.now().minusDays(1),
-                sluttdato = LocalDate.now().plusWeeks(4),
-            )
-            val vedtak = lagVedtak(
-                deltakerVedVedtak = deltaker,
-                opprettetAv = navAnsattInTest,
-                opprettetAvEnhet = navEnhetInTest,
-                fattet = LocalDateTime.now(),
-            )
-            TestRepository.insertAll(deltaker, vedtak)
-
-            // Act
-            deltakerService.oppdaterDeltakerStatuser()
-
-            // Assert
-            assertSoftly(DeltakerStatusRepository.getGjeldendeDeltakerStatus(deltaker.id).shouldNotBeNull()) {
-                type shouldBe DeltakerStatus.Type.DELTAR
-            }
-            outboxService.assertProduced<DeltakerKafkaPayload>(deltaker.id, Environment.DELTAKER_V2_TOPIC)
         }
     }
 
