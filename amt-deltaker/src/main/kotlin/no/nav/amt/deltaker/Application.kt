@@ -75,6 +75,7 @@ import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerOppslagService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DeltakerStatusLagringService
+import no.nav.amt.deltaker.service.DeltakerStatusOppdateringService
 import no.nav.amt.deltaker.service.DistribuerEndringService
 import no.nav.amt.deltaker.service.HendelseFactory
 import no.nav.amt.deltaker.service.VedtakService
@@ -342,12 +343,20 @@ fun Application.module() {
 
     val deltakerStatusLagringService = DeltakerStatusLagringService()
 
+    val deltakerStatusOppdateringService = DeltakerStatusOppdateringService(
+        deltakerRepository = deltakerRepository,
+        deltakerOppslagService = deltakerOppslagService,
+        deltakerStatusLagringService = deltakerStatusLagringService,
+        deltakerProducerService = deltakerProducerService,
+        vedtakService = vedtakService,
+        distribuerEndringService = distribuerEndringService,
+    )
+
     val deltakerService = DeltakerService(
         deltakerRepository = deltakerRepository,
         deltakerEndringRepository = deltakerEndringRepository,
         deltakerProducerService = deltakerProducerService,
         vedtakRepository = vedtakRepository,
-        vedtakService = vedtakService,
         distribuerEndringService = distribuerEndringService,
         endringFraArrangorRepository = endringFraArrangorRepository,
         deltakerOppslagService = deltakerOppslagService,
@@ -522,6 +531,7 @@ fun Application.module() {
             tiltakRepository = tiltakRepository,
             arrangorService = arrangorService,
             deltakerService = deltakerService,
+            deltakerStatusOppdateringService = deltakerStatusOppdateringService,
             deltakerProducerService = deltakerProducerService,
             kladdService = kladdService,
             amtGjennomforingProducer = amtGjennomforingProducer,
@@ -590,7 +600,7 @@ fun Application.module() {
     val statusUpdateJob = StatusUpdateJob(
         leaderElection = leaderElection,
         attributes = attributes,
-        deltakerService = deltakerService,
+        deltakerStatusOppdateringService = deltakerStatusOppdateringService,
     )
     statusUpdateJob.startJob()
 

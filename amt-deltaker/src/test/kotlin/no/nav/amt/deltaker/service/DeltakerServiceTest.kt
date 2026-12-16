@@ -13,7 +13,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
-import no.nav.amt.deltaker.job.DeltakerProgresjonHandler
 import no.nav.amt.deltaker.kafka.payload.DeltakerEksternV1Dto
 import no.nav.amt.deltaker.kafka.payload.DeltakerV1Dto
 import no.nav.amt.deltaker.repository.DeltakerRepositoryTest
@@ -909,9 +908,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            DeltakerProgresjonHandler
-                .getAvsluttendeStatusUtfall(listOf(deltaker))
-                .forEach(deltakerService::avsluttDeltaker)
+            deltakerStatusOppdateringService.avsluttDeltakere(listOf(deltaker))
 
             // Assert
             val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
@@ -936,9 +933,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            DeltakerProgresjonHandler
-                .getAvsluttendeStatusUtfall(listOf(deltaker))
-                .forEach(deltakerService::avsluttDeltaker)
+            deltakerStatusOppdateringService.avsluttDeltakere(listOf(deltaker))
 
             // Assert
             val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
@@ -968,9 +963,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             TestRepository.insertAll(deltaker, vedtak)
 
             // Act
-            DeltakerProgresjonHandler
-                .getAvsluttendeStatusUtfall(listOf(deltaker))
-                .forEach(deltakerService::avsluttDeltaker)
+            deltakerStatusOppdateringService.avsluttDeltakere(listOf(deltaker))
 
             // Assert
             val oppdatertDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
@@ -1019,7 +1012,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             } throws RuntimeException("Simulert feil ved publisering")
 
             // Act
-            deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert()
+            deltakerStatusOppdateringService.oppdaterDeltakereHvorSluttdatoHarPassert()
 
             // Assert
             val deltakerSomFeilerEtterOppdatering = deltakerRepository.get(deltakerSomFeiler.id).shouldNotBeNull()
@@ -1086,10 +1079,10 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
             } throws RuntimeException("Simulert feil ved avslutning")
 
             // Act
-            val deltakereSomFeiletVedSluttdato = deltakerService.oppdaterDeltakereHvorSluttdatoHarPassert()
+            val deltakereSomFeiletVedSluttdato = deltakerStatusOppdateringService.oppdaterDeltakereHvorSluttdatoHarPassert()
             val deltakereSomFeiletVedAvsluttetDeltakerliste =
-                deltakerService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(deltakereSomFeiletVedSluttdato)
-            deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(deltakereSomFeiletVedAvsluttetDeltakerliste)
+                deltakerStatusOppdateringService.oppdaterDeltakereSomDeltarPaAvsluttetDeltakerliste(deltakereSomFeiletVedSluttdato)
+            deltakerStatusOppdateringService.oppdaterDeltakereSomSkalHaStatusDeltar(deltakereSomFeiletVedAvsluttetDeltakerliste)
 
             // Assert
             deltakerRepository
@@ -1137,7 +1130,7 @@ class DeltakerServiceTest : IntegrationTestWithDbBase() {
 
             // Act & Assert
             assertThrows<CancellationException> {
-                deltakerService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
+                deltakerStatusOppdateringService.oppdaterDeltakereSomSkalHaStatusDeltar(emptySet())
             }
         }
     }

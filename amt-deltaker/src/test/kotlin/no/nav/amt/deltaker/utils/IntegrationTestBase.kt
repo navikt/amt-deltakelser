@@ -59,6 +59,7 @@ import no.nav.amt.deltaker.service.DeltakerHistorikkService
 import no.nav.amt.deltaker.service.DeltakerOppslagService
 import no.nav.amt.deltaker.service.DeltakerService
 import no.nav.amt.deltaker.service.DeltakerStatusLagringService
+import no.nav.amt.deltaker.service.DeltakerStatusOppdateringService
 import no.nav.amt.deltaker.service.DistribuerEndringService
 import no.nav.amt.deltaker.service.HendelseFactory
 import no.nav.amt.deltaker.service.VedtakService
@@ -329,12 +330,22 @@ abstract class IntegrationTestBase {
         DeltakerStatusLagringService()
     }
 
+    protected open val deltakerStatusOppdateringService: DeltakerStatusOppdateringService by lazy {
+        DeltakerStatusOppdateringService(
+            deltakerRepository = deltakerRepository,
+            deltakerOppslagService = deltakerOppslagService,
+            deltakerStatusLagringService = deltakerStatusLagringService,
+            deltakerProducerService = deltakerProducerService,
+            vedtakService = vedtakService,
+            distribuerEndringService = distribuerEndringService,
+        )
+    }
+
     protected open val deltakerService: DeltakerService by lazy {
         DeltakerService(
             deltakerRepository = deltakerRepository,
             vedtakRepository = vedtakRepository,
             deltakerProducerService = deltakerProducerService,
-            vedtakService = vedtakService,
             endringFraTiltakskoordinatorRepository = endringFraTiltakskoordinatorRepository,
             deltakerEndringRepository = deltakerEndringRepository,
             distribuerEndringService = distribuerEndringService,
@@ -412,6 +423,7 @@ abstract class IntegrationTestBase {
             tiltakRepository = tiltakRepository,
             arrangorService = arrangorService,
             deltakerService = deltakerService,
+            deltakerStatusOppdateringService = deltakerStatusOppdateringService,
             unleashToggle = unleashToggle,
             deltakerProducerService = deltakerProducerService,
             kladdService = kladdService,

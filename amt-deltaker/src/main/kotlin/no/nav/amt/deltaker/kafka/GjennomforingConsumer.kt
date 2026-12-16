@@ -7,6 +7,7 @@ import no.nav.amt.deltaker.model.toModel
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.repository.GjennomforingRepository
 import no.nav.amt.deltaker.service.DeltakerService
+import no.nav.amt.deltaker.service.DeltakerStatusOppdateringService
 import no.nav.amt.deltaker.tiltak.TiltakRepository
 import no.nav.amt.deltaker.tiltaksarrangor.ArrangorService
 import no.nav.amt.deltaker.utils.buildManagedKafkaConsumer
@@ -31,6 +32,7 @@ class GjennomforingConsumer(
     private val tiltakRepository: TiltakRepository,
     private val arrangorService: ArrangorService,
     private val deltakerService: DeltakerService,
+    private val deltakerStatusOppdateringService: DeltakerStatusOppdateringService,
     private val deltakerProducerService: DeltakerProducerService,
     private val kladdService: KladdService,
     private val amtGjennomforingProducer: AmtGjennomforingProducer,
@@ -202,7 +204,7 @@ class GjennomforingConsumer(
 
         DeltakerProgresjonHandler
             .getAvsluttendeStatusUtfall(deltakerePaAvbruttDeltakerliste)
-            .forEach(deltakerService::avsluttDeltaker)
+            .forEach(deltakerStatusOppdateringService::avsluttDeltaker)
     }
 
     internal fun avgrensSluttdatoerTil(gjennomforing: Gjennomforing) {

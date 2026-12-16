@@ -85,7 +85,6 @@ class EnkeltplassDeltakerConsumerTest {
         importertFraArenaRepository = importertFraArenaRepository,
         deltakerEndringRepository = DeltakerEndringRepository(),
         vedtakRepository = VedtakRepository(),
-        vedtakService = mockk(),
         distribuerEndringService = mockk(),
         endringFraArrangorRepository = EndringFraArrangorRepository(),
         deltakerOppslagService = DeltakerOppslagService(
