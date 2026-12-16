@@ -13,6 +13,7 @@ import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Innsatsgruppe
 import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltakerliste.GjennomforingStatusType
+import no.nav.amt.lib.models.deltakerliste.GjennomforingType
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.models.person.NavBruker
 import no.nav.amt.lib.models.person.address.Adressebeskyttelse
@@ -81,8 +82,10 @@ class DeltakerRepository {
             """
             d.gjennomforing_id = :gjennomforing_id
             AND nb.personident = :personident
-            AND ds.type = 'KLADD'
+            AND ds.type = :status_type
             """.trimIndent(),
+            orderBy = "ds.gyldig_fra DESC, ds.created_at DESC",
+            limit = 1,
         )
 
         return Database.query { session ->
@@ -92,6 +95,7 @@ class DeltakerRepository {
                     mapOf(
                         "gjennomforing_id" to gjennomforingId,
                         "personident" to personident,
+                        "status_type" to DeltakerStatus.Type.KLADD.name,
                     ),
                 ).map(::deltakerRowMapper).asSingle,
             )
@@ -118,7 +122,7 @@ class DeltakerRepository {
         }
     }
 
-    fun getKladd(
+    fun getEnkeltplassKladd(
         personident: String,
         tiltakskode: Tiltakskode,
     ): Deltaker? {
@@ -127,15 +131,23 @@ class DeltakerRepository {
             """
             nb.personident = :personident
             AND t.tiltakskode = :tiltakskode
-            AND ds.type = 'KLADD'
+            AND ds.type = :status_type
+            AND dl.gjennomforingstype = :gjennomforingstype
             """.trimIndent(),
+            orderBy = "ds.gyldig_fra DESC, ds.created_at DESC",
+            limit = 1,
         )
 
         return Database.query { session ->
             session.run(
                 queryOf(
                     sql,
-                    mapOf("personident" to personident, "tiltakskode" to tiltakskode.name),
+                    mapOf(
+                        "personident" to personident,
+                        "tiltakskode" to tiltakskode.name,
+                        "status_type" to DeltakerStatus.Type.KLADD.name,
+                        "gjennomforingstype" to GjennomforingType.Enkeltplass.name,
+                    ),
                 ).map(::deltakerRowMapper).asSingle,
             )
         }
@@ -333,7 +345,8 @@ class DeltakerRepository {
                 buildDeltakerSql(
                     methodName = "get",
                     whereClause = "d.id = :id",
-                    limit = null,
+                    orderBy = "ds.gyldig_fra DESC, ds.created_at DESC",
+                    limit = 1,
                 ),
                 mapOf("id" to id),
             ).map(::deltakerRowMapper).asSingle,
@@ -762,6 +775,7 @@ class DeltakerRepository {
             methodName: String,
             whereClause: String,
             limit: Int? = DELTAKER_STATUS_UPDATE_BATCH_SIZE,
+            orderBy: String? = null,
         ): String = """
         SELECT 
             1 AS "$methodName",
@@ -843,6 +857,7 @@ class DeltakerRepository {
                 d.id = v.deltaker_id 
                 AND v.gyldig_til IS NULL
             WHERE $whereClause
+            ${orderBy?.let { "ORDER BY $it" } ?: ""}
             ${limit?.let { "LIMIT $limit" } ?: ""}
       """
     }

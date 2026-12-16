@@ -9,13 +9,12 @@ import no.nav.amt.lib.utils.database.Database
 import no.nav.amt.lib.utils.objectMapper
 import no.nav.amt.lib.utils.toPGObject
 import tools.jackson.module.kotlin.readValue
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
 /**
- DeltakerEndring er en endring som har tredd i kraft på deltakeren
- (unntatt enkeltplass prisinformasjon)
+DeltakerEndring er en endring som har tredd i kraft på deltakeren
+(unntatt enkeltplass prisinformasjon)
  */
 class DeltakerEndringRepository {
     fun upsert(
@@ -74,7 +73,10 @@ class DeltakerEndringRepository {
             session.run(
                 queryOf(
                     selectDeltakerEndring("de.id = :id"),
-                    mapOf("id" to id),
+                    mapOf(
+                        "id" to id,
+                        "status_feilregistrert" to DeltakerStatus.Type.FEILREGISTRERT.name,
+                    ),
                 ).map(::rowMapper).asSingle,
             ) ?: throw NoSuchElementException()
         }
@@ -84,7 +86,10 @@ class DeltakerEndringRepository {
         session.run(
             queryOf(
                 selectDeltakerEndring("de.deltaker_id = :deltaker_id"),
-                mapOf("deltaker_id" to deltakerId),
+                mapOf(
+                    "deltaker_id" to deltakerId,
+                    "status_feilregistrert" to DeltakerStatus.Type.FEILREGISTRERT.name,
+                ),
             ).map(::rowMapper).asList,
         )
     }
@@ -93,16 +98,17 @@ class DeltakerEndringRepository {
         val sql = selectDeltakerEndring(
             """
             de.behandlet IS NULL 
-            AND ds.type in ('${DeltakerStatus.Type.VENTER_PA_OPPSTART.name}', '${DeltakerStatus.Type.DELTAR.name}')
             AND de.endring->>'type' = :type
-            AND de.endring->>'gyldigFra' <= :now
+            AND (de.endring->>'gyldigFra')::date <= CURRENT_DATE
             """.trimIndent(),
             limit = limit,
+            filterToStatusesForDeltakelsesmengder = true,
         )
 
         val params = mapOf(
             "type" to DeltakerEndring.Endring.EndreDeltakelsesmengde::class.simpleName,
-            "now" to LocalDate.now(),
+            "status_venter_pa_oppstart" to DeltakerStatus.Type.VENTER_PA_OPPSTART.name,
+            "status_deltar" to DeltakerStatus.Type.DELTAR.name,
         )
 
         return Database.query { session ->
@@ -135,33 +141,45 @@ class DeltakerEndringRepository {
         private fun selectDeltakerEndring(
             whereClause: String,
             limit: Int? = null,
-        ) = """
-            SELECT 
-                de.id               AS "de.id",
-                de.deltaker_id      AS "de.deltaker_id",
-                de.endring          AS "de.endring",
-                de.endret           AS "de.endret",
-                de.endret_av        AS "de.endret_av",
-                de.endret_av_enhet  AS "de.endret_av_enhet",
-                de.modified_at      AS "de.modified_at",
-                f.id                AS "f.id",
-                f.deltaker_id       AS "f.deltaker_id",
-                f.arrangoransatt_id AS "f.arrangoransatt_id",
-                f.opprettet         AS "f.opprettet",
-                f.begrunnelse       AS "f.begrunnelse",
-                f.endring           AS "f.endring",
-                f.status            AS "f.status"
-            FROM 
-                deltaker_endring de
-                JOIN deltaker_status ds ON 
-                    ds.deltaker_id = de.deltaker_id
-                    AND ds.gyldig_til IS NULL
-                    AND ds.gyldig_fra <= CURRENT_TIMESTAMP
-                    AND ds.type != 'FEILREGISTRERT'
-                LEFT JOIN forslag f ON f.id = de.forslag_id
-            WHERE $whereClause
-            ORDER BY de.created_at, de.id
-            ${limit?.let { "LIMIT $it" } ?: ""}
-            """.trimIndent()
+            filterToStatusesForDeltakelsesmengder: Boolean = false,
+        ): String {
+            val statusTypeFilter = if (filterToStatusesForDeltakelsesmengder) {
+                "AND ds.type IN (:status_venter_pa_oppstart, :status_deltar)"
+            } else {
+                "AND ds.type != :status_feilregistrert"
+            }
+
+            return """
+                SELECT 
+                    de.id               AS "de.id",
+                    de.deltaker_id      AS "de.deltaker_id",
+                    de.endring          AS "de.endring",
+                    de.endret           AS "de.endret",
+                    de.endret_av        AS "de.endret_av",
+                    de.endret_av_enhet  AS "de.endret_av_enhet",
+                    de.modified_at      AS "de.modified_at",
+                    f.id                AS "f.id",
+                    f.deltaker_id       AS "f.deltaker_id",
+                    f.arrangoransatt_id AS "f.arrangoransatt_id",
+                    f.opprettet         AS "f.opprettet",
+                    f.begrunnelse       AS "f.begrunnelse",
+                    f.endring           AS "f.endring",
+                    f.status            AS "f.status"
+                FROM 
+                    deltaker_endring de
+                    LEFT JOIN forslag f ON f.id = de.forslag_id
+                WHERE $whereClause
+                AND EXISTS (
+                    SELECT 1
+                    FROM deltaker_status ds
+                    WHERE ds.deltaker_id = de.deltaker_id
+                        AND ds.gyldig_til IS NULL
+                        AND ds.gyldig_fra <= CURRENT_TIMESTAMP
+                        $statusTypeFilter
+                )
+                ORDER BY de.created_at, de.id
+                ${limit?.let { "LIMIT $it" } ?: ""}
+                """.trimIndent()
+        }
     }
 }

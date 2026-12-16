@@ -115,6 +115,46 @@ class DeltakerEndringRepositoryTest {
     }
 
     @Test
+    fun `get - deltaker har flere gjeldende statuser - returnerer endring`() {
+        // Arrange
+        val navEnhet = lagNavEnhet()
+        navEnhetRepository.upsert(navEnhet)
+        val navAnsatt = lagNavAnsatt(navEnhetId = navEnhet.id)
+        navAnsattRepository.upsert(navAnsatt)
+
+        val now = LocalDateTime.now()
+        val gyldigFra = now.minusDays(3)
+        val deltaker = lagDeltaker(
+            status = lagDeltakerStatus(
+                statusType = DeltakerStatus.Type.DELTAR,
+                gyldigFra = gyldigFra,
+                opprettet = now.minusDays(2),
+            ),
+        )
+        TestRepository.insert(deltaker)
+        DeltakerStatusRepository.lagreStatus(
+            deltakerId = deltaker.id,
+            deltakerStatus = lagDeltakerStatus(
+                statusType = DeltakerStatus.Type.VENTER_PA_OPPSTART,
+                gyldigFra = gyldigFra,
+                opprettet = now.minusDays(1),
+            ),
+        )
+        val deltakerEndring = lagDeltakerEndring(
+            deltakerId = deltaker.id,
+            endretAv = navAnsatt.id,
+            endretAvEnhet = navEnhet.id,
+        )
+        deltakerEndringRepository.upsert(deltakerEndring)
+
+        // Act
+        val endringFraDb = deltakerEndringRepository.get(deltakerEndring.id).getOrThrow()
+
+        // Assert
+        endringFraDb.id shouldBe deltakerEndring.id
+    }
+
+    @Test
     fun `getUbehandletDeltakelsesmengder - returnerer endringer som skal behandles i dag`() {
         val navEnhet = lagNavEnhet()
         navEnhetRepository.upsert(navEnhet)

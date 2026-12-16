@@ -41,7 +41,7 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
             }
 
             // Assert
-            val tiltakshendelse = tiltakshendelseRepository.getByHendelseId(hendelse.id).shouldNotBeNull()
+            val tiltakshendelse = tiltakshendelseRepository.getAllByHendelseId(hendelse.id).single()
             assertSoftly(tiltakshendelse) {
                 aktiv shouldBe true
                 deltakerId shouldBe hendelse.deltaker.id
@@ -95,7 +95,7 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
             tiltakshendelseService.handleHendelse(opprettHendelse)
 
             // Assert
-            val tiltakshendelse = tiltakshendelseRepository.getByHendelseId(opprettHendelse.id).shouldNotBeNull()
+            val tiltakshendelse = tiltakshendelseRepository.getAllByHendelseId(opprettHendelse.id).single()
             tiltakshendelse.aktiv shouldBe false
 
             verify(exactly = 0) { outboxService.insertRecord(tiltakshendelse.id, any(), any(), any()) }
@@ -131,8 +131,9 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
             }
 
             // Assert
-            val tiltakshendelse = tiltakshendelseRepository.getByHendelseId(opprettPrisendring1.id).shouldNotBeNull()
-            val tiltakshendelseEtterNyPrisendring = tiltakshendelseRepository.getByHendelseId(opprettPrisendring2.id).shouldNotBeNull()
+            val tiltakshendelse = tiltakshendelseRepository.getAllByHendelseId(opprettPrisendring1.id).single()
+            val tiltakshendelseEtterNyPrisendring =
+                tiltakshendelseRepository.getAllByHendelseId(opprettPrisendring2.id).single()
 
             assertSoftly(tiltakshendelseEtterNyPrisendring) {
                 id shouldBe tiltakshendelse.id
@@ -156,8 +157,7 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
             }
 
             // Assert
-            val tiltakshendelse = tiltakshendelseRepository.getByHendelseId(prisendring.id)
-            tiltakshendelse shouldBe null
+            tiltakshendelseRepository.getAllByHendelseId(prisendring.id) shouldBe emptyList()
         }
 
         @Test
@@ -173,7 +173,7 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
             }
 
             // Assert
-            assertSoftly(tiltakshendelseRepository.getByHendelseId(prisendring.id).shouldNotBeNull()) {
+            assertSoftly(tiltakshendelseRepository.getAllByHendelseId(prisendring.id).single()) {
                 type shouldBe Tiltakshendelse.Type.PRISENDRING
                 tekst shouldBe PRISINFO_TIL_GODKJENNING_TEKST
                 aktiv shouldBe true
@@ -368,7 +368,7 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
         }
 
         // Assert
-        val tiltakshendelse = tiltakshendelseRepository.getByHendelseId(godkjennHendelse.id).shouldNotBeNull()
+        val tiltakshendelse = tiltakshendelseRepository.getAllByHendelseId(godkjennHendelse.id).single()
         tiltakshendelse.aktiv shouldBe false
 
         verify {
@@ -406,7 +406,7 @@ class TiltakshendelseServiceTest : IntegrationTestBase() {
         }
 
         // Assert
-        val tiltakshendelse = tiltakshendelseRepository.getByHendelseId(stoppHendelse.id).shouldNotBeNull()
+        val tiltakshendelse = tiltakshendelseRepository.getAllByHendelseId(stoppHendelse.id).single()
         assertSoftly(tiltakshendelse) {
             aktiv shouldBe false
             type shouldBe Tiltakshendelse.Type.PRISENDRING

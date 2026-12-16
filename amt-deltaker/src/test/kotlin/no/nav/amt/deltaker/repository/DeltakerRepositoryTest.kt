@@ -172,11 +172,11 @@ class DeltakerRepositoryTest {
     }
 
     @Nested
-    inner class KladdTests {
+    inner class GetKladdForDeltakerlisteTests {
         val deltakerliste = lagDeltakerliste()
 
         @Test
-        fun `getKladdForDeltakerliste - skal returnere null hvis ingen kladd`() {
+        fun `returnerer null hvis ingen kladd`() {
             TestRepository.insert(deltakerliste)
 
             val kladdResult = deltakerRepository.getKladdForDeltakerliste(
@@ -188,7 +188,7 @@ class DeltakerRepositoryTest {
         }
 
         @Test
-        fun `getKladdForDeltakerliste - skal returnere success hvis kladd finnes`() {
+        fun `returnerer kladd hvis den finnes`() {
             val deltaker = lagDeltaker(
                 status = lagDeltakerStatus(DeltakerStatus.Type.KLADD),
                 gjennomforing = deltakerliste,
@@ -202,6 +202,117 @@ class DeltakerRepositoryTest {
 
             kladdResult.shouldNotBeNull()
         }
+
+        @Test
+        fun `duplikate deltakere - returnerer kladd med nyeste status`() {
+            // Arrange
+            val now = LocalDateTime.now()
+            val gyldigFra = now.minusDays(3)
+            val deltaker1 = lagDeltaker(
+                gjennomforing = deltakerliste,
+                status = lagDeltakerStatus(
+                    statusType = DeltakerStatus.Type.KLADD,
+                    gyldigFra = gyldigFra,
+                    opprettet = now.minusDays(2),
+                ),
+            )
+            val deltaker2 = lagDeltaker(
+                navBruker = deltaker1.navBruker,
+                gjennomforing = deltakerliste,
+                status = lagDeltakerStatus(
+                    statusType = DeltakerStatus.Type.KLADD,
+                    gyldigFra = gyldigFra,
+                    opprettet = now.minusDays(1),
+                ),
+            )
+            TestRepository.insertAll(deltaker1, deltaker2)
+
+            // Act
+            val kladd = deltakerRepository.getKladdForDeltakerliste(
+                gjennomforingId = deltakerliste.id,
+                personident = deltaker1.navBruker.personident,
+            )
+
+            // Assert
+            kladd.shouldNotBeNull().id shouldBe deltaker2.id
+        }
+    }
+
+    @Nested
+    inner class GetEnkeltplassKladdTests {
+        @Test
+        fun `flere enkeltplasskladder for samme person og tiltakstype - bruker nyeste status`() {
+            // Arrange
+            val now = LocalDateTime.now()
+            val gyldigFra = now.minusDays(3)
+            val navBruker = lagDeltaker().navBruker
+            val tiltakstype = lagTiltakstype()
+            val deltakerliste1 = lagDeltakerliste(
+                tiltakstype = tiltakstype,
+                gjennomforingstype = GjennomforingType.Enkeltplass,
+            )
+            val deltakerliste2 = lagDeltakerliste(
+                tiltakstype = tiltakstype,
+                gjennomforingstype = GjennomforingType.Enkeltplass,
+            )
+            val deltaker1 = lagDeltaker(
+                navBruker = navBruker,
+                gjennomforing = deltakerliste1,
+                status = lagDeltakerStatus(
+                    statusType = DeltakerStatus.Type.KLADD,
+                    gyldigFra = gyldigFra,
+                    opprettet = now.minusDays(2),
+                ),
+            )
+            val deltaker2 = lagDeltaker(
+                navBruker = navBruker,
+                gjennomforing = deltakerliste2,
+                status = lagDeltakerStatus(
+                    statusType = DeltakerStatus.Type.KLADD,
+                    gyldigFra = gyldigFra,
+                    opprettet = now.minusDays(1),
+                ),
+            )
+            TestRepository.insertAll(deltaker1, deltaker2)
+
+            // Act
+            val kladd = deltakerRepository.getEnkeltplassKladd(navBruker.personident, tiltakstype.tiltakskode)
+
+            // Assert
+            kladd.shouldNotBeNull().id shouldBe deltaker2.id
+        }
+
+        @Test
+        fun `returnerer enkeltplasskladd selv om samme person har kladd på gruppetiltak`() {
+            // Arrange
+            val navBruker = lagDeltaker().navBruker
+            val tiltakstype = lagTiltakstype()
+            val gruppedeltaker = lagDeltaker(
+                navBruker = navBruker,
+                gjennomforing = lagDeltakerliste(tiltakstype = tiltakstype),
+                status = lagDeltakerStatus(DeltakerStatus.Type.KLADD),
+            )
+            val enkeltplassdeltaker = lagDeltaker(
+                navBruker = navBruker,
+                gjennomforing = lagDeltakerliste(
+                    tiltakstype = tiltakstype,
+                    gjennomforingstype = GjennomforingType.Enkeltplass,
+                ),
+                status = lagDeltakerStatus(DeltakerStatus.Type.KLADD),
+            )
+            TestRepository.insertAll(gruppedeltaker, enkeltplassdeltaker)
+
+            // Act
+            val kladd = deltakerRepository.getEnkeltplassKladd(navBruker.personident, tiltakstype.tiltakskode)
+
+            // Assert
+            kladd.shouldNotBeNull().id shouldBe enkeltplassdeltaker.id
+        }
+    }
+
+    @Nested
+    inner class KladdWriteTests {
+        val deltakerliste = lagDeltakerliste()
 
         @Test
         fun `upsertKladd - skal oppdatere eksisterende kladd`() {
@@ -266,39 +377,6 @@ class DeltakerRepositoryTest {
                 dagerPerUke shouldBe oppdatertDeltaker.dagerPerUke
                 deltakelsesinnhold shouldBe oppdatertDeltaker.deltakelsesinnhold
             }
-        }
-    }
-
-    @Nested
-    inner class GetDeltakereForGjennomforingTests {
-        val deltakerliste = lagDeltakerliste()
-
-        @Test
-        fun `skal returnere null hvis ingen kladd`() {
-            TestRepository.insert(deltakerliste)
-
-            val kladdResult = deltakerRepository.getKladdForDeltakerliste(
-                gjennomforingId = deltakerliste.id,
-                personident = "~personident~",
-            )
-
-            kladdResult shouldBe null
-        }
-
-        @Test
-        fun `skal returnere kladd hvis den finnes`() {
-            val deltaker = lagDeltaker(
-                status = lagDeltakerStatus(DeltakerStatus.Type.KLADD),
-                gjennomforing = deltakerliste,
-            )
-            TestRepository.insert(deltaker)
-
-            val kladdResult = deltakerRepository.getKladdForDeltakerliste(
-                gjennomforingId = deltakerliste.id,
-                personident = deltaker.navBruker.personident,
-            )
-
-            kladdResult.shouldNotBeNull()
         }
     }
 
@@ -667,6 +745,34 @@ class DeltakerRepositoryTest {
 
             deltakerFraDb.shouldNotBeNull()
             deltakerFraDb.id shouldBe deltaker.id
+        }
+
+        @Test
+        fun `get - flere gjeldende statuser - bruker nyeste status`() {
+            // Arrange
+            val now = LocalDateTime.now()
+            val gyldigFra = now.minusDays(3)
+            val olderStatus = lagDeltakerStatus(
+                statusType = DeltakerStatus.Type.DELTAR,
+                gyldigFra = gyldigFra,
+                opprettet = now.minusDays(2),
+            )
+            val latestStatus = lagDeltakerStatus(
+                statusType = DeltakerStatus.Type.VENTER_PA_OPPSTART,
+                gyldigFra = gyldigFra,
+                opprettet = now.minusDays(1),
+            )
+            val deltaker = lagDeltaker(
+                status = olderStatus,
+            )
+            TestRepository.insert(deltaker)
+            DeltakerStatusRepository.lagreStatus(deltaker.id, latestStatus)
+
+            // Act
+            val deltakerFraDb = deltakerRepository.get(deltaker.id).shouldNotBeNull()
+
+            // Assert
+            deltakerFraDb.status.id shouldBe latestStatus.id
         }
 
         @Test

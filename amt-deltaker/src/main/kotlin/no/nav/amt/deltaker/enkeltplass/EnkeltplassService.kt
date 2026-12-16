@@ -70,14 +70,12 @@ class EnkeltplassService(
         tiltakskode: Tiltakskode,
         personident: String,
     ): Deltaker {
-        val eksisterendeKladd = deltakerRepository.getKladd(
-            personident = personident,
-            tiltakskode = tiltakskode,
-        )
-
-        eksisterendeKladd
-            ?.takeIf { it.erEnkeltplass }
-            ?.let { return it }
+        // early-return hvis kladd finnes
+        deltakerRepository
+            .getEnkeltplassKladd(
+                personident = personident,
+                tiltakskode = tiltakskode,
+            )?.let { return it }
 
         val navBruker = navBrukerService.get(personident).getOrThrow()
         val tiltakstype = tiltakRepository.get(tiltakskode)

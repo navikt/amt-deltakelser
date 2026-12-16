@@ -140,20 +140,49 @@ class VarselRepository {
         )
     }
 
-    fun getByHendelseId(hendelseId: UUID): Varsel? = Database.query { session ->
+    fun existsByHendelseId(hendelseId: UUID): Boolean = Database.query { session ->
         session.run(
             queryOf(
-                "SELECT * FROM varsel WHERE hendelser @> ARRAY[:hendelse_id]::uuid[]",
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM varsel
+                    WHERE hendelser @> ARRAY[:hendelse_id]::uuid[]
+                ) AS "exists"
+                """.trimIndent(),
                 mapOf("hendelse_id" to hendelseId),
-            ).map(::rowMapper).asSingle,
-        )
+            ).map { it.boolean("exists") }.asSingle,
+        ) ?: false
     }
 
     fun getVentendeVarsel(deltakerId: UUID): Varsel? = Database.query { session ->
         session.run(
             queryOf(
-                "SELECT * FROM varsel WHERE deltaker_id = :deltaker_id AND status = 'VENTER_PA_UTSENDELSE'",
-                mapOf("deltaker_id" to deltakerId),
+                """
+                SELECT
+                    id,
+                    type,
+                    hendelser,
+                    status,
+                    aktiv_fra,
+                    aktiv_til,
+                    deltaker_id,
+                    personident,
+                    tekst,
+                    er_eksternt_varsel,
+                    revarsel_for_varsel,
+                    revarsles
+                FROM varsel
+                WHERE
+                    deltaker_id = :deltaker_id
+                    AND status = :status
+                    AND type = :type
+                """.trimIndent(),
+                mapOf(
+                    "deltaker_id" to deltakerId,
+                    "status" to Varsel.Status.VENTER_PA_UTSENDELSE.name,
+                    "type" to Varsel.Type.BESKJED.name,
+                ),
             ).map(::rowMapper).asSingle,
         )
     }

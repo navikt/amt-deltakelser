@@ -81,25 +81,87 @@ class TiltakshendelseRepositoryTest : IntegrationTestBase() {
         }
     }
 
-    @Test
-    fun `getByHendelseId - finner tiltakshendelse med hendelse i array`() {
-        // Arrange
-        val hendelseId = UUID.randomUUID()
-        val tiltakshendelse = tiltakshendelse(
-            id = UUID.randomUUID(),
-            forslagId = null,
-            hendelser = listOf(UUID.randomUUID(), hendelseId),
-            tekst = "Utkast",
-            type = Tiltakshendelse.Type.UTKAST,
-        )
+    @Nested
+    inner class GetAllByHendelseIdTests {
+        @Test
+        fun `finner tiltakshendelse med hendelse i array`() {
+            // Arrange
+            val hendelseId = UUID.randomUUID()
+            val tiltakshendelse = tiltakshendelse(
+                id = UUID.randomUUID(),
+                forslagId = null,
+                hendelser = listOf(UUID.randomUUID(), hendelseId),
+                tekst = "Utkast",
+                type = Tiltakshendelse.Type.UTKAST,
+            )
 
-        tiltakshendelseRepository.upsert(tiltakshendelse)
+            tiltakshendelseRepository.upsert(tiltakshendelse)
 
-        // Act
-        val funnet = tiltakshendelseRepository.getByHendelseId(hendelseId).shouldNotBeNull()
+            // Act
+            val funnet = tiltakshendelseRepository.getAllByHendelseId(hendelseId).single()
 
-        // Assert
-        funnet.id shouldBe tiltakshendelse.id
+            // Assert
+            funnet.id shouldBe tiltakshendelse.id
+        }
+
+        @Test
+        fun `flere tiltakshendelser med samme hendelse - returnerer alle`() {
+            // Arrange
+            val hendelseId = UUID.randomUUID()
+            val tiltakshendelse1 = tiltakshendelse(
+                id = UUID.randomUUID(),
+                forslagId = null,
+                hendelser = listOf(hendelseId),
+                tekst = "Utkast 1",
+                type = Tiltakshendelse.Type.UTKAST,
+            )
+            val tiltakshendelse2 = tiltakshendelse(
+                id = UUID.randomUUID(),
+                forslagId = null,
+                hendelser = listOf(hendelseId),
+                tekst = "Utkast 2",
+                type = Tiltakshendelse.Type.UTKAST,
+            )
+            tiltakshendelseRepository.upsert(tiltakshendelse1)
+            tiltakshendelseRepository.upsert(tiltakshendelse2)
+
+            // Act
+            val funnet = tiltakshendelseRepository.getAllByHendelseId(hendelseId)
+
+            // Assert
+            funnet.map { it.id }.toSet() shouldBe setOf(tiltakshendelse1.id, tiltakshendelse2.id)
+        }
+    }
+
+    @Nested
+    inner class ExistsByHendelseIdTests {
+        @Test
+        fun `returnerer false hvis hendelse ikke finnes`() {
+            tiltakshendelseRepository.existsByHendelseId(UUID.randomUUID()) shouldBe false
+        }
+
+        @Test
+        fun `returnerer true selv om hendelse finnes i flere rader`() {
+            // Arrange
+            val hendelseId = UUID.randomUUID()
+            repeat(2) { index ->
+                tiltakshendelseRepository.upsert(
+                    tiltakshendelse(
+                        id = UUID.randomUUID(),
+                        forslagId = null,
+                        hendelser = listOf(hendelseId),
+                        tekst = "Utkast ${index + 1}",
+                        type = Tiltakshendelse.Type.UTKAST,
+                    ),
+                )
+            }
+
+            // Act
+            val exists = tiltakshendelseRepository.existsByHendelseId(hendelseId)
+
+            // Assert
+            exists shouldBe true
+        }
     }
 
     @Nested

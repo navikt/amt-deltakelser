@@ -23,7 +23,7 @@ class TiltakshendelseService(
     }
 
     fun handleHendelse(hendelse: Hendelse) {
-        val alleredeHandtert = tiltakshendelseRepository.getByHendelseId(hendelse.id) != null
+        val alleredeHandtert = tiltakshendelseRepository.existsByHendelseId(hendelse.id)
 
         if (alleredeHandtert) {
             log.info("Tiltakshendelse for hendelse ${hendelse.id} er allerede håndtert.")
