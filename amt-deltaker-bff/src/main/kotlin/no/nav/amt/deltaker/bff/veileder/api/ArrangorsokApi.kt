@@ -9,7 +9,7 @@ import no.nav.amt.deltaker.bff.application.plugins.AuthLevel
 import no.nav.amt.deltaker.bff.clients.arrangorsok.ArrangorsokClient
 import no.nav.amt.deltaker.bff.extensions.getTerm
 
-private const val MAX_SEARCH_TERM_LEN = 50
+private const val MAX_SEARCH_TERM_LEN = 80
 
 fun Routing.registerArrangorsokApi(arrangorsokClient: ArrangorsokClient) {
     route("/arrangor") {
