@@ -17,16 +17,6 @@ sealed interface DeltakerHistorikk {
 
     fun navEnheter(): List<UUID> = emptyList()
 
-    data class EnkeltplassOkonomiGodkjent(
-        val okonomiGodkjent: OkonomiGodkjentForHistorikk,
-    ) : DeltakerHistorikk {
-        override val sistEndret = okonomiGodkjent.sistEndret
-
-        override fun navAnsatte() = listOfNotNull(okonomiGodkjent.sistEndretAvNavAnsattId, okonomiGodkjent.vedtak?.opprettetAv)
-
-        override fun navEnheter() = listOfNotNull(okonomiGodkjent.sistEndretAvNavEnhetId, okonomiGodkjent.vedtak?.opprettetAvEnhet)
-    }
-
     data class VurderingFraArrangor(
         val data: VurderingFraArrangorData,
     ) : DeltakerHistorikk {
@@ -45,9 +35,29 @@ sealed interface DeltakerHistorikk {
     ) : DeltakerHistorikk {
         override val sistEndret = endring.endret
 
-        override fun navAnsatte() = listOf(endring.endretAv)
+        override fun navAnsatte(): List<UUID> {
+            val vedtaksoppretter = when (val godkjenning = endring.endring) {
+                is DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak -> godkjenning.vedtak.opprettetAv
+                else -> null
+            }
 
-        override fun navEnheter() = listOf(endring.endretAvEnhet)
+            return listOfNotNull(
+                endring.endretAv,
+                vedtaksoppretter,
+            )
+        }
+
+        override fun navEnheter(): List<UUID> {
+            val vedtaksoppretterEnhet = when (val godkjenning = endring.endring) {
+                is DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak -> godkjenning.vedtak.opprettetAvEnhet
+                else -> null
+            }
+
+            return listOfNotNull(
+                endring.endretAvEnhet,
+                vedtaksoppretterEnhet,
+            )
+        }
     }
 
     data class Vedtak(

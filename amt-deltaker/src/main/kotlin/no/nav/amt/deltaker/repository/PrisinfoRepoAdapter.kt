@@ -2,11 +2,9 @@ package no.nav.amt.deltaker.repository
 
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.repository.dbo.PrisinfoDbo
-import no.nav.amt.deltaker.repository.dbo.Priskomponent
 import no.nav.amt.internapi.deltaker.request.EndretPrisinfoRequest
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Kilde
-import no.nav.amt.lib.models.deltaker.OkonomiGodkjentForHistorikk
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Anskaffelse
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.IngenKostnader
@@ -53,38 +51,6 @@ object PrisinfoRepoAdapter {
     fun hentPrisinfoMap(gjennomforingId: UUID): Map<PrisinfoDbo.Rolle, PrisinformasjonDto> = PrisinfoRepository
         .hentPrisinfoMap(gjennomforingId)
         .mapValues { (_, prisinfo) -> prisinfo.hentBelopOgKonverterTilDto() }
-
-    /**
-     * Henter godkjente priser til historikken, sortert etter sist endret med eldste først.
-     * Arena-import inngår med migreringsbehandler og enhet som godkjenner.
-     *
-     * @param deltakerId Deltakeren som prishistorikken skal hentes for.
-     * @return Godkjenninger med prisinnhold og godkjenner, eldste endring først.
-     */
-    fun hentGodkjentPrisinfoForHistorikkEldsteForst(deltakerId: UUID): List<OkonomiGodkjentForHistorikk> {
-        val godkjente = PrisinfoRepository
-            .hentGodkjentPrisinfoForDeltakerEldsteForst(deltakerId = deltakerId)
-
-        // Hent tilskuddsbeløp i batch for å kunne effektivt lage Dto nedenfor
-        val tilskuddIder = godkjente
-            .map { it.prisinfo }
-            .filter { it.prisinfoJsonSubtype == TILSKUDD_SUB_TYPE }
-            .map { it.id }
-
-        val belopPerPrisinfo: Map<UUID, List<Priskomponent>> =
-            PrisinfoBelopRepository.hentPrisinfoBelop(prisinformasjonIder = tilskuddIder)
-
-        return godkjente.map {
-            OkonomiGodkjentForHistorikk(
-                sistEndret = it.sistEndret,
-                sistEndretAvNavAnsattId = it.godkjentAvNavAnsattId,
-                sistEndretAvNavEnhetId = it.godkjentAvNavEnhetId,
-                erForsteGodkjenning = false, // settes i DeltakerHistorikkService
-                prisinformasjon = it.prisinfo
-                    .toPrisinformasjonDto(belop = belopPerPrisinfo[it.prisinfo.id].orEmpty()),
-            )
-        }
-    }
 
     /**
      * Henter prisinfo for en gjennomføring, med prioritet på godkjente records.

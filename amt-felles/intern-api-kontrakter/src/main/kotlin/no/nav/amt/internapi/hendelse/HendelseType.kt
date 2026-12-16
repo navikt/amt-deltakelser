@@ -238,6 +238,10 @@ fun DeltakerEndring.toHendelseEndring(
         )
     }
 
+    is Endring.GodkjennPrisinfoHovedvedtak,
+    is Endring.GodkjennPrisinfoEndringsvedtak,
+    -> error("Godkjent prisinfo skal ikke publiseres som en deltakerendring")
+
     is Endring.EndreOpplaringKategorisering -> HendelseType.EnkeltplassEndreOpplaringKategorisering(
         opplaringKategoriseringValg = endring.opplaringKategoriseringValg,
         innholdFritekst = endring.beskrivelse,

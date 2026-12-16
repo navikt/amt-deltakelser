@@ -7,7 +7,10 @@ import no.nav.amt.internapi.deltaker.response.DeltakerEndringAarsakResponse
 import no.nav.amt.internapi.deltaker.response.OpplaringKategoriseringValgResponse
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltakerliste.Oppstartstype
+import no.nav.amt.lib.models.person.NavAnsatt
+import no.nav.amt.lib.models.person.NavEnhet
 import java.time.LocalDate
+import java.util.UUID
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.SIMPLE_NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 sealed interface DeltakerEndringEndringResponse {
@@ -169,6 +172,28 @@ sealed interface DeltakerEndringEndringResponse {
         )
     }
 
+    data class GodkjennPrisinfoHovedvedtak(
+        val prisinformasjon: PrisinformasjonResponse,
+        val vedtak: VedtakResponse,
+    ) : DeltakerEndringEndringResponse {
+        constructor(
+            model: DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak,
+            enheter: Map<UUID, NavEnhet>,
+            ansatte: Map<UUID, NavAnsatt>,
+        ) : this(
+            prisinformasjon = PrisinformasjonResponse.fromModel(model.prisinformasjon),
+            vedtak = VedtakResponse.fromModel(model.vedtak, enheter, ansatte),
+        )
+    }
+
+    data class GodkjennPrisinfoEndringsvedtak(
+        val prisinformasjon: PrisinformasjonResponse,
+    ) : DeltakerEndringEndringResponse {
+        constructor(model: DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak) : this(
+            prisinformasjon = PrisinformasjonResponse.fromModel(model.prisinformasjon),
+        )
+    }
+
     data class EndreOpplaringKategorisering(
         val opplaringKategoriseringValg: OpplaringKategoriseringValgResponse,
         val beskrivelse: String,
@@ -185,8 +210,12 @@ sealed interface DeltakerEndringEndringResponse {
         fun fromModel(
             model: DeltakerEndring.Endring,
             oppstartstype: Oppstartstype?,
+            enheter: Map<UUID, NavEnhet>,
+            ansatte: Map<UUID, NavAnsatt>,
         ): DeltakerEndringEndringResponse = when (model) {
             is DeltakerEndring.Endring.EndrePrisinfo -> EndrePrisinfo(model)
+            is DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak -> GodkjennPrisinfoHovedvedtak(model, enheter, ansatte)
+            is DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak -> GodkjennPrisinfoEndringsvedtak(model)
             is DeltakerEndring.Endring.AvsluttDeltakelse -> AvsluttDeltakelse(model, oppstartstype)
             is DeltakerEndring.Endring.EndreAvslutning -> EndreAvslutning(model)
             is DeltakerEndring.Endring.AvbrytDeltakelse -> AvsluttDeltakelse(model, oppstartstype)

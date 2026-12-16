@@ -9,17 +9,48 @@ import no.nav.amt.lib.models.deltaker.DeltakerVedImport
 import no.nav.amt.lib.models.deltaker.DeltakerVedVedtak
 import no.nav.amt.lib.models.deltaker.ImportertFraArena
 import no.nav.amt.lib.models.deltaker.Innsok
+import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
 import no.nav.amt.lib.models.deltaker.Vedtak
 import no.nav.amt.lib.models.deltakerliste.Oppstartstype
 import no.nav.amt.lib.utils.objectMapper
 import no.nav.tiltaksarrangor.consumer.model.NavAnsatt
 import no.nav.tiltaksarrangor.consumer.model.NavEnhet
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import java.time.LocalDateTime
 import java.util.UUID
 
 class DeltakerHistorikkResponseTest {
+    @Test
+    fun `prisgodkjenning vises ikke i arrangørhistorikken`() {
+        // Arrange
+        val endring = DeltakerEndring(
+            id = UUID.randomUUID(),
+            deltakerId = UUID.randomUUID(),
+            endring = DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak(
+                prisinformasjonId = UUID.randomUUID(),
+                prisinformasjon = PrisinformasjonDto.Anskaffelse(pris = 5000),
+            ),
+            endretAv = UUID.randomUUID(),
+            endretAvEnhet = UUID.randomUUID(),
+            endret = LocalDateTime.of(2026, 1, 15, 12, 0),
+            forslag = null,
+        )
+
+        // Act
+        val resultat = DeltakerHistorikkResponse.fromModels(
+            models = listOf(DeltakerHistorikk.Endring(endring)),
+            ansatte = emptyMap(),
+            arrangornavn = "Arrangør",
+            enheter = emptyMap(),
+            oppstartstype = Oppstartstype.LOPENDE,
+        )
+
+        // Assert
+        resultat shouldBe emptyList()
+    }
+
     @ParameterizedTest
     @CsvSource(
         value = ["null, null", "null, 3", "100, null", "100, 3", "80.5, null", "80.5, 3"],

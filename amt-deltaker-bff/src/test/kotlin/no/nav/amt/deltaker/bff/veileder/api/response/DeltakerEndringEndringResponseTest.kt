@@ -18,7 +18,7 @@ class DeltakerEndringEndringResponseTest {
         )
 
         // Act
-        val response = DeltakerEndringEndringResponse.fromModel(endring, null)
+        val response = DeltakerEndringEndringResponse.fromModel(endring, null, emptyMap(), emptyMap())
 
         // Assert
         response.shouldBeInstanceOf<DeltakerEndringEndringResponse.EndrePrisinfo>()
@@ -43,7 +43,7 @@ class DeltakerEndringEndringResponseTest {
         )
 
         // Act
-        val response = DeltakerEndringEndringResponse.fromModel(endring, null)
+        val response = DeltakerEndringEndringResponse.fromModel(endring, null, emptyMap(), emptyMap())
 
         // Assert
         response.shouldBeInstanceOf<DeltakerEndringEndringResponse.EndrePrisinfo>()
@@ -65,7 +65,7 @@ class DeltakerEndringEndringResponseTest {
         )
 
         // Act
-        val response = DeltakerEndringEndringResponse.fromModel(endring, null)
+        val response = DeltakerEndringEndringResponse.fromModel(endring, null, emptyMap(), emptyMap())
 
         // Assert
         response.shouldBeInstanceOf<DeltakerEndringEndringResponse.EndrePrisinfo>()

@@ -1,9 +1,11 @@
 package no.nav.amt.deltaker.enkeltplass
 
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.mockk
 import io.mockk.spyk
@@ -28,6 +30,7 @@ import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerStatus
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerliste
 import no.nav.amt.deltaker.utils.data.TestRepository
 import no.nav.amt.internapi.hendelse.HendelseType
+import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
 import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto
@@ -69,6 +72,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
                 vedtakService = vedtakService,
                 distribuerEndringService = distribuerEndringService,
                 navAnsattService = navAnsattService,
+                deltakerEndringRepository = deltakerEndringRepository,
             ),
         )
     }
@@ -108,6 +112,11 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
             deltakerRepository.get(id = deltaker.id)?.status?.type shouldBe DeltakerStatus.Type.DELTAR
             PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe pris
             vedtakRepository.getForDeltaker(deltakerId = deltaker.id) shouldBe null
+            deltakerEndringRepository
+                .getForDeltaker(deltaker.id)
+                .single()
+                .endring
+                .shouldBeInstanceOf<DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak>()
             verify(exactly = 1) {
                 distribuerEndringService.produceHendelse(
                     deltaker = forGodkjenning,
@@ -145,6 +154,12 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
             vedtak.fattet.shouldNotBeNull()
             deltakerRepository.get(id = deltaker.id)?.status?.type shouldBe DeltakerStatus.Type.DELTAR
             PrisinfoRepository.hentPrisinfo(prisinformasjonId = lokalId)?.status shouldBe TotrinnskontrollStatus.GODKJENT
+            val lagretGodkjenning = deltakerEndringRepository
+                .getForDeltaker(deltaker.id)
+                .single()
+                .endring
+                .shouldBeInstanceOf<DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak>()
+            lagretGodkjenning.vedtak shouldBe vedtak
             verify(exactly = 1) {
                 vedtakService.godkjentOkonomiFattVedtak(deltaker = any(), sistEndretAv = behandler, sistEndretAvEnhet = behandlerEnhet)
             }
@@ -164,6 +179,11 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
             deltakerRepository.get(id = deltaker.id) shouldBe forImport
             PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe
                 PrisinformasjonDto.Anskaffelse(pris = 12000, begrunnelse = "Overført fra Arena")
+            deltakerEndringRepository
+                .getForDeltaker(deltaker.id)
+                .single()
+                .endring
+                .shouldBeInstanceOf<DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak>()
             verify(exactly = 1) {
                 distribuerEndringService.produceHendelse(
                     deltaker = forImport,
@@ -213,6 +233,11 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
                 TotrinnskontrollStatus.SENDT
             val arenaPrisDto = PrisinformasjonDto.Anskaffelse(pris = 12000, begrunnelse = "Første pris fra Arena")
             PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe arenaPrisDto
+            deltakerEndringRepository
+                .getForDeltaker(deltaker.id)
+                .single()
+                .endring
+                .shouldBeInstanceOf<DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak>()
             verifiserIngenManuelleSideeffekter(prisendringPublisert = true)
 
             // Trekk tilbake lokal prisendring og kontroller at Arena-prisen fortsatt er gjeldende.
@@ -274,6 +299,7 @@ class EnkeltplassPrisinformasjonServiceIntegrationTest : IntegrationTestWithDbBa
             PrisinfoRepoAdapter.hentPrisinfo(gjennomforingId = gjennomforing.id) shouldBe
                 lokalPris.copy(begrunnelse = "Nyere lokal pris")
 
+            deltakerEndringRepository.getForDeltaker(deltaker.id).shouldBeEmpty()
             verifiserIngenManuelleSideeffekter()
         }
 

@@ -97,7 +97,7 @@ class VedtakService(
         deltaker: Deltaker,
         sistEndretAv: NavAnsatt,
         sistEndretAvEnhet: NavEnhet,
-    ) {
+    ): Vedtak {
         val ikkeFattetVedtak = hentIkkeFattetVedtakOrThrow(deltaker.id)
         val fattetVedtak = ikkeFattetVedtak.copy(
             fattetAvNav = true,
@@ -107,7 +107,7 @@ class VedtakService(
             sistEndretAvEnhet = sistEndretAvEnhet.id,
         )
 
-        vedtakRepository.upsert(fattetVedtak)
+        return vedtakRepository.upsert(fattetVedtak)
     }
 
     /**

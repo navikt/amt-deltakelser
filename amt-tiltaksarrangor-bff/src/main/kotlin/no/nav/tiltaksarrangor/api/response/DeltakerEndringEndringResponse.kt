@@ -192,6 +192,9 @@ sealed interface DeltakerEndringEndringResponse {
             oppstartstype: Oppstartstype,
         ): DeltakerEndringEndringResponse = when (model) {
             is DeltakerEndring.Endring.EndrePrisinfo -> EndrePrisinfo(model)
+            is DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak,
+            is DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak,
+            -> error("Godkjent prisinfo støttes ikke i tiltaksarrangørresponsen")
             is DeltakerEndring.Endring.EndreOpplaringKategorisering -> EndreOpplaringKategorisering(model)
             is DeltakerEndring.Endring.AvsluttDeltakelse -> AvsluttDeltakelse(model, oppstartstype)
             is DeltakerEndring.Endring.EndreAvslutning -> EndreAvslutning(model)

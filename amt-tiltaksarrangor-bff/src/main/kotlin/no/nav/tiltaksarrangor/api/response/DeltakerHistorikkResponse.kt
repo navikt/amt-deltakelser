@@ -46,13 +46,18 @@ sealed interface DeltakerHistorikkResponse {
             oppstartstype: Oppstartstype,
         ): List<DeltakerHistorikkResponse> = models.mapNotNull {
             when (it) {
-                is DeltakerHistorikk.Endring -> DeltakerEndringResponse(
-                    model = it.endring,
-                    ansatte = ansatte,
-                    enheter = enheter,
-                    arrangornavn = arrangornavn,
-                    deltakerlisteOppstartstype = oppstartstype,
-                )
+                is DeltakerHistorikk.Endring -> when (it.endring.endring) {
+                    is DeltakerEndring.Endring.GodkjennPrisinfoHovedvedtak,
+                    is DeltakerEndring.Endring.GodkjennPrisinfoEndringsvedtak,
+                    -> null
+                    else -> DeltakerEndringResponse(
+                        model = it.endring,
+                        ansatte = ansatte,
+                        enheter = enheter,
+                        arrangornavn = arrangornavn,
+                        deltakerlisteOppstartstype = oppstartstype,
+                    )
+                }
                 is DeltakerHistorikk.Vedtak -> VedtakResponse(
                     model = it.vedtak,
                     ansatte = ansatte,
@@ -85,8 +90,6 @@ sealed interface DeltakerHistorikkResponse {
                     ansatte = ansatte,
                     enheter = enheter,
                 )
-                // økonomi godkjent er ikke relevant for tiltaksarrangører
-                is DeltakerHistorikk.EnkeltplassOkonomiGodkjent -> null
             }
         }
     }
