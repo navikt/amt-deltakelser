@@ -7,6 +7,7 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.requestvalidation.RequestValidation
+import io.ktor.server.plugins.requestvalidation.RequestValidationException
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
@@ -99,6 +100,18 @@ fun Application.configureRouting(
             StatusPageLogger.log(HttpStatusCode.BadRequest, call, cause)
             call.respondText(text = "400: Ugyldig request", status = HttpStatusCode.BadRequest)
         }
+        exception<RequestValidationException> { call, cause ->
+            StatusPageLogger.log(
+                statusCode = HttpStatusCode.BadRequest,
+                call = call,
+                cause = cause,
+                errorMessage = cause.reasons.joinToString(),
+            )
+            call.respond(
+                status = HttpStatusCode.BadRequest,
+                message = cause.reasons.joinToString(),
+            )
+        }
         exception<Throwable> { call, cause ->
             StatusPageLogger.log(HttpStatusCode.InternalServerError, call, cause)
             call.respondText(text = "500: ${cause.message}", status = HttpStatusCode.InternalServerError)
@@ -184,10 +197,11 @@ object StatusPageLogger {
         statusCode: HttpStatusCode,
         call: ApplicationCall,
         cause: Throwable,
+        errorMessage: String? = cause.message,
     ) {
         val msg = "${statusCode.value} ${statusCode.description}: " +
             "${call.request.httpMethod.value} ${call.request.path()}\n" +
-            "Error: ${cause.message}"
+            "Error: $errorMessage"
 
         when (statusCode.value) {
             in 100..399 -> log.info(msg)

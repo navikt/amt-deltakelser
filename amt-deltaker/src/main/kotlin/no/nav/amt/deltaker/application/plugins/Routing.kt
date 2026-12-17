@@ -26,7 +26,6 @@ import no.nav.amt.deltaker.api.response.DeltakerResponseBuilder
 import no.nav.amt.deltaker.api.response.TiltakskoordinatorResponseBuilder
 import no.nav.amt.deltaker.api.tiltakskoordinator.registerTiltakskoordinatorApi
 import no.nav.amt.deltaker.auth.TilgangskontrollService
-import no.nav.amt.deltaker.enkeltplass.EnkeltplassGjennomforingService
 import no.nav.amt.deltaker.enkeltplass.EnkeltplassService
 import no.nav.amt.deltaker.enkeltplass.kafka.GjennomforingRequestProducer
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
@@ -91,7 +90,6 @@ fun Application.configureRouting(
     forslagService: ForslagService,
     forslagRepository: ForslagRepository,
     ulestHendelseRepository: UlestHendelseRepository,
-    enkeltplassGjennomforingService: EnkeltplassGjennomforingService,
 ) {
     install(StatusPages) {
         exception<IllegalArgumentException> { call, cause ->
@@ -119,8 +117,16 @@ fun Application.configureRouting(
             call.respondText(text = "500: ${cause.message}", status = HttpStatusCode.InternalServerError)
         }
         exception<RequestValidationException> { call, cause ->
-            StatusPageLogger.log(HttpStatusCode.BadRequest, call, cause)
-            call.respond(HttpStatusCode.BadRequest, cause.reasons.joinToString())
+            StatusPageLogger.log(
+                statusCode = HttpStatusCode.BadRequest,
+                call = call,
+                cause = cause,
+                errorMessage = cause.reasons.joinToString(),
+            )
+            call.respond(
+                status = HttpStatusCode.BadRequest,
+                message = cause.reasons.joinToString(),
+            )
         }
     }
     routing {
@@ -202,10 +208,11 @@ object StatusPageLogger {
         statusCode: HttpStatusCode,
         call: ApplicationCall,
         cause: Throwable,
+        errorMessage: String? = cause.message,
     ) {
         val msg = "${statusCode.value} ${statusCode.description}: " +
             "${call.request.httpMethod.value} ${call.request.path()}\n" +
-            "Error: ${cause.message}"
+            "Error: $errorMessage"
 
         when (statusCode.value) {
             in 100..399 -> log.info(msg)

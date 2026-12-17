@@ -2,6 +2,7 @@ package no.nav.amt.deltaker.api
 
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.ktor.client.request.delete
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -12,12 +13,14 @@ import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.just
 import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.api.response.DeltakerResponseBuilder
 import no.nav.amt.deltaker.application.plugins.OpprettKladdRequestValidator
 import no.nav.amt.deltaker.utils.IntegrationTestBase
 import no.nav.amt.deltaker.utils.data.TestData
 import no.nav.amt.deltaker.veileder.KladdService
 import no.nav.amt.internapi.paamelding.request.OpprettKladdRequest
+import no.nav.amt.lib.testing.utils.withLogCapture
 import no.nav.amt.lib.utils.objectMapper
 import org.junit.jupiter.api.Test
 import java.util.UUID
@@ -36,18 +39,27 @@ class KladdApiTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `post kladd - request med valideringsfeil - returnerer 400 BadRequest`() {
+    fun `post kladd - request med valideringsfeil - returnerer 400 BadRequest`() = runTest {
+        // Arrange
         coEvery {
             opprettKladdRequestValidator.validateRequest(any())
         } returns ValidationResult.Invalid(listOf("~some error~", "~some other error~"))
 
-        withTestApplicationContext<Unit> { client ->
-            val response = client.post("/kladd") {
-                postRequest(opprettKladdRequest)
+        // Act
+        withLogCapture("no.nav.amt.deltaker.application.plugins.StatusPageLogger") { logEvents ->
+            withTestApplicationContext<Unit> { client ->
+                val response = client.post("/kladd") {
+                    postRequest(opprettKladdRequest)
+                }
+
+                // Assert
+                response.status shouldBe HttpStatusCode.BadRequest
+                response.bodyAsText() shouldContain ("~some error~, ~some other error~")
             }
 
-            response.status shouldBe HttpStatusCode.BadRequest
-            response.bodyAsText() shouldContain ("~some error~, ~some other error~")
+            val logMessage = logEvents.single().formattedMessage
+            logMessage shouldContain "~some error~, ~some other error~"
+            logMessage shouldNotContain opprettKladdRequest.toString()
         }
     }
 
