@@ -54,17 +54,17 @@ class DeltakerService(
         afterDeltakerUpsert: (Deltaker) -> Deltaker = { it },
     ): Result<Deltaker> = runCatching {
         Database.transaction {
-            val deltakerToUpsert = beforeDeltakerUpsert(deltaker)
+            val deltakerForUpsert = beforeDeltakerUpsert(deltaker)
 
-            deltakerRepository.upsert(deltakerToUpsert)
-            lagreDeltakerStatus(
-                deltakerId = deltakerToUpsert.id,
-                nyDeltakerStatus = deltakerToUpsert.status,
+            deltakerRepository.upsert(deltakerForUpsert)
+            deltakerStatusLagringService.lagreDeltakerStatus(
+                deltakerId = deltakerForUpsert.id,
+                nyDeltakerStatus = deltakerForUpsert.status,
                 erDeltakerSluttdatoEndret = erDeltakerSluttdatoEndret,
             )
 
             nesteStatus?.let {
-                DeltakerStatusRepository.lagreStatus(deltakerToUpsert.id, it)
+                DeltakerStatusRepository.lagreStatus(deltakerForUpsert.id, it)
             }
 
             afterDeltakerUpsert(getOrThrow(deltaker.id))
@@ -105,7 +105,7 @@ class DeltakerService(
         beforeUpsert(deltaker.copy(sistEndret = LocalDateTime.now()))?.let { deltakerForUpsert ->
             deltakerRepository.upsert(deltakerForUpsert)
 
-            lagreDeltakerStatus(
+            deltakerStatusLagringService.lagreDeltakerStatus(
                 deltakerId = deltakerForUpsert.id,
                 nyDeltakerStatus = deltakerForUpsert.status,
                 erDeltakerSluttdatoEndret = false,
@@ -145,16 +145,6 @@ class DeltakerService(
         )
         log.info("Feilregistrert deltaker med id $deltakerId")
     }
-
-    fun lagreDeltakerStatus(
-        deltakerId: UUID,
-        nyDeltakerStatus: DeltakerStatus,
-        erDeltakerSluttdatoEndret: Boolean,
-    ): DeltakerStatus = deltakerStatusLagringService.lagreDeltakerStatus(
-        deltakerId = deltakerId,
-        nyDeltakerStatus = nyDeltakerStatus,
-        erDeltakerSluttdatoEndret = erDeltakerSluttdatoEndret,
-    )
 
     fun produserDeltakereForPerson(
         personident: String,
