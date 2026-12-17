@@ -1,6 +1,5 @@
 package no.nav.amt.deltaker.kafka.dto
 
-import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import no.nav.amt.deltaker.kafka.payload.DeltakelsesmengderKafkaMapper
@@ -64,7 +63,7 @@ class DeltakelsesmengderKafkaMapperTest {
         }
 
         @Test
-        fun `buildV1 - fallback brukes før like perioder slås sammen`() {
+        fun `buildV1 - manglende prosent bevares og perioder holdes adskilt`() {
             // Arrange
             val startdato = deltaker.startdato.shouldNotBeNull()
             val vedtakMedHundreProsent = lagVedtak(
@@ -88,43 +87,35 @@ class DeltakelsesmengderKafkaMapperTest {
             val mengderUtenFallback = historikk.toDeltakelsesmengder()
 
             // Assert
-            mengder shouldBe listOf(
-                DeltakerV1Dto.DeltakelsesmengdeDto(
-                    deltakelsesprosent = 100F,
-                    dagerPerUke = 3F,
-                    gyldigFra = startdato,
-                    opprettet = startdato.atStartOfDay(),
-                ),
-            )
+            mengder.map { it.deltakelsesprosent } shouldBe listOf(100F, null)
             mengderUtenFallback.map { it.deltakelsesprosent } shouldBe listOf(100F, null)
         }
 
         @Test
-        fun `buildV1 - tom endring publiseres fortsatt med hundre prosent`() {
+        fun `tom endring publiseres ikke på V1-topicene`() {
             // Arrange
-            val gyldigFra = LocalDate.now().plusDays(1)
             val endring = lagDeltakerEndring(
                 deltakerId = deltaker.id,
                 endring = DeltakerEndring.Endring.EndreDeltakelsesmengde(
                     deltakelsesprosent = null,
                     dagerPerUke = null,
-                    gyldigFra = gyldigFra,
+                    gyldigFra = LocalDate.now().plusDays(1),
                     begrunnelse = null,
                 ),
             )
-            historikk.add(DeltakerHistorikk.Endring(endring))
+            val historikkUtenMengde = listOf(DeltakerHistorikk.Endring(endring))
 
             // Act
-            val mengde = DeltakelsesmengderKafkaMapper.buildV1(deltaker, historikk).last()
+            val v1Mengder = DeltakelsesmengderKafkaMapper.buildV1(deltaker, historikkUtenMengde)
+            val eksternV1Mengder = DeltakelsesmengderKafkaMapper.buildEksternV1(deltaker, historikkUtenMengde)
 
             // Assert
-            mengde.deltakelsesprosent shouldBe 100F
-            mengde.dagerPerUke shouldBe null
-            mengde.gyldigFra shouldBe gyldigFra
+            v1Mengder shouldBe emptyList()
+            eksternV1Mengder shouldBe emptyList()
         }
 
         @Test
-        fun `buildV1 - vedtak uten prosent gir fortsatt ingen periode`() {
+        fun `buildV1 - vedtak uten prosent beholder dager per uke`() {
             listOf(3F, null).forEach { dager ->
                 // Arrange
                 val vedtakUtenProsent = lagVedtak(
@@ -139,30 +130,36 @@ class DeltakelsesmengderKafkaMapperTest {
                 val mengderUtenFallback = historikk.toDeltakelsesmengder()
 
                 // Assert
-                mengder shouldBe emptyList()
+                if (dager == null) {
+                    mengder shouldBe emptyList()
+                } else {
+                    mengder.single().deltakelsesprosent shouldBe null
+                    mengder.single().dagerPerUke shouldBe dager
+                }
                 mengderUtenFallback.map { it.dagerPerUke } shouldBe listOfNotNull(dager)
             }
         }
 
         @Test
-        fun `buildV1 - deltaker på tiltak som ikke skal ha deltakelsesmengder - v1 har ikke deltakelsesmengder`(): Unit =
+        fun `buildV1 - mappar deltakelsesprosent for alle tiltakstyper`() {
+            val startdato = deltaker.startdato.shouldNotBeNull()
+            val vedtakMedProsent = lagVedtak(
+                deltakerVedVedtak = deltaker.copy(deltakelsesprosent = 65F, dagerPerUke = 3F),
+                fattet = startdato.atStartOfDay(),
+            )
+            val historikkMedProsent = listOf(DeltakerHistorikk.Vedtak(vedtakMedProsent))
+
             Tiltakskode.entries
-                .filter {
-                    it !in setOf(
-                        Tiltakskode.VARIG_TILRETTELAGT_ARBEID_SKJERMET,
-                        Tiltakskode.ARBEIDSFORBEREDENDE_TRENING,
-                        Tiltakskode.ARBEIDSMARKEDSOPPLAERING,
-                        Tiltakskode.NORSKOPPLAERING_GRUNNLEGGENDE_FERDIGHETER_FOV,
-                        Tiltakskode.STUDIESPESIALISERING,
-                        Tiltakskode.FAG_OG_YRKESOPPLAERING,
-                        Tiltakskode.HOYERE_YRKESFAGLIG_UTDANNING,
-                    )
-                }.forEach {
+                .forEach { tiltakskode ->
                     val deltaker2 = deltaker.copy(
-                        gjennomforing = lagDeltakerliste(tiltakstype = lagTiltakstype(tiltakskode = it)),
+                        gjennomforing = lagDeltakerliste(tiltakstype = lagTiltakstype(tiltakskode = tiltakskode)),
                     )
-                    DeltakelsesmengderKafkaMapper.buildV1(deltaker2, historikk) shouldBe emptyList()
+                    DeltakelsesmengderKafkaMapper
+                        .buildV1(deltaker2, historikkMedProsent)
+                        .single()
+                        .deltakelsesprosent shouldBe 65F
                 }
+        }
 
         @Test
         fun `buildV1 - deltakelsesmengde gyldig fra skal ikke være før startdato`() {
@@ -244,20 +241,61 @@ class DeltakelsesmengderKafkaMapperTest {
 
             // Assert
             mengder.map { it.deltakelsesprosent } shouldBe listOf(50F, null)
+            mengder shouldBe DeltakelsesmengderKafkaMapper.buildV1(deltaker, historikk).map {
+                DeltakerEksternV1Dto.DeltakelsesmengdeDto(
+                    deltakelsesprosent = it.deltakelsesprosent,
+                    dagerPerUke = it.dagerPerUke,
+                    gyldigFraDato = it.gyldigFra,
+                    opprettetTidspunkt = it.opprettet,
+                )
+            }
         }
 
         @Test
-        fun `buildEksternV1 - alle tiltakstyper - har deltakelsesmengder`() {
-            Tiltakskode.entries.forEach {
+        fun `buildEksternV1 - vedtak uten prosent beholder dager per uke`() {
+            // Arrange
+            val startdato = deltaker.startdato.shouldNotBeNull()
+            val vedtakUtenProsent = lagVedtak(
+                deltakerVedVedtak = deltaker.copy(deltakelsesprosent = null, dagerPerUke = 3F),
+                fattet = startdato.atStartOfDay(),
+            )
+
+            // Act
+            val mengde = DeltakelsesmengderKafkaMapper
+                .buildEksternV1(deltaker, listOf(DeltakerHistorikk.Vedtak(vedtakUtenProsent)))
+                .single()
+            val v1Mengde = DeltakelsesmengderKafkaMapper
+                .buildV1(deltaker, listOf(DeltakerHistorikk.Vedtak(vedtakUtenProsent)))
+                .single()
+
+            // Assert
+            mengde.deltakelsesprosent shouldBe null
+            mengde.dagerPerUke shouldBe 3F
+            mengde.deltakelsesprosent shouldBe v1Mengde.deltakelsesprosent
+            mengde.dagerPerUke shouldBe v1Mengde.dagerPerUke
+        }
+
+        @Test
+        fun `buildEksternV1 - mapper deltakelsesprosent for alle tiltakstyper`() {
+            val startdato = deltaker.startdato.shouldNotBeNull()
+            val vedtakMedProsent = lagVedtak(
+                deltakerVedVedtak = deltaker.copy(deltakelsesprosent = 65F, dagerPerUke = 3F),
+                fattet = startdato.atStartOfDay(),
+            )
+            val historikkMedProsent = listOf(DeltakerHistorikk.Vedtak(vedtakMedProsent))
+
+            Tiltakskode.entries.forEach { tiltakskode ->
                 val deltaker2 = deltaker.copy(
-                    gjennomforing = lagDeltakerliste(tiltakstype = lagTiltakstype(tiltakskode = it)),
+                    gjennomforing = lagDeltakerliste(tiltakstype = lagTiltakstype(tiltakskode = tiltakskode)),
                 )
 
                 // Act
-                val mengder = DeltakelsesmengderKafkaMapper.buildEksternV1(deltaker2, historikk)
+                val mengde = DeltakelsesmengderKafkaMapper
+                    .buildEksternV1(deltaker2, historikkMedProsent)
+                    .single()
 
                 // Assert
-                mengder.shouldNotBeEmpty()
+                mengde.deltakelsesprosent shouldBe 65F
             }
         }
 

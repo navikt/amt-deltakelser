@@ -496,7 +496,7 @@ class DeltakelsesmengderTest {
     }
 
     @Test
-    fun `legacy-konvertering slår sammen perioder etter fallback`() {
+    fun `Kafka-konvertering bevarer manglende prosent`() {
         // Arrange
         val vedtak = TestData.lagVedtak(
             deltakelsesprosent = 100F,
@@ -512,16 +512,45 @@ class DeltakelsesmengderTest {
         val historikk = TestData.lagDeltakerHistorikk(vedtak = listOf(vedtak), endringer = listOf(endring))
 
         // Act
-        val mengderMedFallback = historikk.toDeltakelsesmengderMedFallback()
+        val kafkaMengder = historikk.toDeltakelsesmengderForDeltakerV1OgEksternV1()
+        val tiltaksarrangorMengder = historikk.toDeltakelsesmengderForTiltaksarrangor()
         val mengder = historikk.toDeltakelsesmengder()
 
         // Assert
-        mengderMedFallback.toList() shouldBe listOf(vedtak.toDeltakelsesmengde())
+        kafkaMengder.map { it.deltakelsesprosent } shouldBe listOf(100F, null)
+        tiltaksarrangorMengder.toList() shouldBe listOf(vedtak.toDeltakelsesmengde())
         mengder.map { it.deltakelsesprosent } shouldBe listOf(100F, null)
     }
 
     @Test
-    fun `legacy-konvertering utelater fortsatt vedtak og import uten prosent`() {
+    fun `deltaker-v1-konvertering bevarer dager fra vedtak og import uten prosent`() {
+        // Arrange
+        val vedtak = TestData.lagVedtak(deltakelsesprosent = null, dagerPerUke = 3F)
+        val import = TestData.lagImportertFraArena(deltakelsesprosent = null, dagerPerUke = 4F)
+
+        // Act
+        val vedtakMengde = TestData
+            .lagDeltakerHistorikk(vedtak = listOf(vedtak))
+            .toDeltakelsesmengderForDeltakerV1OgEksternV1()
+            .single()
+        val importMengde = TestData
+            .lagDeltakerHistorikk(importertFraArena = listOf(import))
+            .toDeltakelsesmengderForDeltakerV1OgEksternV1()
+            .single()
+
+        // Assert
+        assertSoftly(vedtakMengde) {
+            deltakelsesprosent shouldBe null
+            dagerPerUke shouldBe 3F
+        }
+        assertSoftly(importMengde) {
+            deltakelsesprosent shouldBe null
+            dagerPerUke shouldBe 4F
+        }
+    }
+
+    @Test
+    fun `tiltaksarrangor-konvertering utelater vedtak og import uten prosent`() {
         listOf(3F, null).forEach { dager ->
             // Arrange
             val historikk = TestData.lagDeltakerHistorikk(
@@ -530,7 +559,7 @@ class DeltakelsesmengderTest {
             )
 
             // Act
-            val mengder = historikk.toDeltakelsesmengderMedFallback()
+            val mengder = historikk.toDeltakelsesmengderForTiltaksarrangor()
 
             // Assert
             mengder.isEmpty() shouldBe true
@@ -538,7 +567,7 @@ class DeltakelsesmengderTest {
     }
 
     @Test
-    fun `legacy-konvertering bruker fortsatt hundre prosent for endringer uten mengde`() {
+    fun `tiltaksarrangor-konvertering bruker 100 prosent for endringer uten mengde`() {
         // Arrange
         val gyldigFra = LocalDate.now().plusMonths(1)
         val endring = TestData.lagEndreDeltakelsesmengde(
@@ -550,14 +579,16 @@ class DeltakelsesmengderTest {
         val historikk = TestData.lagDeltakerHistorikk(endringer = listOf(endring))
 
         // Act
-        val mengder = historikk.toDeltakelsesmengderMedFallback()
+        val tiltaksarrangorMengder = historikk.toDeltakelsesmengderForTiltaksarrangor()
+        val kafkaMengder = historikk.toDeltakelsesmengderForDeltakerV1OgEksternV1()
 
         // Assert
-        assertSoftly(mengder.single()) {
+        assertSoftly(tiltaksarrangorMengder.single()) {
             deltakelsesprosent shouldBe 100F
             dagerPerUke shouldBe null
             this.gyldigFra shouldBe gyldigFra
         }
+        kafkaMengder shouldBe emptyList()
     }
 
     @Test

@@ -13,7 +13,6 @@ data class Deltakelsesmengde(
     val opprettet: LocalDateTime,
 ) {
     companion object {
-        const val EMPTY_DELTAKELSESPROSENT = -1F
         const val FALLBACK_DELTAKELSESPROSENT = 100F
     }
 }

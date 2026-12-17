@@ -205,11 +205,9 @@ class Deltakelsesmengder(
     override fun lastIndexOf(element: Deltakelsesmengde) = deltakelsesmengder.lastIndexOf(element)
 }
 
-// Filtrerer ut deltakelsesmengder og returnerer et Deltakelsesmengder-objekt
-fun List<DeltakerHistorikk>.toDeltakelsesmengder(isForDeltakerExternalTopic: Boolean = false): Deltakelsesmengder =
-    toDeltakelsesmengder { historikk ->
-        if (isForDeltakerExternalTopic) historikk.toDeltakelsesmengdeEkstern() else historikk.toDeltakelsesmengde()
-    }
+// Konverterer relevante historikkhendelser til deltakelsesmengder og normaliserer periodene
+fun List<DeltakerHistorikk>.toDeltakelsesmengder(): Deltakelsesmengder =
+    toDeltakelsesmengder { historikk -> historikk.toDeltakelsesmengde() }
 
 internal fun List<DeltakerHistorikk>.toDeltakelsesmengder(
     mapDeltakelsesmengde: (DeltakerHistorikk) -> Deltakelsesmengde?,
