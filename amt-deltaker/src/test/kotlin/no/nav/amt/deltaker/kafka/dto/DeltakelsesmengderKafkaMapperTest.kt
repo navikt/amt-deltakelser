@@ -93,7 +93,7 @@ class DeltakelsesmengderKafkaMapperTest {
         }
 
         @Test
-        fun `tom endring publiseres ikke på V1-topicene`() {
+        fun `tom endring gir ingen deltakelsesmengder på deltaker-v1 og deltaker-ekstern-v1`() {
             // Arrange
             val endring = lagDeltakerEndring(
                 deltakerId = deltaker.id,
