@@ -11,7 +11,6 @@ import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.auth.principal
 import no.nav.amt.deltaker.bff.Environment
-import no.nav.amt.lib.ktor.auth.erMaskinTilMaskin
 import no.nav.amt.lib.ktor.auth.exceptions.AuthenticationException
 import java.net.URI
 import java.util.UUID
@@ -24,7 +23,6 @@ enum class AuthLevel {
     INNBYGGER,
     VEILEDER,
     TILTAKSKOORDINATOR,
-    SYSTEM,
 }
 
 fun Application.configureAuthentication(environment: Environment) {
@@ -74,6 +72,7 @@ fun Application.configureAuthentication(environment: Environment) {
                 JWTPrincipal(credentials.payload)
             }
         }
+
         jwt(AuthLevel.TILTAKSKOORDINATOR.name) {
             verifier(azureJwkProvider, environment.azureJwtIssuer) {
                 withAudience(environment.azureClientId)
@@ -91,26 +90,6 @@ fun Application.configureAuthentication(environment: Environment) {
                     return@validate null
                 }
 
-                JWTPrincipal(credentials.payload)
-            }
-        }
-
-        jwt(AuthLevel.SYSTEM.name) {
-            verifier(azureJwkProvider, environment.azureJwtIssuer) {
-                withAudience(environment.azureClientId)
-            }
-
-            validate { credentials ->
-                if (!credentials.erMaskinTilMaskin()) {
-                    application.log.warn("Token med sluttbrukerkontekst har ikke tilgang til api med systemkontekst")
-                    return@validate null
-                }
-                val appid: String = credentials.payload.getClaim("azp").asString()
-                val app = environment.preAuthorizedApp.firstOrNull { it.clientId == appid }
-                if (app?.appName !in emptyList<String>()) {
-                    application.log.warn("App-id $appid med navn ${app?.appName} har ikke tilgang til api med systemkontekst")
-                    return@validate null
-                }
                 JWTPrincipal(credentials.payload)
             }
         }
