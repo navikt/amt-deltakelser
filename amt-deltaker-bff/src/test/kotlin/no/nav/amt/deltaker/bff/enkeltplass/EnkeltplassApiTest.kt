@@ -1,6 +1,8 @@
 package no.nav.amt.deltaker.bff.enkeltplass
 
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
@@ -33,6 +35,7 @@ import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringType
 import no.nav.amt.lib.models.deltaker.OpplaringKategoriseringValg
 import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Anskaffelse
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
+import no.nav.amt.lib.testing.utils.withLogCapture
 import no.nav.amt.lib.utils.objectMapper
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -320,16 +323,24 @@ class EnkeltplassApiTest : IntegrationTestBase() {
         }
 
         @Test
-        fun `skal returnere BadRequest hvis request er ugyldig`() {
-            // Act
-            val response = withTestApplicationContext { client ->
-                client.post(utkastUrlInTest) {
-                    createPostRequest(enkeltplassPameldingRequest.copy(arrangorUnderenhet = "abc"))
-                }
-            }
+        fun `skal returnere BadRequest hvis request er ugyldig`() = runTest {
+            // Arrange
+            val request = enkeltplassPameldingRequest.copy(arrangorUnderenhet = "abc")
 
-            // Assert
-            response.status shouldBe HttpStatusCode.BadRequest
+            // Act
+            withLogCapture("no.nav.amt.deltaker.bff.application.plugins.StatusPageLogger") { logEvents ->
+                val response = withTestApplicationContext { client ->
+                    client.post(utkastUrlInTest) {
+                        createPostRequest(request)
+                    }
+                }
+
+                // Assert
+                response.status shouldBe HttpStatusCode.BadRequest
+                val logMessage = logEvents.single().formattedMessage
+                logMessage shouldContain "Organisasjonsnummeret må inneholde 9 siffer"
+                logMessage shouldNotContain request.toString()
+            }
         }
 
         @Test

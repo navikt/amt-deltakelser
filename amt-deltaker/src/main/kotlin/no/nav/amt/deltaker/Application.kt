@@ -593,7 +593,6 @@ fun Application.module() {
         forslagService = forslagService,
         forslagRepository = forslagRepository,
         ulestHendelseRepository = ulestHendelseRepository,
-        enkeltplassGjennomforingService = enkeltplassGjennomforingService,
     )
     configureMonitoring()
 

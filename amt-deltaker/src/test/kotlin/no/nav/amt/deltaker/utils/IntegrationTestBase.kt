@@ -535,7 +535,6 @@ abstract class IntegrationTestBase {
                     forslagService = forslagService,
                     forslagRepository = forslagRepository,
                     ulestHendelseRepository = ulestHendelseRepository,
-                    enkeltplassGjennomforingService = enkeltplassGjennomforingService,
                 )
                 setUpTestRoute()
 
