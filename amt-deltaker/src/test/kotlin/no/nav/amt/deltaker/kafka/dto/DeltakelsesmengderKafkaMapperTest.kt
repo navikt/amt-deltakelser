@@ -39,6 +39,7 @@ class DeltakelsesmengderKafkaMapperTest {
             tiltakstype = lagTiltakstype(tiltakskode = Tiltakskode.ARBEIDSFORBEREDENDE_TRENING),
         ),
         navBruker = lagNavBruker(navVeilederId = veileder.id, navEnhetId = navEnhet.id),
+        deltakelsesprosent = null,
     )
     var vedtak: Vedtak = lagVedtak(
         deltakerVedVedtak = deltaker,
@@ -54,7 +55,7 @@ class DeltakelsesmengderKafkaMapperTest {
         fun `buildV1 - deltaker med deltakelsesmengder - v1 har deltakelsesmengder`() {
             DeltakelsesmengderKafkaMapper.buildV1(deltaker, historikk) shouldBe historikk.toDeltakelsesmengder().map {
                 DeltakerV1Dto.DeltakelsesmengdeDto(
-                    it.deltakelsesprosent.shouldNotBeNull(),
+                    it.deltakelsesprosent,
                     it.dagerPerUke,
                     it.gyldigFra,
                     it.opprettet,
@@ -66,8 +67,8 @@ class DeltakelsesmengderKafkaMapperTest {
         fun `buildV1 - manglende prosent bevares og perioder holdes adskilt`() {
             // Arrange
             val startdato = deltaker.startdato.shouldNotBeNull()
-            val vedtakMedHundreProsent = lagVedtak(
-                deltakerVedVedtak = deltaker.copy(deltakelsesprosent = 100F, dagerPerUke = 3F),
+            val vedtakMedProsent = lagVedtak(
+                deltakerVedVedtak = deltaker.copy(deltakelsesprosent = 80F, dagerPerUke = 3F),
                 fattet = startdato.atStartOfDay(),
             )
             val endring = lagDeltakerEndring(
@@ -80,15 +81,15 @@ class DeltakelsesmengderKafkaMapperTest {
                 ),
             )
             historikk.clear()
-            historikk.addAll(listOf(DeltakerHistorikk.Vedtak(vedtakMedHundreProsent), DeltakerHistorikk.Endring(endring)))
+            historikk.addAll(listOf(DeltakerHistorikk.Vedtak(vedtakMedProsent), DeltakerHistorikk.Endring(endring)))
 
             // Act
             val mengder = DeltakelsesmengderKafkaMapper.buildV1(deltaker, historikk)
             val mengderUtenFallback = historikk.toDeltakelsesmengder()
 
             // Assert
-            mengder.map { it.deltakelsesprosent } shouldBe listOf(100F, null)
-            mengderUtenFallback.map { it.deltakelsesprosent } shouldBe listOf(100F, null)
+            mengder.map { it.deltakelsesprosent } shouldBe listOf(80F, null)
+            mengderUtenFallback.map { it.deltakelsesprosent } shouldBe listOf(80F, null)
         }
 
         @Test
@@ -141,23 +142,30 @@ class DeltakelsesmengderKafkaMapperTest {
         }
 
         @Test
-        fun `buildV1 - mappar deltakelsesprosent for alle tiltakstyper`() {
+        fun `buildV1 - mapper deltakelsesmengder kun for aktuelle tiltakstyper`() {
             val startdato = deltaker.startdato.shouldNotBeNull()
             val vedtakMedProsent = lagVedtak(
                 deltakerVedVedtak = deltaker.copy(deltakelsesprosent = 65F, dagerPerUke = 3F),
                 fattet = startdato.atStartOfDay(),
             )
             val historikkMedProsent = listOf(DeltakerHistorikk.Vedtak(vedtakMedProsent))
+            val tiltakskoderMedDeltakelsesmengder = setOf(
+                Tiltakskode.ARBEIDSFORBEREDENDE_TRENING,
+                Tiltakskode.VARIG_TILRETTELAGT_ARBEID_SKJERMET,
+            )
 
             Tiltakskode.entries
                 .forEach { tiltakskode ->
                     val deltaker2 = deltaker.copy(
                         gjennomforing = lagDeltakerliste(tiltakstype = lagTiltakstype(tiltakskode = tiltakskode)),
                     )
-                    DeltakelsesmengderKafkaMapper
-                        .buildV1(deltaker2, historikkMedProsent)
-                        .single()
-                        .deltakelsesprosent shouldBe 65F
+                    val mengder = DeltakelsesmengderKafkaMapper.buildV1(deltaker2, historikkMedProsent)
+
+                    if (tiltakskode in tiltakskoderMedDeltakelsesmengder) {
+                        mengder.single().deltakelsesprosent shouldBe 65F
+                    } else {
+                        mengder shouldBe emptyList()
+                    }
                 }
         }
 

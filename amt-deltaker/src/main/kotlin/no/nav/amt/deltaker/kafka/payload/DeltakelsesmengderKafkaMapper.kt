@@ -10,10 +10,14 @@ internal object DeltakelsesmengderKafkaMapper {
     fun buildV1(
         deltaker: Deltaker,
         historikk: List<DeltakerHistorikk>,
-    ): List<DeltakerV1Dto.DeltakelsesmengdeDto> = getDeltakelsesmengder(
-        deltaker = deltaker,
-        historikk = historikk,
-    ).toDeltakelsesmengdeV1Dto()
+    ): List<DeltakerV1Dto.DeltakelsesmengdeDto> = if (deltaker.gjennomforing.tiltakstype.harDeltakelsesmengde) {
+        getDeltakelsesmengder(
+            deltaker = deltaker,
+            historikk = historikk,
+        ).toDeltakelsesmengdeV1Dto()
+    } else {
+        emptyList()
+    }
 
     fun buildEksternV1(
         deltaker: Deltaker,

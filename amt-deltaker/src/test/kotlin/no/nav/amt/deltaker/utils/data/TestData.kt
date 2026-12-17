@@ -182,7 +182,7 @@ object TestData {
         startdato: LocalDate? = LocalDate.now().minusMonths(3),
         sluttdato: LocalDate? = LocalDate.now().minusDays(1),
         dagerPerUke: Float? = 5F,
-        deltakelsesprosent: Float? = 100F,
+        deltakelsesprosent: Float? = null,
         bakgrunnsinformasjon: String? = "Søkes inn fordi...",
         innhold: Deltakelsesinnhold? = Deltakelsesinnhold("ledetekst", emptyList()),
         status: DeltakerStatus = lagDeltakerStatus(statusType = DeltakerStatus.Type.HAR_SLUTTET),
