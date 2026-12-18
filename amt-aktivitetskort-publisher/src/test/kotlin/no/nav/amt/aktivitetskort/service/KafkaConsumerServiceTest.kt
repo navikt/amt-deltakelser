@@ -417,6 +417,32 @@ class KafkaConsumerServiceTest(
         }
     }
 
+    @Test
+    fun `listen - deltaker på blokkeringslisten ignoreres og kvitteres`() {
+        // Arrange
+        val deltakerId = UUID.fromString("3b8fba51-7a40-4ffa-afc0-8efb70979cdc")
+        val deltaker = ctx.deltaker.copy(id = deltakerId)
+        val consumer = KafkaConsumer(kafkaConsumerService, mockk(), objectMapper)
+        val ack = mockk<Acknowledgment>(relaxUnitFun = true)
+        val record = ConsumerRecord(
+            DELTAKER_TOPIC,
+            0,
+            offset,
+            deltakerId.toString(),
+            objectMapper.writeValueAsString(deltaker.toDto()),
+        )
+
+        // Act
+        consumer.listen(record, ack)
+
+        // Assert
+        verify(exactly = 1) { ack.acknowledge() }
+        verify(exactly = 0) { amtDeltakerClient.getDeltaker(any()) }
+        verify(exactly = 0) { deltakerRepository.upsert(any(), any(), any()) }
+        verify(exactly = 0) { aktivitetskortService.forberedMelding(any()) }
+        verify(exactly = 0) { transactionTemplate.executeWithoutResult(any()) }
+    }
+
     @Nested
     inner class GjennomforingHendelse {
         @Test
