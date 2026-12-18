@@ -44,9 +44,14 @@ class VeilarboppfolgingClient(
         return response.body()
     }
 
-    suspend fun erUnderManuellOppfolging(personident: String): Boolean {
-        manuellOppfolgingCache.getIfPresent(personident)?.let {
-            return it
+    suspend fun erUnderManuellOppfolging(
+        personident: String,
+        fresh: Boolean = false,
+    ): Boolean {
+        if (!fresh) {
+            manuellOppfolgingCache.getIfPresent(personident)?.let {
+                return it
+            }
         }
         val token = azureAdTokenClient.getMachineToMachineToken(scope)
         val response = httpClient.post("$url/veilarboppfolging/api/v3/hent-manuell") {

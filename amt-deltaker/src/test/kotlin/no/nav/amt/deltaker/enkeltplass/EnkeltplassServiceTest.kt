@@ -14,6 +14,7 @@ import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import kotliquery.Session
+import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
 import no.nav.amt.deltaker.model.Deltaker
 import no.nav.amt.deltaker.navansatt.NavAnsattService
@@ -59,6 +60,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
     override val navAnsattService = mockk<NavAnsattService>()
     override val deltakerProducerService = mockk<DeltakerProducerService>()
     override val distribuerEndringService = mockk<DistribuerEndringService>(relaxed = true)
+    override val digitalBrukerService = mockk<DigitalBrukerService>()
 
     @BeforeEach
     fun setup() {
@@ -67,6 +69,7 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
         setupNavEnhetOgAnsattMocks()
         setupOpplaringKategoriseringClientMocks()
         stubDefaultDeltakere()
+        coEvery { digitalBrukerService.hentFerskErDigital(any()) } returns true
         every {
             deltakerProducerService.produce(
                 deltaker = any(),
@@ -413,6 +416,28 @@ class EnkeltplassServiceTest : IntegrationTestBase() {
                     decoratedRequest = decoratedRequest,
                 )
             }
+        }
+
+        @Test
+        fun `skal ikke dele utkast når fersk digitalstatus er false`() = runTest {
+            // Arrange
+            val deltaker = kladdDeltakerInTest
+            coEvery {
+                digitalBrukerService.hentFerskErDigital(deltaker.navBruker.personident)
+            } returns false
+
+            // Act
+            val exception = shouldThrow<IllegalArgumentException> {
+                enkeltplassService.delUtkastMedInnbygger(
+                    deltakerId = deltaker.id,
+                    decoratedRequest = decoratedRequest,
+                )
+            }
+
+            // Assert
+            exception.message shouldBe "Kan ikke dele utkast med en bruker som ikke er digital"
+            verify(exactly = 0) { deltakerRepository.updateEnkeltplass(any()) }
+            verify(exactly = 0) { gjennomforingRepository.update(any()) }
         }
     }
 

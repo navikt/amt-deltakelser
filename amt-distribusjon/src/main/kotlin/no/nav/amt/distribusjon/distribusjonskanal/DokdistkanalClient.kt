@@ -34,9 +34,12 @@ class DokdistkanalClient(
     suspend fun bestemDistribusjonskanal(
         personident: String,
         deltakerId: UUID? = null,
+        fresh: Boolean = false,
     ): Distribusjonskanal {
-        distribusjonskanalCache.getIfPresent(personident)?.let {
-            return it
+        if (!fresh) {
+            distribusjonskanalCache.getIfPresent(personident)?.let {
+                return it
+            }
         }
         val token = azureAdTokenClient.getMachineToMachineToken(scope)
         val response = httpClient.post("$url/rest/bestemDistribusjonskanal") {

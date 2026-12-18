@@ -438,6 +438,10 @@ fun Application.module() {
         gjennomforingRepository = gjennomforingRepository,
     )
 
+    val digitalBrukerService = DigitalBrukerService(
+        amtDistribusjonClient = amtDistribusjonClient,
+    )
+
     val enkeltplassService = EnkeltplassService(
         deltakerRepository = deltakerRepository,
         deltakerService = deltakerService,
@@ -453,6 +457,7 @@ fun Application.module() {
         innsokService = innsokService,
         distribuerEndringService = distribuerEndringService,
         gjennomforingRequestProducerService = gjennomforingRequestProducerService,
+        digitalBrukerService = digitalBrukerService,
     )
 
     val enkeltplassGodkjenningService = EnkeltplassGodkjenningService(
@@ -494,10 +499,6 @@ fun Application.module() {
         navEnhetService = navEnhetService,
         deltakerLaaseService = deltakerLaaseService,
         tiltakskoordinatorEndringService = tiltakskoordinatorEndringService,
-    )
-
-    val digitalBrukerService = DigitalBrukerService(
-        amtDistribusjonClient = amtDistribusjonClient,
     )
 
     val deltakerResponseBuilder = DeltakerResponseBuilder(
