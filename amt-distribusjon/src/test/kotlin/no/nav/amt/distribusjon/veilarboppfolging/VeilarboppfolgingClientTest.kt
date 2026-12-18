@@ -90,6 +90,26 @@ class VeilarboppfolgingClientTest {
         }
 
         @Test
+        fun `skal hente fersk status selv om cache inneholder verdi`() = runTest {
+            val countingCache = CountingCache<String, Boolean>().apply {
+                put("~personident~", true)
+            }
+            val sut = createVeilarboppfolgingClient(
+                expectedUrl = ER_UNDER_MANUELL_OPPFOLGING_URL,
+                responseBody = ManuellV2Response(false),
+                cache = countingCache,
+            )
+
+            val resultat = sut.erUnderManuellOppfolging(
+                personident = "~personident~",
+                fresh = true,
+            )
+
+            resultat shouldBe false
+            countingCache.putCount shouldBe 2
+        }
+
+        @Test
         fun `skal kaste feil når erUnderManuellOppfolging returnerer feilkode`() = runTest {
             val sut = createVeilarboppfolgingClient(
                 expectedUrl = ER_UNDER_MANUELL_OPPFOLGING_URL,

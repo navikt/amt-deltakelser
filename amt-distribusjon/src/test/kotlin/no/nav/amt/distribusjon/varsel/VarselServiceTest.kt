@@ -30,10 +30,19 @@ import java.util.UUID
 class VarselServiceTest : IntegrationTestBase() {
     private fun setupMocks(hendelse: Hendelse) {
         coEvery {
-            dokdistkanalClient.bestemDistribusjonskanal(hendelse.deltaker.personident, hendelse.deltaker.id)
+            dokdistkanalClient.bestemDistribusjonskanal(
+                personident = hendelse.deltaker.personident,
+                deltakerId = hendelse.deltaker.id,
+                fresh = false,
+            )
         } returns Distribusjonskanal.DITT_NAV
 
-        coEvery { veilarboppfolgingClient.erUnderManuellOppfolging(hendelse.deltaker.personident) } returns false
+        coEvery {
+            veilarboppfolgingClient.erUnderManuellOppfolging(
+                personident = hendelse.deltaker.personident,
+                fresh = false,
+            )
+        } returns false
     }
 
     @Nested

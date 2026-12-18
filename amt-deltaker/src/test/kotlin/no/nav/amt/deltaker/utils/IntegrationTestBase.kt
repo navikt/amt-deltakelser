@@ -392,6 +392,7 @@ abstract class IntegrationTestBase {
             innsokService = innsokService,
             distribuerEndringService = distribuerEndringService,
             gjennomforingRequestProducerService = gjennomforingRequestProducerService,
+            digitalBrukerService = digitalBrukerService,
         )
     }
 

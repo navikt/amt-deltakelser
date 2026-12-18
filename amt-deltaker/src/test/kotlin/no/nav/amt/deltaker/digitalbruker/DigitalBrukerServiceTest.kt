@@ -172,4 +172,25 @@ class DigitalBrukerServiceTest {
             DigitalBrukerCacheRepository.upsertBatch(listOf(personident to false))
         }
     }
+
+    @Test
+    fun `hentFerskErDigital - cachet true - henter fersk verdi og oppdaterer cache`() = runTest {
+        // Arrange
+        val personident = "11111111111"
+        every { DigitalBrukerCacheRepository.hentForPersonidenter(setOf(personident)) } returns mapOf(
+            personident to true,
+        )
+        coEvery { amtDistribusjonClient.digitalBruker(personident) } returns false
+
+        // Act
+        val resultat = service.hentFerskErDigital(personident)
+
+        // Assert
+        resultat shouldBe false
+        verify(exactly = 0) { DigitalBrukerCacheRepository.hentForPersonidenter(any()) }
+        coVerify(exactly = 1) { amtDistribusjonClient.digitalBruker(personident) }
+        verify(exactly = 1) {
+            DigitalBrukerCacheRepository.upsertBatch(listOf(personident to false))
+        }
+    }
 }

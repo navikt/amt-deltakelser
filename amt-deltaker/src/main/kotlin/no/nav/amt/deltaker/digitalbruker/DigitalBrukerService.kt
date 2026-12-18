@@ -67,10 +67,15 @@ class DigitalBrukerService(
         val cached = DigitalBrukerCacheRepository.hentForPersonidenter(setOf(personident))[personident]
         if (cached == true) return true
 
-        return amtDistribusjonClient
-            .digitalBruker(personident)
-            .also { DigitalBrukerCacheRepository.upsertBatch(listOf(personident to it)) }
+        return hentFerskErDigital(personident)
     }
+
+    /**
+     * Henter status uten å bruke DB-cachen. Brukes før deling av utkast, der statusen må være fersk.
+     */
+    suspend fun hentFerskErDigital(personident: String): Boolean = amtDistribusjonClient
+        .digitalBruker(personident)
+        .also { DigitalBrukerCacheRepository.upsertBatch(listOf(personident to it)) }
 
     companion object {
         /**

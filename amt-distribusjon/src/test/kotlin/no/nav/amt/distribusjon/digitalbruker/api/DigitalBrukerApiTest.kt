@@ -27,8 +27,18 @@ class DigitalBrukerApiTest : IntegrationTestBase() {
 
     @BeforeEach
     fun setupMocks() {
-        coEvery { dokdistkanalClient.bestemDistribusjonskanal(personident) } returns Distribusjonskanal.SDP
-        coEvery { veilarboppfolgingClient.erUnderManuellOppfolging(personident) } returns false
+        coEvery {
+            dokdistkanalClient.bestemDistribusjonskanal(
+                personident = personident,
+                fresh = true,
+            )
+        } returns Distribusjonskanal.SDP
+        coEvery {
+            veilarboppfolgingClient.erUnderManuellOppfolging(
+                personident = personident,
+                fresh = true,
+            )
+        } returns false
     }
 
     @Test
@@ -53,7 +63,12 @@ class DigitalBrukerApiTest : IntegrationTestBase() {
     @DisplayName("POST /digital - ikke manuell oppfølging, print - bruker er ikke digital")
     fun `post digital - ikke manuell oppfølging, print - bruker er ikke digital`() {
         withTestApplicationContext { client ->
-            coEvery { dokdistkanalClient.bestemDistribusjonskanal(personident) } returns Distribusjonskanal.PRINT
+            coEvery {
+                dokdistkanalClient.bestemDistribusjonskanal(
+                    personident = personident,
+                    fresh = true,
+                )
+            } returns Distribusjonskanal.PRINT
 
             client.post("/digital") { postRequest(DigitalBrukerRequest(personident)) }.apply {
                 status shouldBe HttpStatusCode.OK
@@ -65,7 +80,12 @@ class DigitalBrukerApiTest : IntegrationTestBase() {
     @Test
     @DisplayName("POST /digital - manuell oppfølging, SDP - bruker er ikke digital")
     fun `post digital - manuell oppfølging, SDP - bruker er ikke digital`() {
-        coEvery { veilarboppfolgingClient.erUnderManuellOppfolging(personident) } returns true
+        coEvery {
+            veilarboppfolgingClient.erUnderManuellOppfolging(
+                personident = personident,
+                fresh = true,
+            )
+        } returns true
 
         withTestApplicationContext { client ->
             client.post("/digital") { postRequest(DigitalBrukerRequest(personident)) }.apply {
@@ -78,8 +98,12 @@ class DigitalBrukerApiTest : IntegrationTestBase() {
     @Test
     fun `post digital - veilarboppfolging feiler - returnerer 500`() {
         withTestApplicationContext { client ->
-            coEvery { veilarboppfolgingClient.erUnderManuellOppfolging(personident) } throws
-                IllegalStateException("Feil ved henting av manuell oppfølging")
+            coEvery {
+                veilarboppfolgingClient.erUnderManuellOppfolging(
+                    personident = personident,
+                    fresh = true,
+                )
+            } throws IllegalStateException("Feil ved henting av manuell oppfølging")
 
             client.post("/digital") { postRequest(DigitalBrukerRequest(personident)) }.apply {
                 status shouldBe HttpStatusCode.InternalServerError
@@ -90,8 +114,12 @@ class DigitalBrukerApiTest : IntegrationTestBase() {
     @Test
     fun `post digital - dokdistkanal feiler - returnerer 500`() {
         withTestApplicationContext { client ->
-            coEvery { dokdistkanalClient.bestemDistribusjonskanal(personident) } throws
-                IllegalStateException("Kunne ikke hente distribusjonskanal")
+            coEvery {
+                dokdistkanalClient.bestemDistribusjonskanal(
+                    personident = personident,
+                    fresh = true,
+                )
+            } throws IllegalStateException("Kunne ikke hente distribusjonskanal")
 
             client.post("/digital") { postRequest(DigitalBrukerRequest(personident)) }.apply {
                 status shouldBe HttpStatusCode.InternalServerError

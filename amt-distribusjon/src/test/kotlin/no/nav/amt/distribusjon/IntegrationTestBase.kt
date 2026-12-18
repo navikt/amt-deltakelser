@@ -99,9 +99,18 @@ abstract class IntegrationTestBase {
     fun setup() {
         clearAllMocks()
 
-        coEvery { veilarboppfolgingClient.erUnderManuellOppfolging(any()) } returns false
         coEvery {
-            dokdistkanalClient.bestemDistribusjonskanal(any(), any())
+            veilarboppfolgingClient.erUnderManuellOppfolging(
+                personident = any(),
+                fresh = any(),
+            )
+        } returns false
+        coEvery {
+            dokdistkanalClient.bestemDistribusjonskanal(
+                personident = any(),
+                deltakerId = any(),
+                fresh = any(),
+            )
         } returns Distribusjonskanal.DITT_NAV
 
         every { outboxService.insertRecord(any(), any(), any()) } returns mockk()
