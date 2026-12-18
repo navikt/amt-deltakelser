@@ -294,6 +294,7 @@ class EnkeltplassApiTest : IntegrationTestBase() {
     @Nested
     inner class UtkastTests {
         val utkastUrlInTest = "/enkeltplass/utkast/${deltakerInTest.id}"
+        val delMedInnbyggerUrlInTest = "$utkastUrlInTest/del-med-innbygger"
 
         @Test
         fun `skal returnere Unauthorized når tilgang mangler`() {
@@ -360,6 +361,60 @@ class EnkeltplassApiTest : IntegrationTestBase() {
 
             // Assert
             response.status shouldBe HttpStatusCode.OK
+        }
+
+        @Test
+        fun `skal returnere BadRequest når amt-deltaker avviser deling`() = runTest {
+            // Arrange
+            coEvery {
+                enkeltplassClient.delUtkastMedInnbygger(
+                    deltakerId = deltakerInTest.id,
+                    pameldingDecoratedRequest = any(),
+                )
+            } throws IllegalArgumentException("Kan ikke dele utkast med en bruker som ikke er digital")
+
+            // Act
+            val response = withTestApplicationContext { client ->
+                client.post(delMedInnbyggerUrlInTest) {
+                    createPostRequest(enkeltplassPameldingRequest)
+                }
+            }
+
+            // Assert
+            response.status shouldBe HttpStatusCode.BadRequest
+            coVerify(exactly = 1) {
+                enkeltplassClient.delUtkastMedInnbygger(
+                    deltakerId = deltakerInTest.id,
+                    pameldingDecoratedRequest = any(),
+                )
+            }
+        }
+
+        @Test
+        fun `skal dele utkast når amt-deltaker godkjenner deling`() = runTest {
+            // Arrange
+            coEvery {
+                enkeltplassClient.delUtkastMedInnbygger(
+                    deltakerId = deltakerInTest.id,
+                    pameldingDecoratedRequest = any(),
+                )
+            } returns lagDeltakerResponse()
+
+            // Act
+            val response = withTestApplicationContext { client ->
+                client.post(delMedInnbyggerUrlInTest) {
+                    createPostRequest(enkeltplassPameldingRequest)
+                }
+            }
+
+            // Assert
+            response.status shouldBe HttpStatusCode.OK
+            coVerify(exactly = 1) {
+                enkeltplassClient.delUtkastMedInnbygger(
+                    deltakerId = deltakerInTest.id,
+                    pameldingDecoratedRequest = any(),
+                )
+            }
         }
     }
 

@@ -133,7 +133,9 @@ class PameldingApiTest : IntegrationTestBase() {
     @DisplayName("POST /pamelding utkast - har tilgang - oppretter utkast og returnerer deltaker")
     fun `post utkast - har tilgang - oppretter utkast og returnerer deltaker`() {
         val deltaker = lagDeltakerOld(status = lagDeltakerStatus(DeltakerStatus.Type.KLADD))
-        val amtDeltakerResponse = lagDeltakerResponse(deltaker)
+        val amtDeltakerResponse = lagDeltakerResponse(deltaker).let {
+            it.copy(navBruker = it.navBruker.copy(erDigital = false))
+        }
         every { poaoTilgangCachedClient.evaluatePolicy(any()) } returns ApiResult(null, Decision.Permit)
         coEvery { amtDeltakerClient.getDeltaker(deltaker.id) } returns amtDeltakerResponse
         coEvery { paameldingClient.utkast(any(), any()) } returns amtDeltakerResponse
@@ -146,6 +148,9 @@ class PameldingApiTest : IntegrationTestBase() {
                 ) { createPostRequest(utkastRequest(deltaker.deltakelsesinnhold!!.innhold.toInnholdDto())) }
                 .apply {
                     status shouldBe HttpStatusCode.OK
+                    coVerify(exactly = 1) {
+                        amtDistribusjonClient.digitalBruker(deltaker.navBruker.personident)
+                    }
 
                     // Routen bygger respons fra mock-svaret (amtDeltakerResponse), ikke det lokale
                     // `deltaker`-objektet. expected må derfor gå gjennom samme mapping:

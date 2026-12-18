@@ -17,11 +17,17 @@ class DigitalBrukerService(
     }
 
     suspend fun erDigital(personident: String): Boolean {
-        val erUnderManuellOppfolging = veilarboppfolgingClient.erUnderManuellOppfolging(personident)
+        val erUnderManuellOppfolging = veilarboppfolgingClient.erUnderManuellOppfolging(
+            personident = personident,
+            fresh = true,
+        )
         if (erUnderManuellOppfolging) {
             return false
         }
-        val distribusjonskanal = dokdistkanalClient.bestemDistribusjonskanal(personident)
+        val distribusjonskanal = dokdistkanalClient.bestemDistribusjonskanal(
+            personident = personident,
+            fresh = true,
+        )
         return distribusjonskanal.skalDistribueresDigitalt()
     }
 }

@@ -41,6 +41,25 @@ class DokdistkanalClientTest {
     }
 
     @Test
+    fun `skal hente fersk kanal selv om cache inneholder verdi`() = runTest {
+        val countingCache = CountingCache<String, Distribusjonskanal>().apply {
+            put(PERSON_IDENT, Distribusjonskanal.PRINT)
+        }
+        val sut = createDokdistkanalClient(
+            responseBody = expectedResponse,
+            cache = countingCache,
+        )
+
+        val actualResponse = sut.bestemDistribusjonskanal(
+            personident = PERSON_IDENT,
+            fresh = true,
+        )
+
+        actualResponse shouldBe expectedResponse.distribusjonskanal
+        countingCache.putCount shouldBe 2
+    }
+
+    @Test
     fun `skal kaste feil når bestemDistribusjonskanal returnerer feilkode, deltakerId != null`() = runTest {
         val sut = createDokdistkanalClient(statusCode = HttpStatusCode.BadGateway)
 

@@ -118,7 +118,28 @@ class DigitalBrukerServiceTest {
     }
 
     @Test
-    fun `erDigital - finnes i cache - returnerer cached verdi og kaller ikke klient`() = runTest {
+    fun `erDigital - cache inneholder utdatert verdi - henter og lagrer fersk verdi`() = runTest {
+        // Arrange
+        val personident = "11111111111"
+        every { DigitalBrukerCacheRepository.hentForPersonidenter(setOf(personident)) } returns mapOf(
+            personident to false,
+        )
+        coEvery { amtDistribusjonClient.digitalBruker(personident) } returns true
+
+        // Act
+        val resultat = service.erDigital(personident)
+
+        // Assert
+        resultat shouldBe true
+        verify(exactly = 1) { DigitalBrukerCacheRepository.hentForPersonidenter(setOf(personident)) }
+        coVerify(exactly = 1) { amtDistribusjonClient.digitalBruker(personident) }
+        verify(exactly = 1) {
+            DigitalBrukerCacheRepository.upsertBatch(listOf(personident to true))
+        }
+    }
+
+    @Test
+    fun `erDigital - cachet digital status - bruker cache uten eksternt kall`() = runTest {
         // Arrange
         val personident = "11111111111"
         every { DigitalBrukerCacheRepository.hentForPersonidenter(setOf(personident)) } returns mapOf(
@@ -131,10 +152,11 @@ class DigitalBrukerServiceTest {
         // Assert
         resultat shouldBe true
         coVerify(exactly = 0) { amtDistribusjonClient.digitalBruker(any()) }
+        verify(exactly = 0) { DigitalBrukerCacheRepository.upsertBatch(any()) }
     }
 
     @Test
-    fun `erDigital - ikke i cache - henter fra klient og upserter`() = runTest {
+    fun `erDigital - ikke i cache - henter fersk verdi og upserter`() = runTest {
         // Arrange
         val personident = "11111111111"
         every { DigitalBrukerCacheRepository.hentForPersonidenter(setOf(personident)) } returns emptyMap()
@@ -145,6 +167,27 @@ class DigitalBrukerServiceTest {
 
         // Assert
         resultat shouldBe false
+        coVerify(exactly = 1) { amtDistribusjonClient.digitalBruker(personident) }
+        verify(exactly = 1) {
+            DigitalBrukerCacheRepository.upsertBatch(listOf(personident to false))
+        }
+    }
+
+    @Test
+    fun `hentFerskErDigital - cachet true - henter fersk verdi og oppdaterer cache`() = runTest {
+        // Arrange
+        val personident = "11111111111"
+        every { DigitalBrukerCacheRepository.hentForPersonidenter(setOf(personident)) } returns mapOf(
+            personident to true,
+        )
+        coEvery { amtDistribusjonClient.digitalBruker(personident) } returns false
+
+        // Act
+        val resultat = service.hentFerskErDigital(personident)
+
+        // Assert
+        resultat shouldBe false
+        verify(exactly = 0) { DigitalBrukerCacheRepository.hentForPersonidenter(any()) }
         coVerify(exactly = 1) { amtDistribusjonClient.digitalBruker(personident) }
         verify(exactly = 1) {
             DigitalBrukerCacheRepository.upsertBatch(listOf(personident to false))
