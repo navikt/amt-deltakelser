@@ -133,12 +133,6 @@ spec:
               "valueDeserializerType": "STRING"
             },
             {
-              "name": "amt.deltaker-endring-v1",
-              "location": "AIVEN",
-              "keyDeserializerType": "STRING",
-              "valueDeserializerType": "STRING"
-            },
-            {
               "name": "amt.deltaker-hendelse-v1",
               "location": "AIVEN",
               "keyDeserializerType": "STRING",
