@@ -48,11 +48,6 @@ class KafkaConsumerService(
     ) {
         if (deltakerPayload == null) return handterSlettetDeltaker(id)
 
-        if (id in deltakereSomSkalIgnoreres) {
-            log.info("Ignorerer deltaker ${deltakerPayload.id} som er blacklisted")
-            return
-        }
-
         val deltakerResponse = try {
             amtDeltakerClient.getDeltaker(deltakerPayload.id)
         } catch (e: UpstreamServiceException) {
@@ -299,9 +294,4 @@ class KafkaConsumerService(
         deltarPaKurs = deltarPaKurs,
         kilde = kilde,
     )
-
-    private companion object {
-        // Deltakeren mangler oppfølgingsperiode og skal ikke behandles for aktivitetskort.
-        val deltakereSomSkalIgnoreres = setOf(UUID.fromString("3b8fba51-7a40-4ffa-afc0-8efb70979cdc"))
-    }
 }
