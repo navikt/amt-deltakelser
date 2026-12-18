@@ -179,7 +179,7 @@ Gradle gjenbruker byggresultater fra cache når kildekode og avhengigheter er ue
 
 ## CI/CD
 
-**amt-deltakelser** har automatiserte workflows for testing, sikkerhet og publisering, basert på **GitHub Actions**.
+**amt-deltakelser** har automatiserte workflows for testing og publisering, basert på **GitHub Actions**.
 
 ### Test og bygg
 
@@ -188,12 +188,6 @@ Gradle gjenbruker byggresultater fra cache når kildekode og avhengigheter er ue
 - Enhetstester og integrasjonstester kjøres med **JUnit 5**, **Kotest** og **Testcontainers**.
 - KtLint sjekker kodeformat og stil automatisk.
 - Filtre på endrede filer begrenser hvilke moduler som bygges og testes.
-
-### Sikkerhet
-
-- [CodeQL](.github/workflows/ci-codeql-analysis-kotlin.yml) analyserer Kotlin-koden ved relevante PR-er og push til
-  `main`, ved merge queue og i en ukentlig kjøring.
-- Funn vises i GitHubs code scanning.
 
 ### Publisering
 
