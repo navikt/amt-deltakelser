@@ -9,14 +9,13 @@ import no.nav.amt.lib.models.deltaker.DeltakerVedImport
 import no.nav.amt.lib.models.deltaker.DeltakerVedVedtak
 import no.nav.amt.lib.models.deltaker.ImportertFraArena
 import no.nav.amt.lib.models.deltaker.Vedtak
-import no.nav.amt.lib.models.deltaker.deltakelsesmengde.Deltakelsesmengde.Companion.FALLBACK_DELTAKELSESPROSENT
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
 object TestData {
     fun lagVedtak(
-        deltakelsesprosent: Float? = FALLBACK_DELTAKELSESPROSENT,
+        deltakelsesprosent: Float? = null,
         dagerPerUke: Float? = 5F,
         fattet: LocalDateTime? = LocalDateTime.now(),
         opprettet: LocalDateTime = fattet ?: LocalDateTime.now(),
@@ -26,17 +25,16 @@ object TestData {
         deltakerId = deltakerId,
         fattet = fattet,
         gyldigTil = null,
-        deltakerVedVedtak =
-            DeltakerVedVedtak(
-                id = deltakerId,
-                startdato = null,
-                sluttdato = null,
-                deltakelsesprosent = deltakelsesprosent,
-                dagerPerUke = dagerPerUke,
-                bakgrunnsinformasjon = null,
-                deltakelsesinnhold = null,
-                status = lagDeltakerStatus(),
-            ),
+        deltakerVedVedtak = DeltakerVedVedtak(
+            id = deltakerId,
+            startdato = null,
+            sluttdato = null,
+            deltakelsesprosent = deltakelsesprosent,
+            dagerPerUke = dagerPerUke,
+            bakgrunnsinformasjon = null,
+            deltakelsesinnhold = null,
+            status = lagDeltakerStatus(),
+        ),
         fattetAvNav = true,
         opprettet = opprettet,
         opprettetAv = UUID.randomUUID(),
@@ -56,7 +54,7 @@ object TestData {
     )
 
     fun lagImportertFraArena(
-        deltakelsesprosent: Float? = FALLBACK_DELTAKELSESPROSENT,
+        deltakelsesprosent: Float? = null,
         dagerPerUke: Float? = 5F,
         innsoktDato: LocalDate = LocalDate.now(),
         opprettet: LocalDateTime = innsoktDato.atStartOfDay(),
@@ -64,16 +62,15 @@ object TestData {
     ) = ImportertFraArena(
         deltakerId = deltakerId,
         importertDato = opprettet,
-        deltakerVedImport =
-            DeltakerVedImport(
-                deltakerId = deltakerId,
-                innsoktDato = innsoktDato,
-                startdato = null,
-                sluttdato = null,
-                dagerPerUke = dagerPerUke,
-                deltakelsesprosent = deltakelsesprosent,
-                status = lagDeltakerStatus(),
-            ),
+        deltakerVedImport = DeltakerVedImport(
+            deltakerId = deltakerId,
+            innsoktDato = innsoktDato,
+            startdato = null,
+            sluttdato = null,
+            dagerPerUke = dagerPerUke,
+            deltakelsesprosent = deltakelsesprosent,
+            status = lagDeltakerStatus(),
+        ),
     )
 
     fun lagDeltakerHistorikk(
@@ -99,13 +96,12 @@ object TestData {
         deltakerId: UUID = UUID.randomUUID(),
     ) = lagDeltakerEndring(
         deltakerId = deltakerId,
-        endring =
-            DeltakerEndring.Endring.EndreDeltakelsesmengde(
-                deltakelsesprosent = deltakelsesprosent?.toFloat(),
-                dagerPerUke = dagerPerUke?.toFloat(),
-                gyldigFra = gyldigFra,
-                begrunnelse = null,
-            ),
+        endring = DeltakerEndring.Endring.EndreDeltakelsesmengde(
+            deltakelsesprosent = deltakelsesprosent?.toFloat(),
+            dagerPerUke = dagerPerUke?.toFloat(),
+            gyldigFra = gyldigFra,
+            begrunnelse = null,
+        ),
         endret = opprettet,
     )
 
@@ -119,7 +115,10 @@ object TestData {
         deltakerId = deltakerId,
         opprettetAvArrangorAnsattId = UUID.randomUUID(),
         opprettet = opprettet,
-        endring = EndringFraArrangor.LeggTilOppstartsdato(startdato, sluttdato),
+        endring = EndringFraArrangor.LeggTilOppstartsdato(
+            startdato = startdato,
+            sluttdato = sluttdato,
+        ),
     )
 
     fun lagEndreStartdato(
@@ -128,12 +127,11 @@ object TestData {
         deltakerId: UUID = UUID.randomUUID(),
     ) = lagDeltakerEndring(
         deltakerId = deltakerId,
-        endring =
-            DeltakerEndring.Endring.EndreStartdato(
-                startdato = startdato,
-                sluttdato = startdato.plusMonths(3),
-                begrunnelse = null,
-            ),
+        endring = DeltakerEndring.Endring.EndreStartdato(
+            startdato = startdato,
+            sluttdato = startdato.plusMonths(3),
+            begrunnelse = null,
+        ),
         endret = opprettet,
     )
 

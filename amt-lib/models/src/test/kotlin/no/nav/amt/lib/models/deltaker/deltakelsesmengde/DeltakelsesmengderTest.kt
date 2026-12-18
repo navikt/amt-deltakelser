@@ -37,11 +37,11 @@ class DeltakelsesmengderTest {
             val historikk = TestData.lagDeltakerHistorikk(vedtak = listOf(vedtak))
 
             // Act
-            val mengder = historikk.toDeltakelsesmengder()
+            val historikkMengder = historikk.toDeltakelsesmengder()
 
             // Assert
-            mengder.size shouldBe 1
-            assertSoftly(mengder.single()) {
+            historikkMengder.size shouldBe 1
+            assertSoftly(historikkMengder.single()) {
                 deltakelsesprosent shouldBe prosent
                 dagerPerUke shouldBe dager
                 gyldigFra shouldBe vedtak.fattet.shouldNotBeNull().toLocalDate()
@@ -56,12 +56,12 @@ class DeltakelsesmengderTest {
         val historikk = TestData.lagDeltakerHistorikk(vedtak = listOf(vedtak))
 
         // Act
-        val mengder = historikk.toDeltakelsesmengder()
+        val historikkMengder = historikk.toDeltakelsesmengder()
 
         // Assert
-        mengder.toList() shouldBe emptyList()
-        mengder.gjeldende shouldBe null
-        mengder.neste shouldBe null
+        historikkMengder.toList() shouldBe emptyList()
+        historikkMengder.gjeldende shouldBe null
+        historikkMengder.neste shouldBe null
     }
 
     @Test
@@ -80,11 +80,11 @@ class DeltakelsesmengderTest {
         val historikk = TestData.lagDeltakerHistorikk(vedtak = listOf(tidligere, tomtVedtak))
 
         // Act
-        val mengder = historikk.toDeltakelsesmengder()
+        val historikkMengder = historikk.toDeltakelsesmengder()
 
         // Assert
-        mengder.toList() shouldBe listOf(tidligere.toDeltakelsesmengde())
-        mengder.gjeldende shouldBe tidligere.toDeltakelsesmengde()
+        historikkMengder.toList() shouldBe listOf(tidligere.toDeltakelsesmengde())
+        historikkMengder.gjeldende shouldBe tidligere.toDeltakelsesmengde()
     }
 
     @Test
@@ -95,11 +95,11 @@ class DeltakelsesmengderTest {
             val historikk = TestData.lagDeltakerHistorikk(importertFraArena = listOf(import))
 
             // Act
-            val mengder = historikk.toDeltakelsesmengder()
+            val historikkMengder = historikk.toDeltakelsesmengder()
 
             // Assert
-            mengder.size shouldBe 1
-            assertSoftly(mengder.single()) {
+            historikkMengder.size shouldBe 1
+            assertSoftly(historikkMengder.single()) {
                 deltakelsesprosent shouldBe prosent
                 dagerPerUke shouldBe dager
                 gyldigFra shouldBe import.deltakerVedImport.innsoktDato
@@ -114,12 +114,12 @@ class DeltakelsesmengderTest {
         val historikk = TestData.lagDeltakerHistorikk(importertFraArena = listOf(import))
 
         // Act
-        val mengder = historikk.toDeltakelsesmengder()
+        val historikkMengder = historikk.toDeltakelsesmengder()
 
         // Assert
-        mengder.toList() shouldBe emptyList()
-        mengder.gjeldende shouldBe null
-        mengder.neste shouldBe null
+        historikkMengder.toList() shouldBe emptyList()
+        historikkMengder.gjeldende shouldBe null
+        historikkMengder.neste shouldBe null
     }
 
     @Test
@@ -141,11 +141,11 @@ class DeltakelsesmengderTest {
         )
 
         // Act
-        val mengder = historikk.toDeltakelsesmengder()
+        val historikkMengder = historikk.toDeltakelsesmengder()
 
         // Assert
-        mengder.toList() shouldBe listOf(tidligere.toDeltakelsesmengde())
-        mengder.gjeldende shouldBe tidligere.toDeltakelsesmengde()
+        historikkMengder.toList() shouldBe listOf(tidligere.toDeltakelsesmengde())
+        historikkMengder.gjeldende shouldBe tidligere.toDeltakelsesmengde()
     }
 
     @Test
@@ -169,11 +169,11 @@ class DeltakelsesmengderTest {
         )
 
         // Act
-        val mengder = historikk.toDeltakelsesmengder()
+        val historikkMengder = historikk.toDeltakelsesmengder()
 
         // Assert
-        mengder.size shouldBe 2
-        assertSoftly(mengder.gjeldende.shouldNotBeNull()) {
+        historikkMengder.size shouldBe 2
+        assertSoftly(historikkMengder.gjeldende.shouldNotBeNull()) {
             deltakelsesprosent shouldBe null
             dagerPerUke shouldBe null
             gyldigFra shouldBe LocalDate.now()
@@ -198,12 +198,12 @@ class DeltakelsesmengderTest {
         )
 
         // Act
-        val mengder = historikk.toDeltakelsesmengder()
+        val historikkMengder = historikk.toDeltakelsesmengder()
 
         // Assert
-        mengder.gjeldende?.deltakelsesprosent shouldBe tidligere.deltakerVedVedtak.deltakelsesprosent
-        mengder.neste shouldBe mengder.last()
-        assertSoftly(mengder.neste.shouldNotBeNull()) {
+        historikkMengder.gjeldende?.deltakelsesprosent shouldBe tidligere.deltakerVedVedtak.deltakelsesprosent
+        historikkMengder.neste shouldBe historikkMengder.last()
+        assertSoftly(historikkMengder.neste.shouldNotBeNull()) {
             deltakelsesprosent shouldBe null
             dagerPerUke shouldBe null
             this.gyldigFra shouldBe gyldigFra
@@ -231,10 +231,10 @@ class DeltakelsesmengderTest {
         )
 
         // Act
-        val mengder = historikk.toDeltakelsesmengder()
+        val historikkMengder = historikk.toDeltakelsesmengder()
 
         // Assert
-        mengder.map { it.deltakelsesprosent } shouldBe listOf(100F, null)
+        historikkMengder.map { it.deltakelsesprosent } shouldBe listOf(100F, null)
     }
 
     @Test
@@ -496,10 +496,10 @@ class DeltakelsesmengderTest {
     }
 
     @Test
-    fun `legacy-konvertering slår sammen perioder etter fallback`() {
+    fun `Kafka-konvertering bevarer manglende prosent i endring`() {
         // Arrange
         val vedtak = TestData.lagVedtak(
-            deltakelsesprosent = 100F,
+            deltakelsesprosent = 80F,
             dagerPerUke = 3F,
             fattet = LocalDate.now().minusMonths(1).atStartOfDay(),
         )
@@ -512,16 +512,45 @@ class DeltakelsesmengderTest {
         val historikk = TestData.lagDeltakerHistorikk(vedtak = listOf(vedtak), endringer = listOf(endring))
 
         // Act
-        val mengderMedFallback = historikk.toDeltakelsesmengderMedFallback()
-        val mengder = historikk.toDeltakelsesmengder()
+        val kafkaMengder = historikk.toDeltakelsesmengderForDeltakerV1OgEksternV1()
+        val tiltaksarrangorMengder = historikk.toDeltakelsesmengderForTiltaksarrangor()
+        val historikkMengder = historikk.toDeltakelsesmengder()
 
         // Assert
-        mengderMedFallback.toList() shouldBe listOf(vedtak.toDeltakelsesmengde())
-        mengder.map { it.deltakelsesprosent } shouldBe listOf(100F, null)
+        kafkaMengder.map { it.deltakelsesprosent } shouldBe listOf(80F, null)
+        tiltaksarrangorMengder.map { it.deltakelsesprosent } shouldBe listOf(80F, 100F)
+        historikkMengder.map { it.deltakelsesprosent } shouldBe listOf(80F, null)
     }
 
     @Test
-    fun `legacy-konvertering utelater fortsatt vedtak og import uten prosent`() {
+    fun `deltaker-v1-konvertering bevarer dager fra vedtak og import uten prosent`() {
+        // Arrange
+        val vedtak = TestData.lagVedtak(deltakelsesprosent = null, dagerPerUke = 3F)
+        val import = TestData.lagImportertFraArena(deltakelsesprosent = null, dagerPerUke = 4F)
+
+        // Act
+        val vedtakMengde = TestData
+            .lagDeltakerHistorikk(vedtak = listOf(vedtak))
+            .toDeltakelsesmengderForDeltakerV1OgEksternV1()
+            .single()
+        val importMengde = TestData
+            .lagDeltakerHistorikk(importertFraArena = listOf(import))
+            .toDeltakelsesmengderForDeltakerV1OgEksternV1()
+            .single()
+
+        // Assert
+        assertSoftly(vedtakMengde) {
+            deltakelsesprosent shouldBe null
+            dagerPerUke shouldBe 3F
+        }
+        assertSoftly(importMengde) {
+            deltakelsesprosent shouldBe null
+            dagerPerUke shouldBe 4F
+        }
+    }
+
+    @Test
+    fun `tiltaksarrangor-konvertering utelater vedtak og import uten prosent`() {
         listOf(3F, null).forEach { dager ->
             // Arrange
             val historikk = TestData.lagDeltakerHistorikk(
@@ -530,7 +559,7 @@ class DeltakelsesmengderTest {
             )
 
             // Act
-            val mengder = historikk.toDeltakelsesmengderMedFallback()
+            val mengder = historikk.toDeltakelsesmengderForTiltaksarrangor()
 
             // Assert
             mengder.isEmpty() shouldBe true
@@ -538,7 +567,7 @@ class DeltakelsesmengderTest {
     }
 
     @Test
-    fun `legacy-konvertering bruker fortsatt hundre prosent for endringer uten mengde`() {
+    fun `tiltaksarrangor-konvertering bruker 100 prosent for endringer uten mengde`() {
         // Arrange
         val gyldigFra = LocalDate.now().plusMonths(1)
         val endring = TestData.lagEndreDeltakelsesmengde(
@@ -550,14 +579,16 @@ class DeltakelsesmengderTest {
         val historikk = TestData.lagDeltakerHistorikk(endringer = listOf(endring))
 
         // Act
-        val mengder = historikk.toDeltakelsesmengderMedFallback()
+        val tiltaksarrangorMengder = historikk.toDeltakelsesmengderForTiltaksarrangor()
+        val kafkaMengder = historikk.toDeltakelsesmengderForDeltakerV1OgEksternV1()
 
         // Assert
-        assertSoftly(mengder.single()) {
+        assertSoftly(tiltaksarrangorMengder.single()) {
             deltakelsesprosent shouldBe 100F
             dagerPerUke shouldBe null
             this.gyldigFra shouldBe gyldigFra
         }
+        kafkaMengder shouldBe emptyList()
     }
 
     @Test

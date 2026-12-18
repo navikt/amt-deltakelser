@@ -2,7 +2,7 @@ package no.nav.tiltaksarrangor.service
 
 import no.nav.amt.lib.models.deltaker.Kilde
 import no.nav.amt.lib.models.deltaker.deltakelsesmengde.Deltakelsesmengder
-import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengderMedFallback
+import no.nav.amt.lib.models.deltaker.deltakelsesmengde.toDeltakelsesmengderForTiltaksarrangor
 import no.nav.amt.lib.models.deltakerliste.GjennomforingPameldingType
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakstype.Companion.tiltakMedDeltakelsesmengder
 import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
@@ -56,21 +56,28 @@ class DeltakerMapper(
         val veiledere = ansattService.getVeiledereForDeltaker(deltaker.id)
 
         val deltakelsesmengder = if (deltakerliste.tiltakskode in tiltakMedDeltakelsesmengder) {
-            deltaker.startdato?.let { deltaker.historikk.toDeltakelsesmengderMedFallback().periode(it, deltaker.sluttdato) }
-                ?: deltaker.historikk.toDeltakelsesmengderMedFallback()
+            val mengder = deltaker.historikk.toDeltakelsesmengderForTiltaksarrangor()
+            deltaker.startdato
+                ?.let {
+                    mengder.periode(
+                        fraOgMed = it,
+                        tilOgMed = deltaker.sluttdato,
+                    )
+                }
+                ?: mengder
         } else {
             null
         }
 
         return tilDeltaker(
-            deltaker,
-            deltakerliste,
-            veiledere,
-            endringsmeldinger,
-            aktiveForslag,
-            ansattErVeileder,
-            deltakelsesmengder,
-            ulesteEndringer,
+            deltakerDbo = deltaker,
+            deltakerliste = deltakerliste,
+            veiledere = veiledere,
+            endringsmeldinger = endringsmeldinger,
+            aktiveForslag = aktiveForslag,
+            ansattErVeileder = ansattErVeileder,
+            deltakelsesmengder = deltakelsesmengder,
+            ulesteEndringer = ulesteEndringer,
         )
     }
 }

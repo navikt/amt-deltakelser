@@ -10,7 +10,6 @@ import no.nav.amt.deltaker.utils.data.TestData.lagVedtak
 import no.nav.amt.internapi.deltaker.response.DeltakelsesmengdeResponse
 import no.nav.amt.lib.models.deltaker.DeltakerEndring
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
-import no.nav.amt.lib.models.deltaker.deltakelsesmengde.Deltakelsesmengde.Companion.FALLBACK_DELTAKELSESPROSENT
 import no.nav.amt.lib.models.person.NavAnsatt
 import no.nav.amt.lib.models.person.NavEnhet
 import no.nav.amt.lib.testing.utils.TestData
@@ -191,7 +190,7 @@ class DeltakelsesmengderResponseBuilderTest {
             navBruker = TestData.lagNavBruker(navVeilederId = navAnsatt.id, navEnhetId = navEnhet.id),
             startdato = startdato,
             sluttdato = startdato.plusMonths(6),
-            deltakelsesprosent = FALLBACK_DELTAKELSESPROSENT,
+            deltakelsesprosent = 100F,
             dagerPerUke = 5F,
         )
         val vedtak = lagVedtak(
@@ -287,7 +286,7 @@ class DeltakelsesmengderResponseBuilderTest {
             navBruker = TestData.lagNavBruker(navVeilederId = navAnsatt.id, navEnhetId = navEnhet.id),
             startdato = startdato,
             sluttdato = startdato.plusMonths(3),
-            deltakelsesprosent = FALLBACK_DELTAKELSESPROSENT,
+            deltakelsesprosent = 100F,
             dagerPerUke = 5F,
         )
         val vedtak = lagVedtak(
@@ -339,7 +338,7 @@ class DeltakelsesmengderResponseBuilderTest {
             navBruker = TestData.lagNavBruker(navVeilederId = navAnsatt.id, navEnhetId = navEnhet.id),
             startdato = null,
             sluttdato = null,
-            deltakelsesprosent = FALLBACK_DELTAKELSESPROSENT,
+            deltakelsesprosent = 100F,
             dagerPerUke = 5F,
         )
         val fattetDato = LocalDate.now().minusMonths(1)
@@ -359,7 +358,7 @@ class DeltakelsesmengderResponseBuilderTest {
         // Assert
         assertSoftly(response.shouldNotBeNull()) {
             sisteDeltakelsesmengde shouldBe DeltakelsesmengdeResponse(
-                deltakelsesprosent = FALLBACK_DELTAKELSESPROSENT,
+                deltakelsesprosent = 100F,
                 dagerPerUke = 5F,
                 gyldigFra = fattetDato,
             )
@@ -417,7 +416,7 @@ class DeltakelsesmengderResponseBuilderTest {
             navBruker = TestData.lagNavBruker(navVeilederId = navAnsatt.id, navEnhetId = navEnhet.id),
             startdato = startdato,
             sluttdato = startdato.plusMonths(6),
-            deltakelsesprosent = FALLBACK_DELTAKELSESPROSENT,
+            deltakelsesprosent = 100F,
             dagerPerUke = 5F,
         )
         val vedtak = lagVedtak(

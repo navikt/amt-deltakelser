@@ -1,7 +1,6 @@
 package no.nav.amt.deltaker.kafka.dto
 
 import io.kotest.matchers.nulls.shouldBeNull
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -51,6 +50,7 @@ class DeltakerKafkaPayloadBuilderTest {
             tiltakstype = lagTiltakstype(tiltakskode = Tiltakskode.ARBEIDSFORBEREDENDE_TRENING),
         ),
         navBruker = lagNavBruker(navVeilederId = veileder.id, navEnhetId = navEnhet.id),
+        deltakelsesprosent = 80F,
     )
     private val vedtak = lagVedtak(
         deltakerVedVedtak = deltaker,
@@ -129,7 +129,7 @@ class DeltakerKafkaPayloadBuilderTest {
             .buildDeltakerV1Record(deltaker)
             .deltakelsesmengder shouldBe historikk.toDeltakelsesmengder().map {
             DeltakerV1Dto.DeltakelsesmengdeDto(
-                it.deltakelsesprosent.shouldNotBeNull(),
+                it.deltakelsesprosent,
                 it.dagerPerUke,
                 it.gyldigFra,
                 it.opprettet,
@@ -162,7 +162,7 @@ class DeltakerKafkaPayloadBuilderTest {
         }
 
         deltakerEksternV1Dto.dagerPerUke shouldBe 5.0f
-        deltakerEksternV1Dto.deltakelsesprosent shouldBe 100.0f
+        deltakerEksternV1Dto.deltakelsesprosent shouldBe 80.0f
     }
 
     @Test

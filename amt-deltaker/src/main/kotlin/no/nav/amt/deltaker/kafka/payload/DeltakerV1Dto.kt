@@ -40,7 +40,7 @@ data class DeltakerV1Dto(
     )
 
     data class DeltakelsesmengdeDto(
-        val deltakelsesprosent: Float,
+        val deltakelsesprosent: Float?,
         val dagerPerUke: Float?,
         val gyldigFra: LocalDate,
         val opprettet: LocalDateTime,
