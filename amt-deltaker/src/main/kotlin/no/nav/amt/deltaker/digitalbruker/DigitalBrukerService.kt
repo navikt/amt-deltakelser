@@ -60,13 +60,17 @@ class DigitalBrukerService(
     }
 
     /**
-     * Henter `erDigital` for én enkelt personident. Bruker samme cache som bulk-varianten.
-     * Returnerer `false` dersom oppslaget ikke inneholder en verdi for personidenten.
-     *
-     * Eventuelle feil ved henting fra `amt-distribusjon` håndteres ikke her, men bobler opp
-     * til kallende kode.
+     * Bruker cachet positiv status, men frisker opp cachet negativ status.
+     * Manglende eller negativ status hentes fra `amt-distribusjon` og lagres i cache.
      */
-    suspend fun erDigital(personident: String): Boolean = hentErDigitalForPersonidenter(setOf(personident))[personident] ?: false
+    suspend fun erDigital(personident: String): Boolean {
+        val cached = DigitalBrukerCacheRepository.hentForPersonidenter(setOf(personident))[personident]
+        if (cached == true) return true
+
+        return amtDistribusjonClient
+            .digitalBruker(personident)
+            .also { DigitalBrukerCacheRepository.upsertBatch(listOf(personident to it)) }
+    }
 
     companion object {
         /**

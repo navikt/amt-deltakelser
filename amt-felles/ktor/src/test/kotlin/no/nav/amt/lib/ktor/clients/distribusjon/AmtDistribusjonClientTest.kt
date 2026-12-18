@@ -1,18 +1,27 @@
 package no.nav.amt.lib.ktor.clients.distribusjon
 
-import com.github.benmanes.caffeine.cache.Cache
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.jackson3.jackson
+import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.internapi.distribusjon.DigitalBrukerResponse
 import no.nav.amt.lib.testing.utils.ClientTestUtils.createMockHttpClient
 import no.nav.amt.lib.testing.utils.ClientTestUtils.mockAzureAdClient
-import no.nav.amt.lib.testing.utils.CountingCache
+import no.nav.amt.lib.utils.objectMapper
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.reflect.KClass
 
 class AmtDistribusjonClientTest {
@@ -46,18 +55,31 @@ class AmtDistribusjonClientTest {
     }
 
     @Test
-    fun `skal bruke cache ved andre kall til digitalBruker`() = runTest {
-        val countingCache = CountingCache<String, Boolean>()
-
-        val distribusjonClient = createAmtDistribusjonClient(
-            responseBody = DigitalBrukerResponse(erDigital = false),
-            cache = countingCache,
+    fun `digitalBruker henter status på nytt ved hvert kall`() = runTest {
+        val requestCount = AtomicInteger()
+        val httpClient = HttpClient(MockEngine) {
+            install(ContentNegotiation) { jackson { findAndAddModules() } }
+            engine {
+                addHandler { request ->
+                    request.url.toString() shouldBe EXPECTED_URL
+                    val erDigital = requestCount.getAndIncrement() > 0
+                    respond(
+                        content = ByteReadChannel(objectMapper.writeValueAsBytes(DigitalBrukerResponse(erDigital))),
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                    )
+                }
+            }
+        }
+        val distribusjonClient = AmtDistribusjonClient(
+            baseUrl = DISTRIBUSJON_BASE_URL,
+            scope = "scope",
+            httpClient = httpClient,
+            azureAdTokenClient = mockAzureAdClient(),
         )
 
-        distribusjonClient.digitalBruker("~personident~")
-        distribusjonClient.digitalBruker("~personident~")
-
-        countingCache.putCount shouldBe 1
+        distribusjonClient.digitalBruker("~personident~") shouldBe false
+        distribusjonClient.digitalBruker("~personident~") shouldBe true
+        requestCount.get() shouldBe 2
     }
 
     companion object {
@@ -77,23 +99,12 @@ class AmtDistribusjonClientTest {
         private fun createAmtDistribusjonClient(
             statusCode: HttpStatusCode = HttpStatusCode.OK,
             responseBody: DigitalBrukerResponse? = null,
-            cache: Cache<String, Boolean>? = null,
-        ) = if (cache == null) {
-            AmtDistribusjonClient(
-                baseUrl = DISTRIBUSJON_BASE_URL,
-                scope = "scope",
-                httpClient = createMockHttpClient(EXPECTED_URL, responseBody, statusCode),
-                azureAdTokenClient = mockAzureAdClient(),
-            )
-        } else {
-            AmtDistribusjonClient(
-                baseUrl = DISTRIBUSJON_BASE_URL,
-                scope = "scope",
-                httpClient = createMockHttpClient(EXPECTED_URL, responseBody, statusCode),
-                azureAdTokenClient = mockAzureAdClient(),
-                digitalBrukerCache = cache,
-            )
-        }
+        ) = AmtDistribusjonClient(
+            baseUrl = DISTRIBUSJON_BASE_URL,
+            scope = "scope",
+            httpClient = createMockHttpClient(EXPECTED_URL, responseBody, statusCode),
+            azureAdTokenClient = mockAzureAdClient(),
+        )
 
         private const val DISTRIBUSJON_BASE_URL = "http://amt-distribusjon"
         private const val EXPECTED_URL = "$DISTRIBUSJON_BASE_URL/digital"
