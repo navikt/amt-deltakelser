@@ -186,6 +186,30 @@ class EndringsvedtakJobTest {
     }
 
     @Test
+    fun `journalforEndringsvedtak - ignorerer deltaker på blokkeringslisten`() = runTest {
+        val deltakerIdSomSkalIgnoreres = UUID.fromString("301e8b36-a97a-4794-889c-0d5e927c30fd")
+        val deltakerIdSomSkalBehandles = UUID.randomUUID()
+        val hendelser = listOf(
+            hendelseMedStatus(deltakerId = deltakerIdSomSkalIgnoreres, opprettet = LocalDateTime.now().minusMinutes(60)),
+            hendelseMedStatus(deltakerId = deltakerIdSomSkalBehandles, opprettet = LocalDateTime.now().minusMinutes(60)),
+        )
+        val test = testSetup(hendelser)
+
+        test.job.journalforEndringsvedtak()
+
+        coVerify(exactly = 0) {
+            test.journalforingService.journalforOgDistribuerEndringsvedtak(
+                match { liste -> liste.any { it.hendelse.deltaker.id == deltakerIdSomSkalIgnoreres } },
+            )
+        }
+        coVerify(exactly = 1) {
+            test.journalforingService.journalforOgDistribuerEndringsvedtak(
+                match { liste -> liste.all { it.hendelse.deltaker.id == deltakerIdSomSkalBehandles } },
+            )
+        }
+    }
+
+    @Test
     fun `journalforEndringsvedtak - fortsetter med neste deltaker hvis journalføring feiler for en deltaker`() = runTest {
         val deltakerIdA = UUID.randomUUID()
         val deltakerIdB = UUID.randomUUID()

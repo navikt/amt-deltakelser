@@ -57,6 +57,7 @@ class JournalforingService(
                 utkast = hendelse.payload.utkast,
                 journalforingstatus = journalforingstatus,
             )
+
             is HendelseType.EnkeltplassEndrePrisinfo,
             -> {
                 if (!hendelse.payload.kreverGodkjenning) {
@@ -66,6 +67,7 @@ class JournalforingService(
                     )
                 }
             }
+
             is HendelseType.NavGodkjennUtkast -> handleUtkastGodkjent(
                 hendelse = hendelse,
                 utkast = hendelse.payload.utkast,
@@ -391,13 +393,19 @@ class JournalforingService(
             return
         }
 
-        val journalforteHendelser = hendelseMedJournalforingstatuser.filter { it.journalforingstatus.erJournalfort() }
+        val journalforteHendelser = hendelseMedJournalforingstatuser
+            .filter { it.journalforingstatus.erJournalfort() }
+
         val ikkeJournalforteHendelser = hendelseMedJournalforingstatuser
             .filter { !it.journalforingstatus.erJournalfort() }
             .map { it.hendelse }
 
         if (ikkeJournalforteHendelser.isNotEmpty()) {
-            val journalpostId = journalforEndringsvedtak(ikkeJournalforteHendelser, navBruker) ?: return
+            val journalpostId = journalforEndringsvedtak(
+                ikkeJournalforteHendelser = ikkeJournalforteHendelser,
+                navBruker = navBruker,
+            ) ?: return
+
             sendBrev(
                 hendelser = ikkeJournalforteHendelser,
                 journalpostId = journalpostId,
@@ -440,9 +448,15 @@ class JournalforingService(
         val aktivOppfolgingsperiode = navBruker.getAktivOppfolgingsperiode()
 
         if (aktivOppfolgingsperiode == null) {
-            val kanIkkeJournalfores = ikkeJournalforteHendelser.filter { it.tillattEndringUtenAktivOppfolgingsperiode() }
+            val kanIkkeJournalfores = ikkeJournalforteHendelser
+                .filter { it.tillattEndringUtenAktivOppfolgingsperiode() }
+
             kanIkkeJournalfores.forEach {
-                upsertJournalforingsstatus(hendelseId = it.id, journalpostId = null, kanIkkeJournalfores = true)
+                upsertJournalforingsstatus(
+                    hendelseId = it.id,
+                    journalpostId = null,
+                    kanIkkeJournalfores = true,
+                )
                 log.warn("Lar være å journalføre endring som kan gjøres uten oppfølging, hendelseId ${it.id}")
             }
             if (kanIkkeJournalfores.size != ikkeJournalforteHendelser.size) {

@@ -8,6 +8,7 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.time.LocalDateTime
+import java.util.UUID
 
 class EndringsvedtakJob(
     private val jobManager: JobManager,
@@ -41,6 +42,7 @@ class EndringsvedtakJob(
 
     suspend fun journalforEndringsvedtak() {
         val hendelser = getIkkeJournalforteHendelser()
+            .filter { it.hendelse.deltaker.id !in deltakereSomSkalIgnoreres }
             .filter { it.hendelse.erEndringSomSkalJournalfores() }
 
         val endringsvedtakPerDeltaker = hendelser.groupBy { it.hendelse.deltaker.id }
@@ -72,5 +74,10 @@ class EndringsvedtakJob(
         val ikkeDistribuerte = hendelseRepository.hentHendelserSomSkalDistribueresSomBrev()
 
         return ikkeJournalforte + ikkeDistribuerte
+    }
+
+    private companion object {
+        // Deltakeren mangler aktiv oppfølgingsperiode og skal ikke behandles av endringsvedtak-jobben.
+        val deltakereSomSkalIgnoreres = setOf(UUID.fromString("301e8b36-a97a-4794-889c-0d5e927c30fd"))
     }
 }
