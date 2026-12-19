@@ -62,6 +62,7 @@ class KafkaConfig(
             .builder<ByteArray, ByteArray>()
             .withProperties(properties)
             .withMetrics(meterRegistry)
+            .withShutdownHookEnabled(false)
             .build()
     }
 

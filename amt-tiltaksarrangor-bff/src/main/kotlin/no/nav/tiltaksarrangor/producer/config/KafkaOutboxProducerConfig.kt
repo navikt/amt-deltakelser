@@ -28,6 +28,7 @@ class KafkaOutboxProducerConfig {
             .builder<ByteArray, ByteArray>()
             .withProperties(properties)
             .withMetrics(meterRegistry)
+            .withShutdownHookEnabled(false)
             .build()
     }
 
@@ -49,6 +50,7 @@ class KafkaOutboxProducerConfig {
             .builder<ByteArray, ByteArray>()
             .withProperties(properties)
             .withMetrics(meterRegistry)
+            .withShutdownHookEnabled(false)
             .build()
     }
 
