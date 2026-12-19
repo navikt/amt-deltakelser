@@ -32,19 +32,31 @@ class KafkaOutboxProcessorConfiguration {
     @Bean
     fun kafkaProducerLeaderElectionClient(lockProvider: LockProvider): LeaderElectionClient = ShedLockLeaderElectionClient(lockProvider)
 
-    @Bean(destroyMethod = "")
+    @Bean(destroyMethod = "closeAndAwait")
     fun kafkaProducerRecordProcessor(
         producerRepository: PostgresJdbcTemplateProducerRepository,
-        @Qualifier("kafkaOutboxProducer")
-        kafkaOutboxProducer: KafkaProducerClient<ByteArray, ByteArray>,
+        @Qualifier("kafkaOutboxProducerFactory")
+        kafkaOutboxProducerFactory: () -> KafkaProducerClient<ByteArray, ByteArray>,
         kafkaProducerLeaderElectionClient: LeaderElectionClient,
-    ): KafkaProducerRecordProcessor = KafkaProducerRecordProcessorBuilder
-        .builder()
-        .withProducerRepository(producerRepository)
-        .withRecordPublisher(BatchedKafkaProducerRecordPublisher(kafkaOutboxProducer))
-        .withLeaderElectionClient(kafkaProducerLeaderElectionClient)
-        .withTopicWhitelist(listOf(AKTIVITETSKORT_TOPIC))
-        .withRecordsBatchSize(100)
-        .withShutdownHookEnabled(false)
-        .build()
+    ): KafkaProducerRecordProcessor {
+        val producer = kafkaOutboxProducerFactory()
+        try {
+            return KafkaProducerRecordProcessorBuilder
+                .builder()
+                .withProducerRepository(producerRepository)
+                .withRecordPublisher(BatchedKafkaProducerRecordPublisher(producer))
+                .withLeaderElectionClient(kafkaProducerLeaderElectionClient)
+                .withTopicWhitelist(listOf(AKTIVITETSKORT_TOPIC))
+                .withRecordsBatchSize(100)
+                .withShutdownHookEnabled(false)
+                .build()
+        } catch (failure: Throwable) {
+            try {
+                producer.close()
+            } catch (closeFailure: Throwable) {
+                if (closeFailure !== failure) failure.addSuppressed(closeFailure)
+            }
+            throw failure
+        }
+    }
 }

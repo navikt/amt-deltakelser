@@ -111,6 +111,4 @@ management:
         enabled: true
 
 kafka:
-  outbox:
-    shutdown-timeout: 20s
   auto-offset-reset: earliest

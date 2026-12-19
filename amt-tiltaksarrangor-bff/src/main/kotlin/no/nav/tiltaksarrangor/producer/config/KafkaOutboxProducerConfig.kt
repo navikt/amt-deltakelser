@@ -16,15 +16,15 @@ import org.springframework.context.annotation.Profile
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty("kafka.enabled", havingValue = "true", matchIfMissing = true)
 class KafkaOutboxProducerConfig {
-    @Bean("kafkaOutboxProducer", destroyMethod = "")
+    @Bean("kafkaOutboxProducerFactory")
     @Profile("default")
-    fun kafkaOutboxProducer(meterRegistry: MeterRegistry): KafkaProducerClient<ByteArray, ByteArray> {
+    fun kafkaOutboxProducerFactory(meterRegistry: MeterRegistry): () -> KafkaProducerClient<ByteArray, ByteArray> = {
         val properties = KafkaPropertiesPreset.aivenDefaultProducerProperties(PRODUCER_ID).apply {
             put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, ByteArraySerializer::class.java)
             put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer::class.java)
         }
 
-        return KafkaProducerClientBuilder
+        KafkaProducerClientBuilder
             .builder<ByteArray, ByteArray>()
             .withProperties(properties)
             .withMetrics(meterRegistry)
@@ -32,12 +32,12 @@ class KafkaOutboxProducerConfig {
             .build()
     }
 
-    @Bean("kafkaOutboxProducer", destroyMethod = "")
+    @Bean("kafkaOutboxProducerFactory")
     @Profile("local")
-    fun localKafkaOutboxProducer(
+    fun localKafkaOutboxProducerFactory(
         @Value($$"${KAFKA_BROKERS:localhost:9092}") kafkaBrokers: String,
         meterRegistry: MeterRegistry,
-    ): KafkaProducerClient<ByteArray, ByteArray> {
+    ): () -> KafkaProducerClient<ByteArray, ByteArray> = {
         val properties = KafkaPropertiesBuilder
             .producerBuilder()
             .withBrokerUrl(kafkaBrokers)
@@ -46,7 +46,7 @@ class KafkaOutboxProducerConfig {
             .withSerializers(ByteArraySerializer::class.java, ByteArraySerializer::class.java)
             .build()
 
-        return KafkaProducerClientBuilder
+        KafkaProducerClientBuilder
             .builder<ByteArray, ByteArray>()
             .withProperties(properties)
             .withMetrics(meterRegistry)

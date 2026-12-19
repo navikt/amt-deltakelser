@@ -1,38 +1,38 @@
 package no.nav.tiltaksarrangor.producer.config
 
-import jakarta.annotation.PreDestroy
-import no.nav.amt.lib.spring.boot.kafka.KafkaOutboxLifecycleDelegate
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
-import no.nav.common.kafka.util.WorkerLifecycle.CloseTimeoutException
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.SmartLifecycle
 import org.springframework.stereotype.Component
-import java.time.Duration
 
 @Component
 @ConditionalOnProperty("kafka.enabled", havingValue = "true", matchIfMissing = true)
 class KafkaOutboxLifecycle(
-    producerRecordProcessor: KafkaProducerRecordProcessor,
-    @Value($$"${kafka.outbox.shutdown-timeout}") outboxShutdownTimeout: Duration,
+    private val producerRecordProcessor: KafkaProducerRecordProcessor,
 ) : SmartLifecycle {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val delegate = KafkaOutboxLifecycleDelegate(
-        shutdownPhaseTimeout = outboxShutdownTimeout,
-        startProcessor = producerRecordProcessor::start,
-        closeProcessor = producerRecordProcessor::closeAndAwait,
-        isTimeoutException = { it is CloseTimeoutException },
-        logInfo = log::info,
-        logWarn = log::warn,
-    )
 
-    override fun start() = delegate.start()
+    private var running = false
 
-    override fun stop() = delegate.stop()
+    override fun start() {
+        if (running) return
 
-    @PreDestroy
-    fun onDestroy() = delegate.onDestroy()
+        log.info("Starting Kafka outbox processor...")
+        producerRecordProcessor.start()
+        running = true
+    }
 
-    override fun isRunning() = delegate.isRunning
+    override fun stop() {
+        if (!running) return
+
+        log.info("Stopping Kafka outbox processor...")
+        try {
+            producerRecordProcessor.closeAndAwait()
+        } finally {
+            running = false
+        }
+    }
+
+    override fun isRunning() = running
 }

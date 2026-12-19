@@ -4,16 +4,26 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
 import io.mockk.verify
 import io.mockk.verifyOrder
+import no.nav.amt.aktivitetskort.kafka.config.KafkaOutboxProcessorConfiguration
+import no.nav.common.kafka.producer.KafkaProducerClient
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
+import no.nav.common.kafka.producer.feilhandtering.util.KafkaProducerRecordProcessorBuilder
+import no.nav.common.kafka.spring.PostgresJdbcTemplateProducerRepository
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import java.time.Duration
+import org.springframework.beans.BeansException
+import org.springframework.beans.factory.config.BeanDefinitionCustomizer
+import org.springframework.context.annotation.AnnotationConfigApplicationContext
+import org.springframework.jdbc.core.JdbcTemplate
+import java.util.function.Supplier
+import javax.sql.DataSource
 
 class KafkaOutboxLifecycleTest {
     private val processor = mockk<KafkaProducerRecordProcessor>(relaxUnitFun = true)
-    private val lifecycle = KafkaOutboxLifecycle(processor, Duration.ofSeconds(25))
+    private val lifecycle = KafkaOutboxLifecycle(processor)
 
     @Nested
     inner class Stop {
@@ -29,7 +39,7 @@ class KafkaOutboxLifecycleTest {
             lifecycle.isRunning shouldBe false
             verifyOrder {
                 processor.start()
-                processor.closeAndAwait(any())
+                processor.closeAndAwait()
             }
         }
 
@@ -37,7 +47,7 @@ class KafkaOutboxLifecycleTest {
         fun `setter status til stoppet selv om lukking feiler`() {
             // Arrange
             val failure = IllegalStateException("Simulert lukkefeil")
-            every { processor.closeAndAwait(any()) } throws failure
+            every { processor.closeAndAwait() } throws failure
             lifecycle.start()
 
             // Act
@@ -49,34 +59,56 @@ class KafkaOutboxLifecycleTest {
         }
     }
 
-    @Nested
-    inner class Destroy {
-        @Test
-        fun `lukker prosessor ved bean-destroy nar stop ikke er kalt`() {
-            // Arrange
+    @Test
+    fun `lukker produsenten ved oppstartsfeil etter at prosessoren er opprettet`() {
+        // Arrange
+        val producer = mockk<KafkaProducerClient<ByteArray, ByteArray>>(relaxUnitFun = true)
+        val context = AnnotationConfigApplicationContext()
+        context.beanFactory.registerSingleton("kafkaOutboxProducerFactory", { producer })
+        context.beanFactory.registerSingleton("producerRepository", mockk<PostgresJdbcTemplateProducerRepository>())
+        context.beanFactory.registerSingleton("jdbcTemplate", JdbcTemplate(mockk<DataSource>(relaxed = true)))
+        context.register(KafkaOutboxProcessorConfiguration::class.java)
+        context.registerBean(
+            "oppstartsfeil",
+            String::class.java,
+            Supplier { throw IllegalStateException("Simulert oppstartsfeil") },
+            BeanDefinitionCustomizer { it.setDependsOn("kafkaProducerRecordProcessor") },
+        )
 
-            // Act
-            lifecycle.onDestroy()
-
-            // Assert
-            verify(exactly = 1) {
-                processor.closeAndAwait(Duration.ofSeconds(25))
-            }
+        // Act
+        val exception = context.use { context ->
+            shouldThrow<BeansException> { context.refresh() }
         }
 
-        @Test
-        fun `lukker ikke prosessor pa nytt ved bean-destroy etter stop`() {
-            // Arrange
-            lifecycle.start()
-            lifecycle.stop()
+        // Assert
+        exception.mostSpecificCause.message shouldBe "Simulert oppstartsfeil"
+        verify(exactly = 1) { producer.close() }
+    }
+
+    @Test
+    fun `lukker produsenten hvis opprettelse av prosessoren feiler`() {
+        // Arrange
+        val producer = mockk<KafkaProducerClient<ByteArray, ByteArray>>()
+        val failure = IllegalStateException("Simulert oppstartsfeil")
+        val closeFailure = IllegalStateException("Simulert lukkefeil")
+        every { producer.close() } throws closeFailure
+
+        mockkStatic(KafkaProducerRecordProcessorBuilder::class) {
+            every { KafkaProducerRecordProcessorBuilder.builder() } throws failure
 
             // Act
-            lifecycle.onDestroy()
+            val exception = shouldThrow<IllegalStateException> {
+                KafkaOutboxProcessorConfiguration().kafkaProducerRecordProcessor(
+                    producerRepository = mockk(),
+                    kafkaOutboxProducerFactory = { producer },
+                    kafkaProducerLeaderElectionClient = { true },
+                )
+            }
 
             // Assert
-            verify(exactly = 1) {
-                processor.closeAndAwait(Duration.ofSeconds(25))
-            }
+            exception shouldBe failure
+            exception.suppressed.toList() shouldBe listOf(closeFailure)
+            verify(exactly = 1) { producer.close() }
         }
     }
 }

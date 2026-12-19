@@ -209,13 +209,10 @@ class KafkaOutboxTransactionTest(
             }
             val processor = KafkaOutboxProcessorConfiguration().kafkaProducerRecordProcessor(
                 producerRepository = producerRepository,
-                kafkaOutboxProducer = kafkaProducerClient,
+                kafkaOutboxProducerFactory = { kafkaProducerClient },
                 kafkaProducerLeaderElectionClient = { true },
             )
-            val lifecycle = KafkaOutboxLifecycle(
-                producerRecordProcessor = processor,
-                outboxShutdownTimeout = Duration.ofSeconds(25),
-            )
+            val lifecycle = KafkaOutboxLifecycle(processor)
 
             // Act
             try {

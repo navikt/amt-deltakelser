@@ -106,8 +106,6 @@ app:
       use-texas-token-exchange: ${USE_TEXAS_TOKEN_EXCHANGE:true}
 
 kafka:
-  outbox:
-    shutdown-timeout: 20s
   auto-offset-reset: earliest
 
 rest:
