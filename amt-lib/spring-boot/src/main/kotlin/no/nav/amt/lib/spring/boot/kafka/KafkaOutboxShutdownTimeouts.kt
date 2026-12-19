@@ -8,6 +8,4 @@ import java.time.Duration
  * @param shutdownPhaseTimeout total timeout for én shutdown-fase.
  * @return beregnet timeout-verdi for outbox-prosessor.
  */
-fun calculateKafkaOutboxShutdownTimeout(shutdownPhaseTimeout: Duration): Duration {
-    return Duration.ofMillis(shutdownPhaseTimeout.toMillis())
-}
+fun calculateKafkaOutboxShutdownTimeout(shutdownPhaseTimeout: Duration): Duration = Duration.ofMillis(shutdownPhaseTimeout.toMillis())
