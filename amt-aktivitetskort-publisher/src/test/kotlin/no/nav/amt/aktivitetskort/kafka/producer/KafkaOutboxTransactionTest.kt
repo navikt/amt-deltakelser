@@ -214,7 +214,6 @@ class KafkaOutboxTransactionTest(
             )
             val lifecycle = KafkaOutboxLifecycle(
                 producerRecordProcessor = processor,
-                kafkaOutboxProducer = kafkaProducerClient,
                 shutdownPhaseTimeout = Duration.ofSeconds(25),
             )
 

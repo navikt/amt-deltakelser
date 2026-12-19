@@ -5,20 +5,14 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verifyOrder
-import no.nav.common.kafka.producer.KafkaProducerClient
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
-import org.apache.kafka.clients.producer.Producer
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.time.Duration
 
 class KafkaOutboxLifecycleTest {
     private val processor = mockk<KafkaProducerRecordProcessor>(relaxUnitFun = true)
-    private val kafkaProducer = mockk<Producer<ByteArray, ByteArray>>(relaxUnitFun = true)
-    private val kafkaOutboxProducer = mockk<KafkaProducerClient<ByteArray, ByteArray>>(relaxUnitFun = true) {
-        every { getProducer() } returns kafkaProducer
-    }
-    private val lifecycle = KafkaOutboxLifecycle(processor, kafkaOutboxProducer, Duration.ofSeconds(25))
+    private val lifecycle = KafkaOutboxLifecycle(processor, Duration.ofSeconds(25))
 
     @Nested
     inner class Stop {
