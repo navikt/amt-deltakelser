@@ -52,7 +52,7 @@ class KafkaConfig(
         }
     }
 
-    @Bean
+    @Bean(destroyMethod = "")
     fun kafkaOutboxProducer(): KafkaProducerClient<ByteArray, ByteArray> {
         val properties = KafkaPropertiesPreset.aivenDefaultProducerProperties(PRODUCER_ID).apply {
             put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, ByteArraySerializer::class.java)
