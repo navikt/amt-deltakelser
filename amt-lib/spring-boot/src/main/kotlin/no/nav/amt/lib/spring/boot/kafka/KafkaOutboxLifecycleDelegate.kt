@@ -38,7 +38,7 @@ class KafkaOutboxLifecycleDelegate(
     private var fikkTimeoutVedStopp = false
 
     /** Timeout brukt ved normal lukking i stop(). */
-    private val processorCloseTimeout: Duration = calculateKafkaOutboxShutdownTimeout(shutdownPhaseTimeout)
+    private val processorCloseTimeout: Duration = Duration.ofMillis(shutdownPhaseTimeout.toMillis())
 
     /** Starter outbox-prosessoren én gang og markerer lifecycle som kjørende. */
     override fun start() {
