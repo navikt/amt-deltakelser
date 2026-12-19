@@ -15,11 +15,11 @@ import java.time.Duration
 @ConditionalOnProperty("kafka.enabled", havingValue = "true", matchIfMissing = true)
 class KafkaOutboxLifecycle(
     producerRecordProcessor: KafkaProducerRecordProcessor,
-    @Value($$"${spring.lifecycle.timeout-per-shutdown-phase}") shutdownPhaseTimeout: Duration,
+    @Value($$"${kafka.outbox.shutdown-timeout}") outboxShutdownTimeout: Duration,
 ) : SmartLifecycle {
     private val log = LoggerFactory.getLogger(javaClass)
     private val delegate = KafkaOutboxLifecycleDelegate(
-        shutdownPhaseTimeout = shutdownPhaseTimeout,
+        shutdownPhaseTimeout = outboxShutdownTimeout,
         startProcessor = producerRecordProcessor::start,
         closeProcessor = producerRecordProcessor::closeAndAwait,
         isTimeoutException = { it is CloseTimeoutException },

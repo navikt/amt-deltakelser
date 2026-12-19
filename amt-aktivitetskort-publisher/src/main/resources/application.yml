@@ -7,7 +7,7 @@ spring:
       enabled: true
 
   lifecycle:
-    timeout-per-shutdown-phase: 10s
+    timeout-per-shutdown-phase: 25s
 
   datasource:
     url: ${DB_JDBC_URL}
@@ -111,4 +111,6 @@ management:
         enabled: true
 
 kafka:
+  outbox:
+    shutdown-timeout: 20s
   auto-offset-reset: earliest

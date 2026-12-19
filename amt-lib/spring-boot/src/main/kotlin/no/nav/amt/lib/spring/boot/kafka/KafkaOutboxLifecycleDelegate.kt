@@ -6,12 +6,12 @@ import java.time.Duration
 /**
  * Felles lifecycle for Kafka outbox-prosessor i Spring.
  *
- * Klassen styrer oppstart/stopp av outbox-prosessoren med timeout-budsjett fra
- * `spring.lifecycle.timeout-per-shutdown-phase`, og støtter eksplisitt destroy-flyt når
+ * Klassen styrer oppstart/stopp av outbox-prosessoren med et eksplisitt timeout-budsjett,
+ * og støtter eksplisitt destroy-flyt når
  * applikasjonsoppstart feiler før `SmartLifecycle.stop()` blir kalt. Hvis stop() timeouter,
  * kan destroy gjøre ett ekstra avgrenset close-forsøk.
  *
- * @param shutdownPhaseTimeout timeout for Spring sin shutdown-fase.
+ * @param shutdownPhaseTimeout timeout for normal lukking i stop().
  * @param startProcessor funksjon som starter outbox-prosessoren.
  * @param closeProcessor funksjon som lukker outbox-prosessoren med timeout.
  * @param isTimeoutException funksjon som identifiserer timeout-feil fra underliggende implementasjon.
