@@ -1,7 +1,6 @@
 package no.nav.tiltaksarrangor.producer.config
 
-import no.nav.amt.lib.spring.boot.kafka.KafkaOutboxShutdownTimeouts
-import no.nav.amt.lib.spring.boot.kafka.calculateKafkaOutboxShutdownTimeouts
+import no.nav.amt.lib.spring.boot.kafka.calculateKafkaOutboxShutdownTimeout
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
 import no.nav.common.kafka.util.WorkerLifecycle.CloseTimeoutException
 import org.slf4j.LoggerFactory
@@ -20,7 +19,7 @@ class KafkaOutboxLifecycle(
     private val log = LoggerFactory.getLogger(javaClass)
 
     private var running = false
-    private val shutdownTimeouts: KafkaOutboxShutdownTimeouts = calculateKafkaOutboxShutdownTimeouts(shutdownPhaseTimeout)
+    private val processorCloseTimeout: Duration = calculateKafkaOutboxShutdownTimeout(shutdownPhaseTimeout)
 
     override fun start() {
         if (running) return
@@ -35,7 +34,7 @@ class KafkaOutboxLifecycle(
 
         log.info("Stopping Kafka outbox processor...")
         try {
-            producerRecordProcessor.closeAndAwait(shutdownTimeouts.processorCloseTimeout)
+            producerRecordProcessor.closeAndAwait(processorCloseTimeout)
         } catch (e: CloseTimeoutException) {
             log.warn("Outbox processor did not stop in time", e)
             throw e
