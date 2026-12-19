@@ -70,7 +70,9 @@ class KafkaOutboxLifecycleTest {
         context.beanFactory.registerSingleton("kafkaOutboxProducerProperties", Properties())
         context.beanFactory.registerSingleton("meterRegistry", SimpleMeterRegistry())
         context.beanFactory.registerSingleton("producerRepository", mockk<PostgresJdbcTemplateProducerRepository>())
-        context.beanFactory.registerSingleton("kafkaProducerLeaderElectionClient", LeaderElectionClient { true })
+        context.addBeanFactoryPostProcessor { beanFactory ->
+            beanFactory.registerSingleton("kafkaProducerLeaderElectionClient", LeaderElectionClient { true })
+        }
         context.beanFactory.registerSingleton("lockProvider", mockk<LockProvider>())
         context.register(KafkaOutboxProcessorConfiguration::class.java)
         context.registerBean(

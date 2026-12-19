@@ -10,6 +10,7 @@ import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.mockk.verifyOrder
 import no.nav.amt.aktivitetskort.kafka.config.KafkaOutboxProcessorConfiguration
+import no.nav.common.job.leader_election.LeaderElectionClient
 import no.nav.common.kafka.producer.KafkaProducerClient
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
 import no.nav.common.kafka.producer.feilhandtering.util.KafkaProducerRecordProcessorBuilder
@@ -72,6 +73,9 @@ class KafkaOutboxLifecycleTest {
         context.beanFactory.registerSingleton("meterRegistry", SimpleMeterRegistry())
         context.beanFactory.registerSingleton("producerRepository", mockk<PostgresJdbcTemplateProducerRepository>())
         context.beanFactory.registerSingleton("jdbcTemplate", JdbcTemplate(mockk<DataSource>(relaxed = true)))
+        context.addBeanFactoryPostProcessor { beanFactory ->
+            beanFactory.registerSingleton("kafkaProducerLeaderElectionClient", LeaderElectionClient { true })
+        }
         context.register(KafkaOutboxProcessorConfiguration::class.java)
         context.registerBean(
             "oppstartsfeil",
