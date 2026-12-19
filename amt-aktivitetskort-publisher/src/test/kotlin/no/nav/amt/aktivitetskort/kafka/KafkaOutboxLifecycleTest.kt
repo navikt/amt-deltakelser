@@ -138,7 +138,12 @@ class KafkaOutboxLifecycleTest {
         mockkStatic(KafkaProducerClientBuilder::class)
         try {
             every { KafkaProducerClientBuilder.builder<ByteArray, ByteArray>() } returns builder
-            return block()
+            val result = block()
+            verifyOrder {
+                builder.withShutdownHookEnabled(false)
+                builder.build()
+            }
+            return result
         } finally {
             unmockkStatic(KafkaProducerClientBuilder::class)
         }
