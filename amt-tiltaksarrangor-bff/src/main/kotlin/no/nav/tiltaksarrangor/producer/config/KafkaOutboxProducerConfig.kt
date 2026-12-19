@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Profile
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty("kafka.enabled", havingValue = "true", matchIfMissing = true)
 class KafkaOutboxProducerConfig {
-    @Bean("kafkaOutboxProducer")
+    @Bean("kafkaOutboxProducer", destroyMethod = "")
     @Profile("default")
     fun kafkaOutboxProducer(meterRegistry: MeterRegistry): KafkaProducerClient<ByteArray, ByteArray> {
         val properties = KafkaPropertiesPreset.aivenDefaultProducerProperties(PRODUCER_ID).apply {
@@ -28,10 +28,11 @@ class KafkaOutboxProducerConfig {
             .builder<ByteArray, ByteArray>()
             .withProperties(properties)
             .withMetrics(meterRegistry)
+            .withShutdownHookEnabled(false)
             .build()
     }
 
-    @Bean("kafkaOutboxProducer")
+    @Bean("kafkaOutboxProducer", destroyMethod = "")
     @Profile("local")
     fun localKafkaOutboxProducer(
         @Value($$"${KAFKA_BROKERS:localhost:9092}") kafkaBrokers: String,
@@ -49,6 +50,7 @@ class KafkaOutboxProducerConfig {
             .builder<ByteArray, ByteArray>()
             .withProperties(properties)
             .withMetrics(meterRegistry)
+            .withShutdownHookEnabled(false)
             .build()
     }
 

@@ -6,32 +6,45 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verifyOrder
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import java.time.Duration
 
 class KafkaOutboxLifecycleTest {
     private val processor = mockk<KafkaProducerRecordProcessor>(relaxUnitFun = true)
-    private val lifecycle = KafkaOutboxLifecycle(processor)
+    private val lifecycle = KafkaOutboxLifecycle(processor, Duration.ofSeconds(25))
 
-    @Test
-    fun `bruker bekreftet lukking ved stopp`() {
-        lifecycle.start()
-        lifecycle.stop()
+    @Nested
+    inner class Stop {
+        @Test
+        fun `bruker bekreftet lukking ved stopp`() {
+            // Arrange
+            lifecycle.start()
 
-        lifecycle.isRunning shouldBe false
-        verifyOrder {
-            processor.start()
-            processor.closeAndAwait()
+            // Act
+            lifecycle.stop()
+
+            // Assert
+            lifecycle.isRunning shouldBe false
+            verifyOrder {
+                processor.start()
+                processor.closeAndAwait(any())
+            }
         }
-    }
 
-    @Test
-    fun `setter status til stoppet selv om lukking feiler`() {
-        val failure = IllegalStateException("Simulert lukkefeil")
-        every { processor.closeAndAwait() } throws failure
-        lifecycle.start()
+        @Test
+        fun `setter status til stoppet selv om lukking feiler`() {
+            // Arrange
+            val failure = IllegalStateException("Simulert lukkefeil")
+            every { processor.closeAndAwait(any()) } throws failure
+            lifecycle.start()
 
-        shouldThrow<IllegalStateException> { lifecycle.stop() } shouldBe failure
+            // Act
+            val exception = shouldThrow<IllegalStateException> { lifecycle.stop() }
 
-        lifecycle.isRunning shouldBe false
+            // Assert
+            exception shouldBe failure
+            lifecycle.isRunning shouldBe false
+        }
     }
 }

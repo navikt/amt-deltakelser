@@ -18,7 +18,6 @@ import no.nav.amt.aktivitetskort.repositories.MeldingRepository
 import no.nav.amt.aktivitetskort.repositories.OppfolgingsperiodeRepository
 import no.nav.amt.aktivitetskort.service.AktivitetskortService
 import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
-import no.nav.common.job.leader_election.LeaderElectionClient
 import no.nav.common.kafka.producer.KafkaProducerClient
 import no.nav.common.kafka.spring.PostgresJdbcTemplateProducerRepository
 import org.apache.kafka.clients.producer.Callback
@@ -211,9 +210,12 @@ class KafkaOutboxTransactionTest(
             val processor = KafkaOutboxProcessorConfiguration().kafkaProducerRecordProcessor(
                 producerRepository = producerRepository,
                 kafkaOutboxProducer = kafkaProducerClient,
-                kafkaProducerLeaderElectionClient = LeaderElectionClient { true },
+                kafkaProducerLeaderElectionClient = { true },
             )
-            val lifecycle = KafkaOutboxLifecycle(processor)
+            val lifecycle = KafkaOutboxLifecycle(
+                producerRecordProcessor = processor,
+                shutdownPhaseTimeout = Duration.ofSeconds(25),
+            )
 
             // Act
             try {
