@@ -65,6 +65,40 @@ class KafkaOutboxLifecycleTest {
     }
 
     @Test
+    fun `lukker produsenten én gang ved stopp og destruksjon av Spring-konteksten`() {
+        // Arrange
+        val producer = mockk<KafkaProducerClient<ByteArray, ByteArray>>(relaxUnitFun = true)
+        val context = AnnotationConfigApplicationContext()
+        context.beanFactory.registerSingleton("kafkaOutboxProducerProperties", Properties())
+        context.beanFactory.registerSingleton("meterRegistry", SimpleMeterRegistry())
+        context.beanFactory.registerSingleton("producerRepository", mockk<PostgresJdbcTemplateProducerRepository>())
+        context.beanFactory.registerSingleton("jdbcTemplate", JdbcTemplate(mockk<DataSource>(relaxed = true)))
+        context.addBeanFactoryPostProcessor { beanFactory ->
+            beanFactory.registerSingleton("kafkaProducerLeaderElectionClient", LeaderElectionClient { false })
+        }
+        context.register(KafkaOutboxProcessorConfiguration::class.java, KafkaOutboxLifecycle::class.java)
+
+        medProdusent(producer) {
+            context.use {
+                context.refresh()
+                val outboxLifecycle = context.getBean(KafkaOutboxLifecycle::class.java)
+                outboxLifecycle.isRunning shouldBe true
+                context.beanFactory.getBeanDefinition("kafkaProducerRecordProcessor").destroyMethodName shouldBe "closeAndAwait"
+                verify(exactly = 0) { producer.close() }
+
+                // Act
+                context.stop()
+
+                // Assert
+                outboxLifecycle.isRunning shouldBe false
+                verify(exactly = 1) { producer.close() }
+            }
+        }
+
+        verify(exactly = 1) { producer.close() }
+    }
+
+    @Test
     fun `lukker produsenten ved oppstartsfeil etter at prosessoren er opprettet`() {
         // Arrange
         val producer = mockk<KafkaProducerClient<ByteArray, ByteArray>>(relaxUnitFun = true)
