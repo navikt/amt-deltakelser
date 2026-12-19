@@ -20,7 +20,7 @@ class KafkaOutboxProcessorConfiguration {
     @Bean
     fun kafkaProducerLeaderElectionClient(lockProvider: LockProvider): LeaderElectionClient = ShedLockLeaderElectionClient(lockProvider)
 
-    @Bean(destroyMethod = "close")
+    @Bean(destroyMethod = "")
     fun kafkaProducerRecordProcessor(
         producerRepository: PostgresJdbcTemplateProducerRepository,
         @Qualifier("kafkaOutboxProducer")
