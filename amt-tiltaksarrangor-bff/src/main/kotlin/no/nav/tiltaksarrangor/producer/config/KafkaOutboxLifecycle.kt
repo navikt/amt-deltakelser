@@ -1,6 +1,7 @@
 package no.nav.tiltaksarrangor.producer.config
 
-import no.nav.amt.lib.spring.boot.kafka.calculateKafkaOutboxShutdownTimeout
+import jakarta.annotation.PreDestroy
+import no.nav.amt.lib.spring.boot.kafka.KafkaOutboxLifecycleDelegate
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
 import no.nav.common.kafka.util.WorkerLifecycle.CloseTimeoutException
 import org.slf4j.LoggerFactory
@@ -13,35 +14,25 @@ import java.time.Duration
 @Component
 @ConditionalOnProperty("kafka.enabled", havingValue = "true", matchIfMissing = true)
 class KafkaOutboxLifecycle(
-    private val producerRecordProcessor: KafkaProducerRecordProcessor,
+    producerRecordProcessor: KafkaProducerRecordProcessor,
     @Value($$"${spring.lifecycle.timeout-per-shutdown-phase}") shutdownPhaseTimeout: Duration,
 ) : SmartLifecycle {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val delegate = KafkaOutboxLifecycleDelegate(
+        shutdownPhaseTimeout = shutdownPhaseTimeout,
+        startProcessor = producerRecordProcessor::start,
+        closeProcessor = producerRecordProcessor::closeAndAwait,
+        isTimeoutException = { it is CloseTimeoutException },
+        logInfo = log::info,
+        logWarn = log::warn,
+    )
 
-    private var running = false
-    private val processorCloseTimeout: Duration = calculateKafkaOutboxShutdownTimeout(shutdownPhaseTimeout)
+    override fun start() = delegate.start()
 
-    override fun start() {
-        if (running) return
+    override fun stop() = delegate.stop()
 
-        log.info("Starting Kafka outbox processor...")
-        producerRecordProcessor.start()
-        running = true
-    }
+    @PreDestroy
+    fun onDestroy() = delegate.onDestroy()
 
-    override fun stop() {
-        if (!running) return
-
-        log.info("Stopping Kafka outbox processor...")
-        try {
-            producerRecordProcessor.closeAndAwait(processorCloseTimeout)
-        } catch (e: CloseTimeoutException) {
-            log.warn("Outbox processor did not stop in time", e)
-            throw e
-        } finally {
-            running = false
-        }
-    }
-
-    override fun isRunning() = running
+    override fun isRunning() = delegate.isRunning
 }

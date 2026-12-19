@@ -4,6 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import io.mockk.verifyOrder
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
 import org.junit.jupiter.api.Nested
@@ -45,6 +46,37 @@ class KafkaOutboxLifecycleTest {
             // Assert
             exception shouldBe failure
             lifecycle.isRunning shouldBe false
+        }
+    }
+
+    @Nested
+    inner class Destroy {
+        @Test
+        fun `lukker prosessor ved bean-destroy nar stop ikke er kalt`() {
+            // Arrange
+
+            // Act
+            lifecycle.onDestroy()
+
+            // Assert
+            verify(exactly = 1) {
+                processor.closeAndAwait(Duration.ofSeconds(25))
+            }
+        }
+
+        @Test
+        fun `lukker ikke prosessor pa nytt ved bean-destroy etter stop`() {
+            // Arrange
+            lifecycle.start()
+            lifecycle.stop()
+
+            // Act
+            lifecycle.onDestroy()
+
+            // Assert
+            verify(exactly = 1) {
+                processor.closeAndAwait(Duration.ofSeconds(25))
+            }
         }
     }
 }

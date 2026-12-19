@@ -17,7 +17,6 @@ spec:
             envVarPrefix: DB
         diskAutoresize: false
   port: 8080
-  terminationGracePeriodSeconds: 60
 
   prometheus:
     enabled: true

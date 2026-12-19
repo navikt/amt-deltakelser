@@ -7,7 +7,7 @@ spring:
       enabled: true
 
   lifecycle:
-    timeout-per-shutdown-phase: 25s
+    timeout-per-shutdown-phase: 20s
 
   datasource:
     url: ${DB_JDBC_URL}
