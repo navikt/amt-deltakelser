@@ -2,15 +2,18 @@ package no.nav.amt.aktivitetskort.kafka
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.mockk.verifyOrder
 import no.nav.amt.aktivitetskort.kafka.config.KafkaOutboxProcessorConfiguration
 import no.nav.common.kafka.producer.KafkaProducerClient
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
 import no.nav.common.kafka.producer.feilhandtering.util.KafkaProducerRecordProcessorBuilder
+import no.nav.common.kafka.producer.util.KafkaProducerClientBuilder
 import no.nav.common.kafka.spring.PostgresJdbcTemplateProducerRepository
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -18,6 +21,7 @@ import org.springframework.beans.BeansException
 import org.springframework.beans.factory.config.BeanDefinitionCustomizer
 import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.jdbc.core.JdbcTemplate
+import java.util.Properties
 import java.util.function.Supplier
 import javax.sql.DataSource
 
@@ -64,7 +68,8 @@ class KafkaOutboxLifecycleTest {
         // Arrange
         val producer = mockk<KafkaProducerClient<ByteArray, ByteArray>>(relaxUnitFun = true)
         val context = AnnotationConfigApplicationContext()
-        context.beanFactory.registerSingleton("kafkaOutboxProducerFactory", { producer })
+        context.beanFactory.registerSingleton("kafkaOutboxProducerProperties", Properties())
+        context.beanFactory.registerSingleton("meterRegistry", SimpleMeterRegistry())
         context.beanFactory.registerSingleton("producerRepository", mockk<PostgresJdbcTemplateProducerRepository>())
         context.beanFactory.registerSingleton("jdbcTemplate", JdbcTemplate(mockk<DataSource>(relaxed = true)))
         context.register(KafkaOutboxProcessorConfiguration::class.java)
@@ -76,8 +81,10 @@ class KafkaOutboxLifecycleTest {
         )
 
         // Act
-        val exception = context.use { context ->
-            shouldThrow<BeansException> { context.refresh() }
+        val exception = medProdusent(producer) {
+            context.use {
+                shouldThrow<BeansException> { context.refresh() }
+            }
         }
 
         // Assert
@@ -93,22 +100,43 @@ class KafkaOutboxLifecycleTest {
         val closeFailure = IllegalStateException("Simulert lukkefeil")
         every { producer.close() } throws closeFailure
 
-        mockkStatic(KafkaProducerRecordProcessorBuilder::class) {
-            every { KafkaProducerRecordProcessorBuilder.builder() } throws failure
+        medProdusent(producer) {
+            mockkStatic(KafkaProducerRecordProcessorBuilder::class) {
+                every { KafkaProducerRecordProcessorBuilder.builder() } throws failure
 
-            // Act
-            val exception = shouldThrow<IllegalStateException> {
-                KafkaOutboxProcessorConfiguration().kafkaProducerRecordProcessor(
-                    producerRepository = mockk(),
-                    kafkaOutboxProducerFactory = { producer },
-                    kafkaProducerLeaderElectionClient = { true },
-                )
+                // Act
+                val exception = shouldThrow<IllegalStateException> {
+                    KafkaOutboxProcessorConfiguration().kafkaProducerRecordProcessor(
+                        producerRepository = mockk(),
+                        kafkaOutboxProducerProperties = Properties(),
+                        meterRegistry = SimpleMeterRegistry(),
+                        kafkaProducerLeaderElectionClient = { true },
+                    )
+                }
+
+                // Assert
+                exception shouldBe failure
+                exception.suppressed.toList() shouldBe listOf(closeFailure)
+                verify(exactly = 1) { producer.close() }
             }
+        }
+    }
 
-            // Assert
-            exception shouldBe failure
-            exception.suppressed.toList() shouldBe listOf(closeFailure)
-            verify(exactly = 1) { producer.close() }
+    private fun <T> medProdusent(
+        producer: KafkaProducerClient<ByteArray, ByteArray>,
+        block: () -> T,
+    ): T {
+        val builder = mockk<KafkaProducerClientBuilder<ByteArray, ByteArray>>()
+        every { builder.withProperties(any()) } returns builder
+        every { builder.withMetrics(any()) } returns builder
+        every { builder.withShutdownHookEnabled(false) } returns builder
+        every { builder.build() } returns producer
+        mockkStatic(KafkaProducerClientBuilder::class)
+        try {
+            every { KafkaProducerClientBuilder.builder<ByteArray, ByteArray>() } returns builder
+            return block()
+        } finally {
+            unmockkStatic(KafkaProducerClientBuilder::class)
         }
     }
 }

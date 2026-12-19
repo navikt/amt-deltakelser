@@ -3,8 +3,11 @@ package no.nav.amt.aktivitetskort.kafka.producer
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import no.nav.amt.aktivitetskort.IntegrationTestBase
 import no.nav.amt.aktivitetskort.database.TestData
 import no.nav.amt.aktivitetskort.domain.Deltaker
@@ -19,6 +22,7 @@ import no.nav.amt.aktivitetskort.repositories.OppfolgingsperiodeRepository
 import no.nav.amt.aktivitetskort.service.AktivitetskortService
 import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import no.nav.common.kafka.producer.KafkaProducerClient
+import no.nav.common.kafka.producer.util.KafkaProducerClientBuilder
 import no.nav.common.kafka.spring.PostgresJdbcTemplateProducerRepository
 import org.apache.kafka.clients.producer.Callback
 import org.apache.kafka.clients.producer.Producer
@@ -33,6 +37,7 @@ import org.springframework.jdbc.core.queryForObject
 import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Duration
+import java.util.Properties
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicReference
@@ -207,11 +212,23 @@ class KafkaOutboxTransactionTest(
                     CompletableFuture.completedFuture(mockk())
                 }
             }
-            val processor = KafkaOutboxProcessorConfiguration().kafkaProducerRecordProcessor(
-                producerRepository = producerRepository,
-                kafkaOutboxProducerFactory = { kafkaProducerClient },
-                kafkaProducerLeaderElectionClient = { true },
-            )
+            val producerBuilder = mockk<KafkaProducerClientBuilder<ByteArray, ByteArray>>()
+            every { producerBuilder.withProperties(any()) } returns producerBuilder
+            every { producerBuilder.withMetrics(any()) } returns producerBuilder
+            every { producerBuilder.withShutdownHookEnabled(false) } returns producerBuilder
+            every { producerBuilder.build() } returns kafkaProducerClient
+            mockkStatic(KafkaProducerClientBuilder::class)
+            val processor = try {
+                every { KafkaProducerClientBuilder.builder<ByteArray, ByteArray>() } returns producerBuilder
+                KafkaOutboxProcessorConfiguration().kafkaProducerRecordProcessor(
+                    producerRepository = producerRepository,
+                    kafkaOutboxProducerProperties = Properties(),
+                    meterRegistry = SimpleMeterRegistry(),
+                    kafkaProducerLeaderElectionClient = { true },
+                )
+            } finally {
+                unmockkStatic(KafkaProducerClientBuilder::class)
+            }
             val lifecycle = KafkaOutboxLifecycle(processor)
 
             // Act
