@@ -6,9 +6,10 @@ import java.time.Duration
 /**
  * Felles lifecycle for Kafka outbox-prosessor i Spring.
  *
- * Klassen styrer oppstart/stopp av outbox-prosessoren med samme timeout-budsjett som
+ * Klassen styrer oppstart/stopp av outbox-prosessoren med timeout-budsjett fra
  * `spring.lifecycle.timeout-per-shutdown-phase`, og støtter eksplisitt destroy-flyt når
- * applikasjonsoppstart feiler før `SmartLifecycle.stop()` blir kalt.
+ * applikasjonsoppstart feiler før `SmartLifecycle.stop()` blir kalt. Hvis stop() timeouter,
+ * kan destroy gjøre ett ekstra avgrenset close-forsøk.
  *
  * @param shutdownPhaseTimeout timeout for Spring sin shutdown-fase.
  * @param startProcessor funksjon som starter outbox-prosessoren.
@@ -16,7 +17,7 @@ import java.time.Duration
  * @param isTimeoutException funksjon som identifiserer timeout-feil fra underliggende implementasjon.
  * @param logInfo funksjon for info-logging.
  * @param logWarn funksjon for warning-logging.
- * @param nowNanos monotont klokkegrunnlag for delt close-budsjett mellom stop og destroy.
+ * @param destroyRetryTimeout timeout for ett ekstra close-forsøk i destroy etter timeout i stop.
  */
 class KafkaOutboxLifecycleDelegate(
     shutdownPhaseTimeout: Duration,
@@ -25,7 +26,7 @@ class KafkaOutboxLifecycleDelegate(
     private val isTimeoutException: (Exception) -> Boolean,
     private val logInfo: (String) -> Unit,
     private val logWarn: (String, Throwable) -> Unit,
-    private val nowNanos: () -> Long = System::nanoTime,
+    private val destroyRetryTimeout: Duration = Duration.ofSeconds(5),
 ) : SmartLifecycle {
     /** Om prosessoren er startet i denne lifecycle-instansen. */
     private var running = false
@@ -36,14 +37,8 @@ class KafkaOutboxLifecycleDelegate(
     /** Om stop() fikk timeout og destroy derfor skal forsøke videre venting. */
     private var fikkTimeoutVedStopp = false
 
-    /** Konfigurert totalbudsjett for outbox-lukking i én shutdown-fase. */
+    /** Timeout brukt ved normal lukking i stop(). */
     private val processorCloseTimeout: Duration = calculateKafkaOutboxShutdownTimeout(shutdownPhaseTimeout)
-
-    /** Samme budsjett i nanosekunder for presis beregning av gjenstående tid. */
-    private val processorCloseTimeoutNanos = processorCloseTimeout.toNanos()
-
-    /** Absolutt deadline for delt close-budsjett mellom stop() og onDestroy(). */
-    private var closeDeadlineNanos: Long? = null
 
     /** Starter outbox-prosessoren én gang og markerer lifecycle som kjørende. */
     override fun start() {
@@ -70,38 +65,30 @@ class KafkaOutboxLifecycleDelegate(
      * Kjører opprydding ved bean-destruksjon.
      *
      * Hvis stop() aldri ble kalt, eller stop() fikk timeout, forsøkes close på nytt
-     * med resterende tid fra samme budsjett.
+     * med et separat, avgrenset timeout-vindu.
      */
     fun onDestroy() {
         if (!skalLukkeVedDestroy()) return
 
         logInfo("Closing Kafka outbox processor during bean destroy")
+        val timeout = if (fikkTimeoutVedStopp) destroyRetryTimeout else processorCloseTimeout
         lukkingForsokt = true
         fikkTimeoutVedStopp = false
-        lukkMedDeltBudsjett(timeoutMelding = "Outbox processor did not stop in time during bean destroy")
+        lukkMedTimeout(
+            timeout = timeout,
+            timeoutMelding = "Outbox processor did not stop in time during bean destroy",
+        )
     }
 
     /** Returnerer om lifecycle anses som kjørende. */
     override fun isRunning() = running
 
-    /**
-     * Beregner timeout for neste close-kall innen ett delt budsjett.
-     *
-     * Første kall oppretter en deadline basert på `shutdownPhaseTimeout`.
-     * Senere kall returnerer kun gjenstående tid frem til samme deadline.
-     */
-    private fun nesteCloseTimeout(): Duration {
-        val now = nowNanos()
-        val deadline = closeDeadlineNanos ?: (now + processorCloseTimeoutNanos).also { closeDeadlineNanos = it }
-        val remainingNanos = (deadline - now).coerceAtLeast(0)
-        return Duration.ofNanos(remainingNanos)
-    }
-
     /** Utfører stop-flyt og markerer alltid lifecycle som stoppet etter forsøk. */
     private fun lukkVedStop() {
         lukkingForsokt = true
         try {
-            lukkMedDeltBudsjett(
+            lukkMedTimeout(
+                timeout = processorCloseTimeout,
                 timeoutMelding = "Outbox processor did not stop in time",
                 vedTimeout = { fikkTimeoutVedStopp = true },
             )
@@ -110,18 +97,14 @@ class KafkaOutboxLifecycleDelegate(
         }
     }
 
-    /**
-     * Lukker prosessor med delt tidsbudsjett.
-     *
-     * @param timeoutMelding melding som logges dersom feilen klassifiseres som timeout.
-     * @param vedTimeout callback som kjøres når timeout oppdages.
-     */
-    private fun lukkMedDeltBudsjett(
+    /** Lukker prosessor med valgt timeout-vindu. */
+    private fun lukkMedTimeout(
+        timeout: Duration,
         timeoutMelding: String,
         vedTimeout: () -> Unit = {},
     ) {
         try {
-            closeProcessor(nesteCloseTimeout())
+            closeProcessor(timeout)
         } catch (e: Exception) {
             if (isTimeoutException(e)) {
                 vedTimeout()

@@ -134,7 +134,6 @@ class KafkaOutboxLifecycleDelegateTest {
             var closeCount = 0
             val closeTimeouts = mutableListOf<Duration>()
             val timeoutFailure = IllegalStateException("timeout")
-            var now = 0L
             val delegate = KafkaOutboxLifecycleDelegate(
                 shutdownPhaseTimeout = Duration.ofSeconds(20),
                 startProcessor = {},
@@ -146,30 +145,28 @@ class KafkaOutboxLifecycleDelegateTest {
                 isTimeoutException = { it === timeoutFailure },
                 logInfo = {},
                 logWarn = { _, _ -> },
-                nowNanos = { now },
             )
             delegate.start()
             shouldThrow<IllegalStateException> {
                 delegate.stop()
             }
-            now = Duration.ofSeconds(5).toNanos()
 
             // Act
             delegate.onDestroy()
 
             // Assert
             closeCount shouldBe 2
-            closeTimeouts shouldContainExactly listOf(Duration.ofSeconds(20), Duration.ofSeconds(15))
+            closeTimeouts shouldContainExactly listOf(Duration.ofSeconds(20), Duration.ofSeconds(5))
         }
 
         @Test
-        fun `bruker null timeout ved destroy nar budsjettet er oppbrukt`() {
+        fun `bruker konfigurert retry-timeout ved destroy etter timeout i stop`() {
             // Arrange
             val closeTimeouts = mutableListOf<Duration>()
             val timeoutFailure = IllegalStateException("timeout")
-            var now = 0L
             val delegate = KafkaOutboxLifecycleDelegate(
                 shutdownPhaseTimeout = Duration.ofSeconds(20),
+                destroyRetryTimeout = Duration.ofSeconds(3),
                 startProcessor = {},
                 closeProcessor = { timeout ->
                     closeTimeouts.add(timeout)
@@ -178,19 +175,17 @@ class KafkaOutboxLifecycleDelegateTest {
                 isTimeoutException = { it === timeoutFailure },
                 logInfo = {},
                 logWarn = { _, _ -> },
-                nowNanos = { now },
             )
             delegate.start()
             shouldThrow<IllegalStateException> {
                 delegate.stop()
             }
-            now = Duration.ofSeconds(25).toNanos()
 
             // Act
             delegate.onDestroy()
 
             // Assert
-            closeTimeouts shouldContainExactly listOf(Duration.ofSeconds(20), Duration.ZERO)
+            closeTimeouts shouldContainExactly listOf(Duration.ofSeconds(20), Duration.ofSeconds(3))
         }
 
         @Test
@@ -198,7 +193,6 @@ class KafkaOutboxLifecycleDelegateTest {
             // Arrange
             var closeCount = 0
             val timeoutFailure = IllegalStateException("timeout")
-            var now = 0L
             val delegate = KafkaOutboxLifecycleDelegate(
                 shutdownPhaseTimeout = Duration.ofSeconds(20),
                 startProcessor = {},
@@ -209,13 +203,11 @@ class KafkaOutboxLifecycleDelegateTest {
                 isTimeoutException = { it === timeoutFailure },
                 logInfo = {},
                 logWarn = { _, _ -> },
-                nowNanos = { now },
             )
             delegate.start()
             shouldThrow<IllegalStateException> {
                 delegate.stop()
             }
-            now = Duration.ofSeconds(5).toNanos()
 
             // Act
             shouldThrow<IllegalStateException> {
