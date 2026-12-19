@@ -21,12 +21,13 @@ class KafkaOutboxLifecycleDelegate(
     shutdownPhaseTimeout: Duration,
     private val startProcessor: () -> Unit,
     private val closeProcessor: (Duration) -> Unit,
-    private val isTimeoutException: (Throwable) -> Boolean,
+    private val isTimeoutException: (Exception) -> Boolean,
     private val logInfo: (String) -> Unit,
     private val logWarn: (String, Throwable) -> Unit,
 ) : SmartLifecycle {
     private var running = false
     private var lukkingForsokt = false
+    private var fikkTimeoutVedStopp = false
     private val processorCloseTimeout: Duration = calculateKafkaOutboxShutdownTimeout(shutdownPhaseTimeout)
 
     override fun start() {
@@ -44,8 +45,9 @@ class KafkaOutboxLifecycleDelegate(
         lukkingForsokt = true
         try {
             closeProcessor(processorCloseTimeout)
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             if (isTimeoutException(e)) {
+                fikkTimeoutVedStopp = true
                 logWarn("Outbox processor did not stop in time", e)
             }
             throw e
@@ -55,13 +57,14 @@ class KafkaOutboxLifecycleDelegate(
     }
 
     fun onDestroy() {
-        if (lukkingForsokt) return
+        if (lukkingForsokt && !fikkTimeoutVedStopp) return
 
         logInfo("Closing Kafka outbox processor during bean destroy")
         lukkingForsokt = true
+        fikkTimeoutVedStopp = false
         try {
             closeProcessor(processorCloseTimeout)
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             if (isTimeoutException(e)) {
                 logWarn("Outbox processor did not stop in time during bean destroy", e)
             }

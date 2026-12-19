@@ -127,5 +127,33 @@ class KafkaOutboxLifecycleDelegateTest {
             // Assert
             closeCount shouldBe 1
         }
+
+        @Test
+        fun `venter videre ved destroy nar stop fikk timeout`() {
+            // Arrange
+            var closeCount = 0
+            val timeoutFailure = IllegalStateException("timeout")
+            val delegate = KafkaOutboxLifecycleDelegate(
+                shutdownPhaseTimeout = Duration.ofSeconds(20),
+                startProcessor = {},
+                closeProcessor = {
+                    closeCount++
+                    if (closeCount == 1) throw timeoutFailure
+                },
+                isTimeoutException = { it === timeoutFailure },
+                logInfo = {},
+                logWarn = { _, _ -> },
+            )
+            delegate.start()
+            shouldThrow<IllegalStateException> {
+                delegate.stop()
+            }
+
+            // Act
+            delegate.onDestroy()
+
+            // Assert
+            closeCount shouldBe 2
+        }
     }
 }
