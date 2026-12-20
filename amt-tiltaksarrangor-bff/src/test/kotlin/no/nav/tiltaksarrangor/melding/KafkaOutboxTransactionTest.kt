@@ -6,11 +6,10 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import no.nav.amt.lib.models.arrangor.melding.ForslagFraTiltaksarrangor
-import no.nav.common.job.leader_election.LeaderElectionClient
 import no.nav.common.kafka.producer.KafkaProducerClient
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
 import no.nav.common.kafka.producer.feilhandtering.StoredProducerRecord
-import no.nav.common.kafka.producer.feilhandtering.publisher.BatchedKafkaProducerRecordPublisher
+import no.nav.common.kafka.producer.feilhandtering.publisher.QueuedKafkaProducerRecordPublisher
 import no.nav.common.kafka.producer.feilhandtering.util.KafkaProducerRecordProcessorBuilder
 import no.nav.common.kafka.spring.PostgresJdbcTemplateProducerRepository
 import no.nav.tiltaksarrangor.IntegrationTestBase
@@ -18,9 +17,6 @@ import no.nav.tiltaksarrangor.melding.endring.EndringService
 import no.nav.tiltaksarrangor.melding.endring.request.LeggTilOppstartsdatoRequest
 import no.nav.tiltaksarrangor.melding.forslag.forlengDeltakelseForslag
 import no.nav.tiltaksarrangor.testutils.DeltakerContext
-import org.apache.kafka.clients.producer.Callback
-import org.apache.kafka.clients.producer.Producer
-import org.apache.kafka.clients.producer.RecordMetadata
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.dao.DataIntegrityViolationException
@@ -29,7 +25,6 @@ import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.module.kotlin.readValue
 import java.time.LocalDate
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -95,21 +90,17 @@ class KafkaOutboxTransactionTest(
             ),
         )
         val producerClient = mockk<KafkaProducerClient<ByteArray, ByteArray>>(relaxUnitFun = true)
-        val producer = mockk<Producer<ByteArray, ByteArray>>(relaxUnitFun = true)
         val retryStarted = CountDownLatch(1)
         val allowRetryToSucceed = CountDownLatch(1)
         val publishAttempts = AtomicInteger()
 
-        every { producerClient.getProducer() } returns producer
-        every { producerClient.send(any(), any()) } answers {
+        every { producerClient.sendSync(any()) } answers {
             if (publishAttempts.incrementAndGet() == 1) {
-                secondArg<Callback>().onCompletion(null, RuntimeException("Kafka unavailable"))
-            } else {
-                retryStarted.countDown()
-                check(allowRetryToSucceed.await(5, TimeUnit.SECONDS))
-                secondArg<Callback>().onCompletion(mockk<RecordMetadata>(), null)
+                throw IllegalStateException("Kafka er utilgjengelig")
             }
-            CompletableFuture.completedFuture(mockk<RecordMetadata>())
+            retryStarted.countDown()
+            check(allowRetryToSucceed.await(5, TimeUnit.SECONDS))
+            mockk()
         }
 
         val processor = createOutboxProcessor(producerClient)
@@ -118,13 +109,13 @@ class KafkaOutboxTransactionTest(
             processor.start()
 
             // Assert
-            verify(timeout = 5_000) { producerClient.send(any(), any()) }
+            verify(timeout = 5_000) { producerClient.sendSync(any()) }
             check(retryStarted.await(5, TimeUnit.SECONDS)) { "Outbox record was not retried" }
             jdbcTemplate.queryForObject<Int>("SELECT count(*) FROM kafka_producer_record") shouldBe 1
 
             allowRetryToSucceed.countDown()
 
-            verify(timeout = 5_000, atLeast = 2) { producerClient.send(any(), any()) }
+            verify(timeout = 5_000, atLeast = 2) { producerClient.sendSync(any()) }
             awaitOutboxCount(0) shouldBe true
             publishAttempts.get() shouldBe 2
         } finally {
@@ -166,8 +157,8 @@ class KafkaOutboxTransactionTest(
         KafkaProducerRecordProcessorBuilder
             .builder()
             .withProducerRepository(producerRepository)
-            .withRecordPublisher(BatchedKafkaProducerRecordPublisher(producerClient))
-            .withLeaderElectionClient(LeaderElectionClient { true })
+            .withRecordPublisher(QueuedKafkaProducerRecordPublisher(producerClient))
+            .withLeaderElectionClient { true }
             .withTopicWhitelist(listOf(MELDING_TOPIC))
             .withRecordsBatchSize(100)
             .withPollTimeoutMs(10)

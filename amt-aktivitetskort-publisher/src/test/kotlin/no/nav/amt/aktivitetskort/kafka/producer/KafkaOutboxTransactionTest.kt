@@ -24,10 +24,7 @@ import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import no.nav.common.kafka.producer.KafkaProducerClient
 import no.nav.common.kafka.producer.util.KafkaProducerClientBuilder
 import no.nav.common.kafka.spring.PostgresJdbcTemplateProducerRepository
-import org.apache.kafka.clients.producer.Callback
-import org.apache.kafka.clients.producer.Producer
 import org.apache.kafka.clients.producer.ProducerRecord
-import org.apache.kafka.clients.producer.RecordMetadata
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -39,7 +36,6 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.Duration
 import java.util.Properties
 import java.util.UUID
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicReference
 
 class KafkaOutboxTransactionTest(
@@ -203,13 +199,10 @@ class KafkaOutboxTransactionTest(
                 aktivitetskortProducer.send(melding.aktivitetskort)
             }
             val publishedRecord = AtomicReference<ProducerRecord<ByteArray, ByteArray>>()
-            val kafkaProducer = mockk<Producer<ByteArray, ByteArray>>(relaxed = true)
             val kafkaProducerClient = mockk<KafkaProducerClient<ByteArray, ByteArray>>(relaxed = true) {
-                every { getProducer() } returns kafkaProducer
-                every { send(any(), any()) } answers {
+                every { sendSync(any()) } answers {
                     publishedRecord.set(firstArg())
-                    secondArg<Callback>().onCompletion(mockk<RecordMetadata>(), null)
-                    CompletableFuture.completedFuture(mockk())
+                    mockk()
                 }
             }
             val producerBuilder = mockk<KafkaProducerClientBuilder<ByteArray, ByteArray>>()

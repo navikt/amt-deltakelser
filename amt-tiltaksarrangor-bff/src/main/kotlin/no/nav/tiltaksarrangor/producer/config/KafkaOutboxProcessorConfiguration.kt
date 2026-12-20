@@ -5,7 +5,7 @@ import net.javacrumbs.shedlock.core.LockProvider
 import no.nav.common.job.leader_election.LeaderElectionClient
 import no.nav.common.job.leader_election.ShedLockLeaderElectionClient
 import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
-import no.nav.common.kafka.producer.feilhandtering.publisher.BatchedKafkaProducerRecordPublisher
+import no.nav.common.kafka.producer.feilhandtering.publisher.QueuedKafkaProducerRecordPublisher
 import no.nav.common.kafka.producer.feilhandtering.util.KafkaProducerRecordProcessorBuilder
 import no.nav.common.kafka.producer.util.KafkaProducerClientBuilder
 import no.nav.common.kafka.spring.PostgresJdbcTemplateProducerRepository
@@ -41,7 +41,7 @@ class KafkaOutboxProcessorConfiguration {
             return KafkaProducerRecordProcessorBuilder
                 .builder()
                 .withProducerRepository(producerRepository)
-                .withRecordPublisher(BatchedKafkaProducerRecordPublisher(producer))
+                .withRecordPublisher(QueuedKafkaProducerRecordPublisher(producer))
                 .withLeaderElectionClient(kafkaProducerLeaderElectionClient)
                 .withTopicWhitelist(listOf(MELDING_TOPIC))
                 .withRecordsBatchSize(100)
