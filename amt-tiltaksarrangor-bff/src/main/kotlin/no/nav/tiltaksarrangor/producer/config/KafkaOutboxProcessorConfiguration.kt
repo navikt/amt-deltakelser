@@ -51,7 +51,7 @@ class KafkaOutboxProcessorConfiguration {
             try {
                 producer.close()
             } catch (closeFailure: Throwable) {
-                if (closeFailure !== failure) failure.addSuppressed(closeFailure)
+                failure.addSuppressed(closeFailure)
             }
             throw failure
         }
