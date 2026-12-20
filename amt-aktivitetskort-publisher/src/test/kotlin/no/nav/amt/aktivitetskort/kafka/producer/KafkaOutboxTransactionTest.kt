@@ -8,6 +8,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
+import io.mockk.verifySequence
 import no.nav.amt.aktivitetskort.IntegrationTestBase
 import no.nav.amt.aktivitetskort.database.TestData
 import no.nav.amt.aktivitetskort.domain.Deltaker
@@ -22,6 +24,8 @@ import no.nav.amt.aktivitetskort.repositories.OppfolgingsperiodeRepository
 import no.nav.amt.aktivitetskort.service.AktivitetskortService
 import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import no.nav.common.kafka.producer.KafkaProducerClient
+import no.nav.common.kafka.producer.feilhandtering.KafkaProducerRecordProcessor
+import no.nav.common.kafka.producer.feilhandtering.StoredProducerRecord
 import no.nav.common.kafka.producer.util.KafkaProducerClientBuilder
 import no.nav.common.kafka.spring.PostgresJdbcTemplateProducerRepository
 import org.apache.kafka.clients.producer.ProducerRecord
@@ -36,6 +40,9 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.Duration
 import java.util.Properties
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 class KafkaOutboxTransactionTest(
@@ -205,24 +212,7 @@ class KafkaOutboxTransactionTest(
                     mockk()
                 }
             }
-            val producerBuilder = mockk<KafkaProducerClientBuilder<ByteArray, ByteArray>>()
-            every { producerBuilder.withProperties(any()) } returns producerBuilder
-            every { producerBuilder.withMetrics(any()) } returns producerBuilder
-            every { producerBuilder.withShutdownHookEnabled(false) } returns producerBuilder
-            every { producerBuilder.build() } returns kafkaProducerClient
-            mockkStatic(KafkaProducerClientBuilder::class)
-            val processor = try {
-                every { KafkaProducerClientBuilder.builder<ByteArray, ByteArray>() } returns producerBuilder
-                KafkaOutboxProcessorConfiguration().kafkaProducerRecordProcessor(
-                    producerRepository = producerRepository,
-                    kafkaOutboxProducerProperties = Properties(),
-                    meterRegistry = SimpleMeterRegistry(),
-                    kafkaProducerLeaderElectionClient = { true },
-                )
-            } finally {
-                unmockkStatic(KafkaProducerClientBuilder::class)
-            }
-            val lifecycle = KafkaOutboxLifecycle(processor)
+            val lifecycle = KafkaOutboxLifecycle(createOutboxProcessor(kafkaProducerClient))
 
             // Act
             try {
@@ -239,6 +229,52 @@ class KafkaOutboxTransactionTest(
             jdbcTemplate.queryForObject<Int>(
                 "SELECT count(*) FROM kafka_producer_record",
             ) shouldBe 0
+        }
+
+        @Test
+        fun `sender ikke neste melding med samme nøkkel før ny sending av den første lykkes`() {
+            // Arrange
+            listOf("A", "B").forEach { value ->
+                producerRepository.storeRecord(
+                    StoredProducerRecord(AKTIVITETSKORT_TOPIC, "samme-nøkkel".toByteArray(), value.toByteArray(), "[]"),
+                )
+            }
+            val producerClient = mockk<KafkaProducerClient<ByteArray, ByteArray>>(relaxUnitFun = true)
+            val firstAttempt = AtomicBoolean(true)
+            val retryStarted = CountDownLatch(1)
+            val allowRetryToSucceed = CountDownLatch(1)
+            every { producerClient.sendSync(match { it.value().toString(Charsets.UTF_8) == "A" }) } answers {
+                if (firstAttempt.getAndSet(false)) {
+                    throw IllegalStateException("Simulert sendefeil")
+                }
+                retryStarted.countDown()
+                check(allowRetryToSucceed.await(10, TimeUnit.SECONDS))
+                mockk()
+            }
+            every { producerClient.sendSync(match { it.value().toString(Charsets.UTF_8) == "B" }) } returns mockk()
+            val processor = createOutboxProcessor(producerClient)
+
+            try {
+                // Act
+                processor.start()
+
+                // Assert
+                check(retryStarted.await(15, TimeUnit.SECONDS)) { "Melding A ble ikke forsøkt sendt på nytt" }
+                verify(exactly = 0) { producerClient.sendSync(match { it.value().toString(Charsets.UTF_8) == "B" }) }
+                jdbcTemplate.queryForObject<Int>("SELECT count(*) FROM kafka_producer_record") shouldBe 2
+
+                allowRetryToSucceed.countDown()
+                awaitOutboxDrain()
+
+                verifySequence {
+                    producerClient.sendSync(match { it.value().toString(Charsets.UTF_8) == "A" })
+                    producerClient.sendSync(match { it.value().toString(Charsets.UTF_8) == "A" })
+                    producerClient.sendSync(match { it.value().toString(Charsets.UTF_8) == "B" })
+                }
+            } finally {
+                allowRetryToSucceed.countDown()
+                processor.closeAndAwait()
+            }
         }
     }
 
@@ -307,6 +343,26 @@ class KafkaOutboxTransactionTest(
             deltakerlisteId = deltakerliste.id,
             arrangorId = arrangor.id,
         )
+    }
+
+    private fun createOutboxProcessor(producerClient: KafkaProducerClient<ByteArray, ByteArray>): KafkaProducerRecordProcessor {
+        val producerBuilder = mockk<KafkaProducerClientBuilder<ByteArray, ByteArray>>()
+        every { producerBuilder.withProperties(any()) } returns producerBuilder
+        every { producerBuilder.withMetrics(any()) } returns producerBuilder
+        every { producerBuilder.withShutdownHookEnabled(false) } returns producerBuilder
+        every { producerBuilder.build() } returns producerClient
+        mockkStatic(KafkaProducerClientBuilder::class)
+        return try {
+            every { KafkaProducerClientBuilder.builder<ByteArray, ByteArray>() } returns producerBuilder
+            KafkaOutboxProcessorConfiguration().kafkaProducerRecordProcessor(
+                producerRepository = producerRepository,
+                kafkaOutboxProducerProperties = Properties(),
+                meterRegistry = SimpleMeterRegistry(),
+                kafkaProducerLeaderElectionClient = { true },
+            )
+        } finally {
+            unmockkStatic(KafkaProducerClientBuilder::class)
+        }
     }
 
     private fun awaitOutboxDrain() {
