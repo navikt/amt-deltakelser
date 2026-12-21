@@ -211,7 +211,7 @@ class AktivitetskortService(
         } catch (e: IngenOppfolgingsperiodeException) {
             log.warn("Kan ikke opprette aktivitetskort for deltaker $deltakerId uten oppfølgingsperiode", e)
         } catch (e: HistoriskArenaDeltakerException) {
-            log.error("Kan ikke opprette aktivitetskort for historisk arena deltaker $deltakerId", e)
+            log.warn("Kan ikke opprette aktivitetskort for historisk arena deltaker $deltakerId", e)
         } catch (e: FeilOppfolgingsperiodeException) {
             log.info("Kan ikke opprette aktivitetskort for deltaker $deltakerId", e)
         }
