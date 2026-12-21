@@ -26,7 +26,7 @@ class AmtArenaAclClient(
 
         body.arenaHistId?.let {
             val msg = "amtId $amtId tilhører histdeltaker med id $it"
-            log.error(msg)
+            log.warn(msg)
             throw HistoriskArenaDeltakerException(message = msg)
         }
 
