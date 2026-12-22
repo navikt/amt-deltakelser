@@ -1,5 +1,6 @@
 package no.nav.amt.deltaker.enkeltplass
 
+import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.innbygger.NavBrukerService
 import no.nav.amt.deltaker.kafka.DeltakerProducerService
@@ -65,6 +66,7 @@ class EnkeltplassService(
     private val innsokService: InnsokService,
     private val distribuerEndringService: DistribuerEndringService,
     private val gjennomforingRequestProducerService: GjennomforingRequestProducerService,
+    private val digitalBrukerService: DigitalBrukerService,
 ) {
     suspend fun opprettKladd(
         tiltakskode: Tiltakskode,
@@ -283,6 +285,12 @@ class EnkeltplassService(
         }
         require(deltaker.status.type == DeltakerStatus.Type.KLADD || deltaker.status.type == DeltakerStatus.Type.UTKAST_TIL_PAMELDING) {
             "Kan ikke opprette gjennomforing hos Mulighetsrommet fordi deltaker $deltakerId i ${deltaker.status.type}"
+        }
+
+        if (nyStatus == DeltakerStatus.Type.UTKAST_TIL_PAMELDING) {
+            require(digitalBrukerService.hentFerskErDigital(deltaker.navBruker.personident)) {
+                "Kan ikke dele utkast med en bruker som ikke er digital"
+            }
         }
 
         val arrangor = arrangorService.hentArrangor(request.arrangorUnderenhet)

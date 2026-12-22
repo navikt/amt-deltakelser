@@ -5,10 +5,12 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment
+import no.nav.amt.deltaker.digitalbruker.DigitalBrukerService
 import no.nav.amt.deltaker.kafka.payload.DeltakerEksternV1Dto
 import no.nav.amt.deltaker.kafka.payload.DeltakerV1Dto
 import no.nav.amt.deltaker.repository.DeltakerStatusRepository
@@ -55,6 +57,8 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
+    override val digitalBrukerService: DigitalBrukerService = mockk()
+
     val sistEndretAvNavEnhet = lagNavEnhet()
     val sistEndretAvNavAnsatt = lagNavAnsatt(navEnhetId = sistEndretAvNavEnhet.id)
     val navBrukerInTest: NavBruker = lagNavBruker(
@@ -66,6 +70,7 @@ class EnkeltplassServiceIntegrationTest : IntegrationTestWithDbBase() {
 
     @BeforeEach
     fun setup() {
+        coEvery { digitalBrukerService.hentFerskErDigital(any()) } returns true
         navEnhetRepository.upsert(sistEndretAvNavEnhet)
         navAnsattRepository.upsert(sistEndretAvNavAnsatt)
         navBrukerRepository.upsert(navBrukerInTest)
