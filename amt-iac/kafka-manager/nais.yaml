@@ -6,7 +6,7 @@ metadata:
   labels:
     team: amt
 spec:
-  image: europe-north1-docker.pkg.dev/nais-management-233d/poao/kafka-manager:2026.12.22-09.00-3e573e9
+  image: europe-north1-docker.pkg.dev/nais-management-233d/poao/kafka-manager:2026.12.25-22.53-4e79e20
   port: 8080
   webproxy: true
   prometheus:
