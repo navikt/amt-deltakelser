@@ -1,8 +1,9 @@
 package no.nav.amt.deltaker.bff.clients
 
-import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.bff.testdata.OpprettTestDeltakelseRequest
@@ -11,7 +12,6 @@ import no.nav.amt.internapi.deltaker.response.DeltakerResponse
 import no.nav.amt.lib.testing.utils.ClientTestUtils.createMockHttpClient
 import no.nav.amt.lib.testing.utils.ClientTestUtils.mockAzureAdClient
 import no.nav.amt.lib.testing.utils.TestData.lagNavBruker
-import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -31,17 +31,25 @@ class PaameldingClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, opprettKladdLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = opprettKladdLambda,
+            )
         }
 
         @Test
         fun `skal returnere KladdResponse`() {
             runHappyPathTest(
-                expectedUrl,
-                deltakerResponseInTest,
-                opprettKladdLambda,
+                expectedUrl = expectedUrl,
+                expectedResponse = deltakerResponseInTest,
+                block = opprettKladdLambda,
             )
         }
     }
@@ -68,14 +76,26 @@ class PaameldingClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, deltakerLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = deltakerLambda,
+            )
         }
 
         @Test
         fun `skal returnere DeltakerResponse`() {
-            runHappyPathTest(expectedUrl, deltakerResponseInTest, deltakerLambda)
+            runHappyPathTest(
+                expectedUrl = expectedUrl,
+                expectedResponse = deltakerResponseInTest,
+                block = deltakerLambda,
+            )
         }
     }
 
@@ -87,14 +107,26 @@ class PaameldingClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, slettKladdLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = slettKladdLambda,
+            )
         }
 
         @Test
         fun `skal slette kladd uten feil`() {
-            runHappyPathTest(expectedUrl, null, slettKladdLambda)
+            runHappyPathTest(
+                expectedUrl = expectedUrl,
+                expectedResponse = null,
+                block = slettKladdLambda,
+            )
         }
     }
 
@@ -113,14 +145,26 @@ class PaameldingClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, avbrytUtkastLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = avbrytUtkastLambda,
+            )
         }
 
         @Test
         fun `skal avbryte utkast uten feil`() {
-            runHappyPathTest(expectedUrl, null, avbrytUtkastLambda)
+            runHappyPathTest(
+                expectedUrl = expectedUrl,
+                expectedResponse = null,
+                block = avbrytUtkastLambda,
+            )
         }
     }
 
@@ -133,9 +177,17 @@ class PaameldingClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, innbyggerGodkjennUtkastLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = innbyggerGodkjennUtkastLambda,
+            )
         }
 
         @Test
@@ -148,41 +200,49 @@ class PaameldingClientTest {
         }
     }
 
-    companion object {
-        private const val DELTAKER_BASE_URL = "http://amt-deltaker"
-        private val deltakerInTest = TestData.lagDeltakerOld()
-        private val deltakerResponseInTest = TestData.lagDeltakerResponse(deltakerInTest)
+    private companion object {
+        const val DELTAKER_BASE_URL = "http://amt-deltaker"
+        val deltakerInTest = TestData.lagDeltakerOld()
+        val deltakerResponseInTest = TestData.lagDeltakerResponse(deltakerInTest)
 
-        private fun runFailureTest(
+        fun runFailureTest(
             exceptionType: KClass<out Throwable>,
             statusCode: HttpStatusCode,
             expectedUrl: String,
             expectedError: String,
             block: suspend (PaameldingClient) -> Any,
-        ) {
-            val thrown = Assertions.assertThrows(exceptionType.java) {
-                runTest {
-                    block(createPaameldingClient(expectedUrl, statusCode))
-                }
+        ) = runTest {
+            // Arrange
+            val paameldingClient = createPaameldingClient(expectedUrl, statusCode)
+
+            // Act
+            val thrown = shouldThrow<Throwable> {
+                block(paameldingClient)
             }
+
+            // Assert
+            thrown shouldBeInstanceOf exceptionType
             thrown.message shouldStartWith expectedError
         }
 
-        private fun <T> runHappyPathTest(
+        fun <T> runHappyPathTest(
             expectedUrl: String,
             expectedResponse: T,
             block: suspend (PaameldingClient) -> T,
         ) = runTest {
+            // Arrange
             val deltakerClient = createPaameldingClient(expectedUrl, HttpStatusCode.OK, expectedResponse)
 
-            if (expectedResponse == null) {
-                shouldNotThrowAny { block(deltakerClient) }
-            } else {
-                block(deltakerClient) shouldBe expectedResponse
+            // Act
+            val response = block(deltakerClient)
+
+            // Assert
+            if (expectedResponse != null) {
+                response shouldBe expectedResponse
             }
         }
 
-        private fun createPaameldingClient(
+        fun createPaameldingClient(
             expectedUrl: String,
             statusCode: HttpStatusCode = HttpStatusCode.OK,
             responseBody: Any? = null,

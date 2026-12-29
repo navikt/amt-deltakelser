@@ -133,7 +133,7 @@ object TestRepository {
                 is ImportertFraArena -> ImportertFraArenaRepository().upsert(it)
                 is Innsok -> InnsokRepository().insert(it)
                 is EndringFraTiltakskoordinator -> EndringFraTiltakskoordinatorRepository().insert(listOf(it))
-                else -> NotImplementedError("insertAll for type ${it!!::class} er ikke implementert")
+                else -> throw NotImplementedError("insertAll for type ${it?.let { verdi -> verdi::class }} er ikke implementert")
             }
         }
     }

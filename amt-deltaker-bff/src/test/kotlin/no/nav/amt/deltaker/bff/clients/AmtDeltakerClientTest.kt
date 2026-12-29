@@ -1,9 +1,10 @@
 package no.nav.amt.deltaker.bff.clients
 
-import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.bff.utils.TestData
@@ -35,7 +36,6 @@ import no.nav.amt.lib.testing.utils.CountingCache
 import no.nav.amt.lib.testing.utils.TestData.lagNavAnsatt
 import no.nav.amt.lib.testing.utils.TestData.lagNavEnhet
 import no.nav.amt.lib.testing.utils.withLogCapture
-import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -55,8 +55,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -129,8 +131,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, getDeltakerLambda)
         }
 
@@ -160,8 +164,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -198,8 +204,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -240,8 +248,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -281,8 +291,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -320,8 +332,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -351,8 +365,8 @@ class AmtDeltakerClientTest {
                         endretAv = "~endretAv~",
                         endretAvEnhet = "~endretAvEnhet~",
                         aarsak = DeltakerEndring.Aarsak(
-                            DeltakerEndring.Aarsak.Type.ANNET,
-                            "~beskrivelse~",
+                            type = DeltakerEndring.Aarsak.Type.ANNET,
+                            beskrivelse = "~beskrivelse~",
                         ),
                         begrunnelse = null,
                         forslagId = null,
@@ -362,8 +376,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -378,7 +394,7 @@ class AmtDeltakerClientTest {
             runHappyPathTest(
                 expectedUrl = expectedEndreDeltakerUrl,
                 expectedResponse = deltakerEndringResponseInTest,
-                endreSluttaarsakLambda,
+                block = endreSluttaarsakLambda,
             )
         }
     }
@@ -402,8 +418,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -418,7 +436,7 @@ class AmtDeltakerClientTest {
             runHappyPathTest(
                 expectedUrl = expectedEndreDeltakerUrl,
                 expectedResponse = deltakerEndringResponseInTest,
-                forlengDeltakelseLambda,
+                block = forlengDeltakelseLambda,
             )
         }
     }
@@ -433,8 +451,8 @@ class AmtDeltakerClientTest {
                         endretAv = "~endretAv~",
                         endretAvEnhet = "~endretAvEnhet~",
                         aarsak = DeltakerEndring.Aarsak(
-                            DeltakerEndring.Aarsak.Type.ANNET,
-                            "~beskrivelse~",
+                            type = DeltakerEndring.Aarsak.Type.ANNET,
+                            beskrivelse = "~beskrivelse~",
                         ),
                         begrunnelse = null,
                         forslagId = null,
@@ -444,8 +462,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -481,8 +501,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -513,8 +535,8 @@ class AmtDeltakerClientTest {
                         endretAvEnhet = "~endretAvEnhet~",
                         sluttdato = LocalDate.now(),
                         aarsak = DeltakerEndring.Aarsak(
-                            DeltakerEndring.Aarsak.Type.ANNET,
-                            "~beskrivelse~",
+                            type = DeltakerEndring.Aarsak.Type.ANNET,
+                            beskrivelse = "~beskrivelse~",
                         ),
                         begrunnelse = null,
                         forslagId = null,
@@ -525,8 +547,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -557,8 +581,8 @@ class AmtDeltakerClientTest {
                         endretAvEnhet = "~endretAvEnhet~",
                         sluttdato = LocalDate.now(),
                         aarsak = DeltakerEndring.Aarsak(
-                            DeltakerEndring.Aarsak.Type.ANNET,
-                            "~beskrivelse~",
+                            type = DeltakerEndring.Aarsak.Type.ANNET,
+                            beskrivelse = "~beskrivelse~",
                         ),
                         begrunnelse = null,
                         forslagId = null,
@@ -568,8 +592,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -595,7 +621,7 @@ class AmtDeltakerClientTest {
             { client ->
                 client.postEndreDeltaker(
                     deltakerId = deltakerInTest.id,
-                    FjernOppstartsdatoRequest(
+                    requestBody = FjernOppstartsdatoRequest(
                         endretAv = "~endretAv~",
                         endretAvEnhet = "~endretAvEnhet~",
                         begrunnelse = null,
@@ -606,8 +632,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -642,8 +670,10 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -686,7 +716,10 @@ class AmtDeltakerClientTest {
                 expectedUrl = expectedUrl,
                 expectedResponse = null,
             ) { deltakerClient ->
-                deltakerClient.sistBesokt(deltakerInTest.id, ZonedDateTime.now())
+                deltakerClient.sistBesokt(
+                    deltakerId = deltakerInTest.id,
+                    sistBesokt = ZonedDateTime.now(),
+                )
             }
         }
     }
@@ -699,17 +732,24 @@ class AmtDeltakerClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            val thrown = Assertions.assertThrows(expectedExceptionType.java) {
-                runTest {
-                    createDeltakerClient(
-                        expectedUrl = expectedUrl,
-                        statusCode = statusCode,
-                        responseBody = "feil",
-                    ).getDeltakerHistorikkData(deltakerInTest.id)
-                }
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) = runTest {
+            // Arrange
+            val deltakerClient = createDeltakerClient(
+                expectedUrl = expectedUrl,
+                statusCode = statusCode,
+                responseBody = "feil",
+            )
+
+            // Act
+            val thrown = shouldThrow<Throwable> {
+                deltakerClient.getDeltakerHistorikkData(deltakerInTest.id)
             }
+
+            // Assert
+            thrown shouldBeInstanceOf expectedExceptionType
             thrown.message shouldStartWith expectedErrorMessage
         }
 
@@ -742,49 +782,60 @@ class AmtDeltakerClientTest {
         }
     }
 
-    companion object {
-        private const val DELTAKER_BASE_URL = "http://amt-deltaker"
-        private val deltakerInTest = lagDeltakerModel()
-        private val deltakerEndringResponseInTest = lagDeltakerResponse(deltakerInTest)
-        private val expectedEndreDeltakerUrl = "$DELTAKER_BASE_URL/deltaker/${deltakerInTest.id}/endre-deltaker"
+    private companion object {
+        const val DELTAKER_BASE_URL = "http://amt-deltaker"
+        val deltakerInTest = lagDeltakerModel()
+        val deltakerEndringResponseInTest = lagDeltakerResponse(deltakerInTest)
+        val expectedEndreDeltakerUrl = "$DELTAKER_BASE_URL/deltaker/${deltakerInTest.id}/endre-deltaker"
 
-        private inline fun <reified T : EndringRequest> createExpectedErrorMessage() =
+        inline fun <reified T : EndringRequest> createExpectedErrorMessage() =
             "Kunne ikke oppdatere deltaker ${deltakerInTest.id} med ${T::class.simpleName} i amt-deltaker"
 
-        private fun runFailureTest(
+        fun runFailureTest(
             exceptionType: KClass<out Throwable>,
             statusCode: HttpStatusCode,
             expectedUrl: String,
             expectedErrorMessage: String,
             block: suspend (AmtDeltakerClient) -> Any,
-        ) {
-            val thrown = Assertions.assertThrows(exceptionType.java) {
-                runTest {
-                    block(createDeltakerClient(expectedUrl, statusCode))
-                }
+        ) = runTest {
+            // Arrange
+            val deltakerClient = createDeltakerClient(
+                expectedUrl = expectedUrl,
+                statusCode = statusCode,
+            )
+
+            // Act
+            val thrown = shouldThrow<Throwable> {
+                block(deltakerClient)
             }
+
+            // Assert
+            thrown shouldBeInstanceOf exceptionType
             thrown.message shouldStartWith expectedErrorMessage
         }
 
-        private fun <T> runHappyPathTest(
+        fun <T> runHappyPathTest(
             expectedUrl: String,
             expectedResponse: T,
             block: suspend (AmtDeltakerClient) -> T,
         ) = runTest {
+            // Arrange
             val deltakerClient = createDeltakerClient(
                 expectedUrl = expectedUrl,
                 statusCode = HttpStatusCode.OK,
                 responseBody = expectedResponse,
             )
 
-            if (expectedResponse == null) {
-                shouldNotThrowAny { block(deltakerClient) }
-            } else {
-                block(deltakerClient) shouldBe expectedResponse
+            // Act
+            val response = block(deltakerClient)
+
+            // Assert
+            if (expectedResponse != null) {
+                response shouldBe expectedResponse
             }
         }
 
-        private fun createDeltakerClient(
+        fun createDeltakerClient(
             expectedUrl: String,
             statusCode: HttpStatusCode = HttpStatusCode.OK,
             responseBody: Any? = null,

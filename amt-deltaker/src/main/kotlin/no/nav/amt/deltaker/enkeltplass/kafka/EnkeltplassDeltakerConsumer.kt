@@ -85,7 +85,7 @@ class EnkeltplassDeltakerConsumer(
         val erDeltakerSluttdatoEndret = eksisterendeDeltaker != null &&
             eksisterendeDeltaker.sluttdato != deltaker.sluttdato
 
-        deltakerService
+        val _ = deltakerService
             .transactionalDeltakerUpsert(
                 deltaker = deltaker,
                 erDeltakerSluttdatoEndret = erDeltakerSluttdatoEndret,

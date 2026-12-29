@@ -1,14 +1,15 @@
 package no.nav.amt.lib.ktor.clients.arrangor
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import no.nav.amt.lib.testing.utils.ClientTestUtils.createMockHttpClient
 import no.nav.amt.lib.testing.utils.ClientTestUtils.mockAzureAdClient
 import no.nav.amt.lib.testing.utils.TestData
 import no.nav.amt.lib.testing.utils.TestData.lagArrangor
-import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -26,17 +27,25 @@ class AmtArrangorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, hentArrangorLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = hentArrangorLambda,
+            )
         }
 
         @Test
         fun `skal returnere ArrangorDto`() {
             runHappyPathTest(
-                expectedUrl,
-                expectedArrangor,
-                hentArrangorLambda,
+                expectedUrl = expectedUrl,
+                expectedResponse = expectedArrangor,
+                block = hentArrangorLambda,
             )
         }
     }
@@ -50,61 +59,82 @@ class AmtArrangorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, hentArrangorLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = hentArrangorLambda,
+            )
         }
 
         @Test
         fun `skal returnere ArrangorDto`() {
             runHappyPathTest(
-                expectedUrl,
-                expectedArrangor,
-                hentArrangorLambda,
+                expectedUrl = expectedUrl,
+                expectedResponse = expectedArrangor,
+                block = hentArrangorLambda,
             )
         }
     }
 
-    companion object {
-        private val orgnrInTest = TestData.randomOrgnr()
-        private val arrangorIdInTest: UUID = UUID.randomUUID()
-        private const val ARRANGOR_BASE_URL = "http://amt-arrangor"
+    private companion object {
+        val orgnrInTest = TestData.randomOrgnr()
+        val arrangorIdInTest: UUID = UUID.randomUUID()
+        const val ARRANGOR_BASE_URL = "http://amt-arrangor"
 
         val overordnetArrangor = lagArrangor()
         val arrangor = lagArrangor(overordnetArrangorId = overordnetArrangor.id)
         val expectedArrangor =
             ArrangorResponse(arrangor.id, arrangor.navn, arrangor.organisasjonsnummer, overordnetArrangor)
 
-        private fun runFailureTest(
+        fun runFailureTest(
             exceptionType: KClass<out Throwable>,
             statusCode: HttpStatusCode,
             expectedUrl: String,
             expectedError: String,
             block: suspend (AmtArrangorClient) -> Any,
-        ) {
-            val thrown = Assertions.assertThrows(exceptionType.java) {
-                runBlocking {
-                    block(createArrangorClient(expectedUrl, statusCode))
-                }
+        ) = runTest {
+            // Arrange
+            val arrangorClient = createArrangorClient(
+                expectedUrl = expectedUrl,
+                statusCode = statusCode,
+            )
+
+            // Act
+            val thrown = shouldThrow<Throwable> {
+                block(arrangorClient)
             }
+
+            // Assert
+            thrown shouldBeInstanceOf exceptionType
             thrown.message shouldStartWith expectedError
         }
 
-        private fun runHappyPathTest(
+        fun runHappyPathTest(
             expectedUrl: String,
             expectedResponse: ArrangorResponse,
             block: suspend (AmtArrangorClient) -> ArrangorResponse,
-        ) = runBlocking {
+        ) = runTest {
+            // Arrange
             val arrangorClient = createArrangorClient(
                 expectedUrl = expectedUrl,
                 statusCode = HttpStatusCode.OK,
                 responseBody = expectedResponse,
             )
 
-            block(arrangorClient) shouldBe expectedResponse
+            // Act
+            val response = block(arrangorClient)
+
+            // Assert
+            response shouldBe expectedResponse
         }
 
-        private fun createArrangorClient(
+        fun createArrangorClient(
             expectedUrl: String,
             statusCode: HttpStatusCode = HttpStatusCode.OK,
             responseBody: ArrangorResponse? = null,
