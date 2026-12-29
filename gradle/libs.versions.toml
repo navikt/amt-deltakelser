@@ -45,7 +45,7 @@ pdfgen-core-version = "2.0.3"
 netty-version = "4.2.22.Final"
 guava-version = "33.8.0-jre"
 lz4-java-version = "1.16.0"
-snappy-java-version = "1.1.10.12"
+snappy-java-version = "1.1.10.13"
 org-json-version = "20260814"
 
 [libraries]
