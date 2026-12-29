@@ -1,6 +1,7 @@
 package no.nav.tiltaksarrangor.koordinator.service
 
 import com.ninjasquad.springmockk.MockkBean
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.Runs
@@ -19,6 +20,8 @@ import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.utils.unleash.CommonUnleashToggle
 import no.nav.tiltaksarrangor.IntegrationTestBase
 import no.nav.tiltaksarrangor.client.amtarrangor.dto.VeilederAnsatt
+import no.nav.tiltaksarrangor.consumer.DeltakerDtoCtx
+import no.nav.tiltaksarrangor.consumer.KafkaConsumerService
 import no.nav.tiltaksarrangor.consumer.model.AnsattRolle
 import no.nav.tiltaksarrangor.koordinator.model.LeggTilVeiledereRequest
 import no.nav.tiltaksarrangor.koordinator.model.VeilederRequest
@@ -44,10 +47,12 @@ import no.nav.tiltaksarrangor.repositories.model.KoordinatorDeltakerlisteDbo
 import no.nav.tiltaksarrangor.repositories.model.VeilederDeltakerDbo
 import no.nav.tiltaksarrangor.service.AnsattService
 import no.nav.tiltaksarrangor.service.MetricsService
+import no.nav.tiltaksarrangor.testutils.getArrangor
 import no.nav.tiltaksarrangor.testutils.getDeltaker
 import no.nav.tiltaksarrangor.testutils.getDeltakerliste
 import no.nav.tiltaksarrangor.testutils.getEndringsmelding
 import no.nav.tiltaksarrangor.testutils.getForslag
+import no.nav.tiltaksarrangor.testutils.getKoordinator
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -66,12 +71,59 @@ class KoordinatorServiceTest(
     private val ulestEndringRepository: UlestEndringRepository,
     private val ansattService: AnsattService,
     private val koordinatorService: KoordinatorService,
+    private val kafkaConsumerService: KafkaConsumerService,
     @MockkBean(relaxed = true) private val metricsService: MetricsService,
     @MockkBean private val unleashToggle: CommonUnleashToggle,
 ) : IntegrationTestBase() {
     @BeforeEach
     fun setup() {
         every { unleashToggle.erKometMasterForTiltakstype(any<Tiltakskode>()) } returns false
+    }
+
+    @Test
+    fun `deltakeroversikten viser bare de delte innsøkte jobbklubbdeltakerne`() {
+        // Arrange
+        val arrangor = getArrangor()
+        val jobbklubb = getDeltakerliste(arrangor.id).copy(tiltakskode = Tiltakskode.JOBBKLUBB, erKurs = true)
+        val koordinator = getKoordinator(deltakerlisteId = jobbklubb.id, arrangorId = arrangor.id)
+        arrangorRepository.insertOrUpdateArrangor(arrangor)
+        deltakerlisteRepository.insertOrUpdateDeltakerliste(jobbklubb)
+        tiltaksarrangorAnsattRepository.insertOrUpdateAnsatt(koordinator)
+
+        val ctx = DeltakerDtoCtx()
+        ctx.medStatus(DeltakerStatus.Type.SOKT_INN)
+        val mal = ctx.deltakerDto.copy(
+            deltakerlisteId = jobbklubb.id,
+            oppstartsdato = null,
+            sluttdato = null,
+            navVeileder = null,
+            deltarPaKurs = true,
+            deltakerliste = ctx.deltakerDto.deltakerliste.copy(
+                id = jobbklubb.id,
+                tiltak = ctx.deltakerDto.deltakerliste.tiltak
+                    .copy(tiltakskode = Tiltakskode.JOBBKLUBB),
+            ),
+        )
+        every { amtPersonClient.hentOppdatertKontaktinfo(any<String>()) } returns mal.personalia.kontaktinformasjon
+        val delteIder = setOf(UUID.randomUUID(), UUID.randomUUID())
+        val udeltId = UUID.randomUUID()
+
+        // Act
+        (delteIder + udeltId).forEach { id ->
+            val payload = mal.copy(id = id, erManueltDeltMedArrangor = id in delteIder)
+            kafkaConsumerService.lagreDeltaker(
+                deltakerId = id,
+                deltakerPayloadJson = objectMapper.writeValueAsString(payload),
+            )
+        }
+
+        val arrangorensDeltakerliste = koordinatorService.getDeltakerliste(
+            deltakerlisteId = jobbklubb.id,
+            personIdent = koordinator.personIdent,
+        )
+
+        // Assert
+        arrangorensDeltakerliste.deltakere.map { it.id } shouldContainExactlyInAnyOrder delteIder
     }
 
     @Test

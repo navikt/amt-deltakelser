@@ -4,19 +4,30 @@ import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.ktor.client.request.post
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.Environment
+import no.nav.amt.deltaker.api.postRequest
+import no.nav.amt.deltaker.api.response.TiltakskoordinatorResponseBuilder
 import no.nav.amt.deltaker.extensions.tilVedtaksInformasjon
 import no.nav.amt.deltaker.kafka.payload.DeltakerEksternV1Dto
 import no.nav.amt.deltaker.kafka.payload.DeltakerV1Dto
+import no.nav.amt.deltaker.repository.TiltakskoordinatorViewRepository
+import no.nav.amt.deltaker.tiltaksarrangor.ArrangorMeldingConsumer
 import no.nav.amt.deltaker.utils.IntegrationTestWithDbBase
 import no.nav.amt.deltaker.utils.assertNotProduced
 import no.nav.amt.deltaker.utils.assertNotProducedHendelse
 import no.nav.amt.deltaker.utils.assertProduced
 import no.nav.amt.deltaker.utils.assertProducedHendelse
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltaker
+import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerStatus
 import no.nav.amt.deltaker.utils.data.TestData.lagDeltakerliste
 import no.nav.amt.deltaker.utils.data.TestData.lagInnsok
 import no.nav.amt.deltaker.utils.data.TestData.lagTiltakstype
@@ -24,16 +35,26 @@ import no.nav.amt.deltaker.utils.data.TestData.lagVedtak
 import no.nav.amt.deltaker.utils.data.TestRepository
 import no.nav.amt.deltaker.utils.shouldBeComparableWith
 import no.nav.amt.deltaker.veileder.DeltakerLaaseService
+import no.nav.amt.internapi.deltaker.response.PaginatedResult
 import no.nav.amt.internapi.hendelse.HendelseType
+import no.nav.amt.internapi.tiltakskoordinator.request.TiltaksKoordinatorDeltakerlisteRequest
+import no.nav.amt.internapi.tiltakskoordinator.response.TiltakskoordinatorDeltakerIListeResponse
+import no.nav.amt.lib.models.arrangor.melding.Vurdering
+import no.nav.amt.lib.models.arrangor.melding.Vurderingstype
 import no.nav.amt.lib.models.deltaker.DeltakerHistorikk
 import no.nav.amt.lib.models.deltaker.DeltakerStatus
+import no.nav.amt.lib.models.deltakerliste.GjennomforingPameldingType
+import no.nav.amt.lib.models.deltakerliste.GjennomforingType
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.models.kafka.DeltakerKafkaPayload
 import no.nav.amt.lib.models.tiltakskoordinator.EndringFraTiltakskoordinator
 import no.nav.amt.lib.testing.utils.TestData
+import no.nav.amt.lib.utils.objectMapper
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import tools.jackson.module.kotlin.readValue
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -42,6 +63,14 @@ class TiltakskoordinatorServiceTest : IntegrationTestWithDbBase() {
     private val navEnhetInTest = TestData.lagNavEnhet(enhetsnummer = "0326")
     private val navAnsattInTest = TestData.lagNavAnsatt(navEnhetId = navEnhetInTest.id)
     override val deltakerLaaseService: DeltakerLaaseService = mockk()
+    override val tiltakskoordinatorResponseBuilder by lazy {
+        TiltakskoordinatorResponseBuilder(
+            viewRepository = TiltakskoordinatorViewRepository(),
+            gjennomforingRepository = gjennomforingRepository,
+            digitalBrukerService = digitalBrukerService,
+            deltakerLaaseService = deltakerLaaseService,
+        )
+    }
 
     @BeforeEach
     fun setup() {
@@ -49,6 +78,67 @@ class TiltakskoordinatorServiceTest : IntegrationTestWithDbBase() {
         navAnsattRepository.upsert(navAnsattInTest)
         every { deltakerLaaseService.erLaastForEndringerForDeltakere(any(), any()) } answers {
             firstArg<Map<UUID, String>>().keys.associateWith { false }
+        }
+    }
+
+    @Test
+    @DisplayName("POST /tiltakskoordinator/deltakere/{gjennomforingId} viser mottatt vurdering for jobbklubb")
+    fun `koordinator ser mottatt vurdering for delt jobbklubbdeltaker før uttak`() {
+        // Arrange
+        val jobbklubb = lagDeltakerliste(
+            tiltakstype = lagTiltakstype(tiltakskode = Tiltakskode.JOBBKLUBB),
+            pameldingType = GjennomforingPameldingType.TRENGER_GODKJENNING,
+        )
+        val deltaker = lagDeltaker(
+            gjennomforing = jobbklubb,
+            startdato = null,
+            sluttdato = null,
+            status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
+        ).copy(erManueltDeltMedArrangor = true)
+        TestRepository.insertAll(
+            deltaker,
+            lagInnsok(deltakerId = deltaker.id, innsoktAv = navAnsattInTest.id, innsoktAvEnhet = navEnhetInTest.id),
+        )
+        coEvery { distribusjonClient.digitalBruker(deltaker.navBruker.personident) } returns true
+        val consumer = ArrangorMeldingConsumer(
+            endringFraArrangorService = endringFraArrangorService,
+            forslagRepository = forslagRepository,
+            forslagService = forslagService,
+            deltakerRepository = deltakerRepository,
+            vurderingRepository = vurderingRepository,
+            deltakerProducerService = deltakerProducerService,
+        )
+        val vurdering = Vurdering(
+            id = UUID.randomUUID(),
+            deltakerId = deltaker.id,
+            opprettetAvArrangorAnsattId = UUID.randomUUID(),
+            opprettet = LocalDateTime.now(),
+            vurderingstype = Vurderingstype.OPPFYLLER_KRAVENE,
+            begrunnelse = null,
+        )
+        val request = TiltaksKoordinatorDeltakerlisteRequest(gjennomforingId = jobbklubb.id)
+
+        // Act
+        consumer.consume(
+            key = vurdering.id,
+            value = objectMapper.writeValueAsString(vurdering),
+        )
+
+        val response = withTestApplicationContext { client ->
+            client.post("/tiltakskoordinator/deltakere/${jobbklubb.id}") { postRequest(request) }.let {
+                it.status to it.bodyAsText()
+            }
+        }
+
+        // Assert
+        response.first shouldBe HttpStatusCode.OK
+        val paginatedResult = objectMapper.readValue<PaginatedResult<TiltakskoordinatorDeltakerIListeResponse>>(response.second)
+        val deltakerIListe = paginatedResult.data.single()
+
+        assertSoftly(deltakerIListe) {
+            id shouldBe deltaker.id
+            status.type shouldBe DeltakerStatus.Type.SOKT_INN
+            sisteVurderingstype shouldBe vurdering.vurderingstype
         }
     }
 
@@ -580,15 +670,13 @@ class TiltakskoordinatorServiceTest : IntegrationTestWithDbBase() {
                 gjennomforing = deltakerliste,
                 startdato = null,
                 sluttdato = null,
-                status = no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
+                status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
             )
             val deltaker2 = lagDeltaker(
                 gjennomforing = deltakerliste,
                 startdato = null,
                 sluttdato = null,
-                status = no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
+                status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
             )
 
             val deltakerIder = setOf(deltaker.id, deltaker2.id)
@@ -656,6 +744,153 @@ class TiltakskoordinatorServiceTest : IntegrationTestWithDbBase() {
         }
 
         @Test
+        fun `del med arrangør - avviser tomt deltakerutvalg`() = runTest {
+            // Arrange
+            val deltakerIder = emptySet<UUID>()
+
+            // Act
+            val feil = shouldThrow<IllegalArgumentException> {
+                tiltakskoordinatorService.oppdaterDeltakere(
+                    gjennomforingId = deltakerliste.id,
+                    deltakerIder = deltakerIder,
+                    endringsType = EndringFraTiltakskoordinator.DelMedArrangor,
+                    endretAvIdent = navAnsattInTest.navIdent,
+                )
+            }
+
+            // Assert
+            feil.message shouldBe "Fant ingen deltakere å oppdatere"
+        }
+
+        @Test
+        fun `del med arrangør - deler innsøkte jobbklubbdeltakere som trenger godkjenning`() = runTest {
+            // Arrange
+            val jobbklubb = lagDeltakerliste(
+                tiltakstype = lagTiltakstype(tiltakskode = Tiltakskode.JOBBKLUBB),
+                pameldingType = GjennomforingPameldingType.TRENGER_GODKJENNING,
+            )
+            val deltakere = List(2) {
+                lagDeltaker(
+                    gjennomforing = jobbklubb,
+                    startdato = null,
+                    sluttdato = null,
+                    status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
+                )
+            }
+            deltakere.forEach { deltaker ->
+                TestRepository.insertAll(
+                    deltaker,
+                    lagInnsok(
+                        deltakerId = deltaker.id,
+                        innsoktAv = navAnsattInTest.id,
+                        innsoktAvEnhet = navEnhetInTest.id,
+                    ),
+                )
+            }
+
+            // Act
+            val resultater = tiltakskoordinatorService.oppdaterDeltakere(
+                gjennomforingId = jobbklubb.id,
+                deltakerIder = deltakere.map { it.id }.toSet(),
+                endringsType = EndringFraTiltakskoordinator.DelMedArrangor,
+                endretAvIdent = navAnsattInTest.navIdent,
+            )
+
+            // Assert
+            resultater.size shouldBe 2
+            resultater.all { it.isSuccess } shouldBe true
+            deltakere.forEach { deltaker ->
+                val lagretDeltaker = deltakerRepository.get(deltaker.id).shouldNotBeNull()
+                lagretDeltaker.status.type shouldBe DeltakerStatus.Type.SOKT_INN
+                lagretDeltaker.erManueltDeltMedArrangor shouldBe true
+
+                val payload = slot<DeltakerKafkaPayload>()
+                verify(exactly = 1) {
+                    outboxService.insertRecord(
+                        key = deltaker.id,
+                        value = capture(payload),
+                        topic = Environment.DELTAKER_V2_TOPIC,
+                        suppressOutsideTxWarning = any(),
+                    )
+                }
+                payload.captured.erManueltDeltMedArrangor shouldBe true
+            }
+        }
+
+        @Test
+        fun `del med arrangør - avviser jobbklubb med direkte vedtak`() = runTest {
+            // Arrange
+            val jobbklubb = lagDeltakerliste(
+                tiltakstype = lagTiltakstype(tiltakskode = Tiltakskode.JOBBKLUBB),
+                pameldingType = GjennomforingPameldingType.DIREKTE_VEDTAK,
+            )
+            val deltaker = lagDeltaker(
+                gjennomforing = jobbklubb,
+                status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
+            )
+            TestRepository.insertAll(
+                deltaker,
+                lagInnsok(
+                    deltakerId = deltaker.id,
+                    innsoktAv = navAnsattInTest.id,
+                    innsoktAvEnhet = navEnhetInTest.id,
+                ),
+            )
+
+            // Act
+            val feil = shouldThrow<IllegalArgumentException> {
+                tiltakskoordinatorService.oppdaterDeltakere(
+                    gjennomforingId = jobbklubb.id,
+                    deltakerIder = setOf(deltaker.id),
+                    endringsType = EndringFraTiltakskoordinator.DelMedArrangor,
+                    endretAvIdent = navAnsattInTest.navIdent,
+                )
+            }
+
+            // Assert
+            feil.message shouldBe "Kan ikke dele deltakere på jobbklubb som ikke trenger godkjenning"
+            deltakerRepository.get(deltaker.id).shouldNotBeNull().erManueltDeltMedArrangor shouldBe false
+            assertDeltakerNotProduced(deltaker.id)
+        }
+
+        @Test
+        fun `del med arrangør - avviser jobbklubb som enkeltplass`() = runTest {
+            // Arrange
+            val jobbklubb = lagDeltakerliste(
+                tiltakstype = lagTiltakstype(tiltakskode = Tiltakskode.JOBBKLUBB),
+                gjennomforingstype = GjennomforingType.Enkeltplass,
+                pameldingType = GjennomforingPameldingType.TRENGER_GODKJENNING,
+            )
+            val deltaker = lagDeltaker(
+                gjennomforing = jobbklubb,
+                status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
+            )
+            TestRepository.insertAll(
+                deltaker,
+                lagInnsok(
+                    deltakerId = deltaker.id,
+                    innsoktAv = navAnsattInTest.id,
+                    innsoktAvEnhet = navEnhetInTest.id,
+                ),
+            )
+
+            // Act
+            val feil = shouldThrow<IllegalArgumentException> {
+                tiltakskoordinatorService.oppdaterDeltakere(
+                    gjennomforingId = jobbklubb.id,
+                    deltakerIder = setOf(deltaker.id),
+                    endringsType = EndringFraTiltakskoordinator.DelMedArrangor,
+                    endretAvIdent = navAnsattInTest.navIdent,
+                )
+            }
+
+            // Assert
+            feil.message shouldBe "Kan ikke dele deltakere på jobbklubb som ikke er en gruppegjennomføring"
+            deltakerRepository.get(deltaker.id).shouldNotBeNull().erManueltDeltMedArrangor shouldBe false
+            assertDeltakerNotProduced(deltaker.id)
+        }
+
+        @Test
         fun `oppdaterDeltakere - deltakere på ulik deltakerliste - kaster AuthorizationException`() = runTest {
             // Arrange
             val laastDeltaker = lagDeltaker()
@@ -676,12 +911,44 @@ class TiltakskoordinatorServiceTest : IntegrationTestWithDbBase() {
         }
 
         @Test
+        fun `del med arrangør - avviser deltakere fra en annen gjennomføring før låseoppslag`() = runTest {
+            // Arrange
+            val jobbklubb = lagDeltakerliste(
+                tiltakstype = lagTiltakstype(tiltakskode = Tiltakskode.JOBBKLUBB),
+                pameldingType = GjennomforingPameldingType.TRENGER_GODKJENNING,
+            )
+            val deltaker = lagDeltaker(
+                gjennomforing = jobbklubb,
+                status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
+            )
+            TestRepository.insertAll(
+                deltakerliste,
+                deltaker,
+                lagInnsok(deltakerId = deltaker.id, innsoktAv = navAnsattInTest.id, innsoktAvEnhet = navEnhetInTest.id),
+            )
+
+            // Act
+            shouldThrow<IllegalArgumentException> {
+                tiltakskoordinatorService.oppdaterDeltakere(
+                    gjennomforingId = deltakerliste.id,
+                    deltakerIder = setOf(deltaker.id),
+                    endringsType = EndringFraTiltakskoordinator.DelMedArrangor,
+                    endretAvIdent = navAnsattInTest.navIdent,
+                )
+            }
+
+            // Assert
+            verify(exactly = 0) { deltakerLaaseService.erLaastForEndringerForDeltakere(any(), any()) }
+            deltakerRepository.get(deltaker.id).shouldNotBeNull().erManueltDeltMedArrangor shouldBe false
+            assertDeltakerNotProduced(deltaker.id)
+        }
+
+        @Test
         fun `oppdaterDeltakere - sett på venteliste allerede VENTELISTE - returnerer isSuccess false`() = runTest {
             // Arrange
             val deltaker = lagDeltaker(
                 gjennomforing = deltakerliste,
-                status = no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerStatus(DeltakerStatus.Type.VENTELISTE),
+                status = lagDeltakerStatus(DeltakerStatus.Type.VENTELISTE),
             )
             val innsokt = lagInnsok(
                 deltakerId = deltaker.id,
@@ -717,8 +984,7 @@ class TiltakskoordinatorServiceTest : IntegrationTestWithDbBase() {
             )
             val deltaker = lagDeltaker(
                 gjennomforing = deltakerliste,
-                status = no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerStatus(DeltakerStatus.Type.VENTELISTE),
+                status = lagDeltakerStatus(DeltakerStatus.Type.VENTELISTE),
             )
             val innsokt = lagInnsok(
                 deltakerId = deltaker.id,
@@ -754,8 +1020,7 @@ class TiltakskoordinatorServiceTest : IntegrationTestWithDbBase() {
             )
             val deltaker = lagDeltaker(
                 gjennomforing = deltakerliste,
-                status = no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
+                status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
                 erManueltDeltMedArrangor = true,
             )
             val innsokt = lagInnsok(
@@ -790,8 +1055,7 @@ class TiltakskoordinatorServiceTest : IntegrationTestWithDbBase() {
             val deltaker = lagDeltaker(
                 navBruker = navBrukerUtenOppfolging,
                 gjennomforing = deltakerliste,
-                status = no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
+                status = lagDeltakerStatus(DeltakerStatus.Type.SOKT_INN),
             )
             val innsokt = lagInnsok(
                 deltakerId = deltaker.id,
@@ -821,8 +1085,7 @@ class TiltakskoordinatorServiceTest : IntegrationTestWithDbBase() {
             // Arrange
             val deltaker = lagDeltaker(
                 gjennomforing = deltakerliste,
-                status = no.nav.amt.deltaker.utils.data.TestData
-                    .lagDeltakerStatus(DeltakerStatus.Type.FEILREGISTRERT),
+                status = lagDeltakerStatus(DeltakerStatus.Type.FEILREGISTRERT),
             )
             val innsokt = lagInnsok(
                 deltakerId = deltaker.id,

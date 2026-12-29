@@ -1,6 +1,7 @@
 package no.nav.tiltaksarrangor.service
 
 import com.ninjasquad.springmockk.MockkBean
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
@@ -726,6 +727,50 @@ class TiltaksarrangorServiceTest(
 
     @Nested
     inner class RegistrerVurderingTests {
+        @Test
+        fun `arrangør kan registrere vurdering av delt innsøkt jobbklubbdeltaker`() {
+            // Arrange
+            val personIdent = "12345678910"
+            val arrangorId = UUID.randomUUID()
+            val deltakerliste = getDeltakerliste(arrangorId).copy(tiltakskode = Tiltakskode.JOBBKLUBB)
+            val deltakerId = UUID.randomUUID()
+            deltakerlisteRepository.insertOrUpdateDeltakerliste(deltakerliste)
+            deltakerRepository.insertOrUpdateDeltaker(
+                getDeltaker(deltakerId, deltakerliste.id).copy(
+                    status = DeltakerStatus.Type.SOKT_INN,
+                    erManueltDeltMedArrangor = true,
+                    vurderingerFraArrangor = null,
+                ),
+            )
+            tiltaksarrangorAnsattRepository.insertOrUpdateAnsatt(
+                AnsattDbo(
+                    id = UUID.randomUUID(),
+                    personIdent = personIdent,
+                    fornavn = "Fornavn",
+                    mellomnavn = null,
+                    etternavn = "Etternavn",
+                    roller = listOf(AnsattRolleDbo(arrangorId, AnsattRolle.KOORDINATOR)),
+                    deltakerlister = listOf(KoordinatorDeltakerlisteDbo(deltakerliste.id)),
+                    veilederDeltakere = emptyList(),
+                ),
+            )
+
+            // Act
+            tiltaksarrangorService.registrerVurdering(
+                personIdent = personIdent,
+                deltakerId = deltakerId,
+                request = RegistrerVurderingRequest(
+                    vurderingstype = Vurderingstype.OPPFYLLER_KRAVENE,
+                    begrunnelse = null,
+                ),
+            )
+
+            // Assert
+            val deltaker = deltakerRepository.getDeltaker(deltakerId).shouldNotBeNull()
+            val vurderingstyper = deltaker.vurderingerFraArrangor.shouldNotBeNull().map { it.vurderingstype }
+            vurderingstyper shouldBe listOf(Vurderingstype.OPPFYLLER_KRAVENE)
+        }
+
         @Test
         fun `registrerVurdering - ansatt har ikke rolle hos arrangør - returnerer unauthorized`() {
             val personIdent = "12345678910"
