@@ -124,7 +124,7 @@ Se [dokumentasjonen om deltakerstatuser i Confluence](https://confluence.adeo.no
 
 | Felt                 | Format         | Beskrivelse                                       |
 |----------------------|----------------|---------------------------------------------------|
-| `deltakelsesprosent` | `number\|null` | Deltakerens gjeldende deltakelsesprosent.         |
+| `deltakelsesprosent` | `number\|null` | Deltakelsesprosenten for perioden som starter på `gyldigFra`. |
 | `dagerPerUke`        | `number\|null` | Antall dager i uka deltakeren deltar på tiltaket. |
 | `gyldigFra`          | `date`         | Startdato for deltakelsesmengde.                  |
 | `opprettet`          | `datetime`     | Tidspunkt for opprettelse av endringen.           |
