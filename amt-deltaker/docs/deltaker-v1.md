@@ -24,7 +24,7 @@ Topicet kan inneholde deltakere med **adressebeskyttelse** (kode 6 eller 7) elle
 
 Ved sletting publiseres som standard tombstone til `amt.deltaker-v1`.
 Koden som kaller `tombstone()`, kan hoppe over publisering ved å sette `publiserTilDeltakerV1` til `false`.
-En tombstone-meldinger har deltaker-ID som meldingsnøkkel og `null` som meldingsverdi.
+En tombstone-melding har deltaker-ID som meldingsnøkkel og `null` som meldingsverdi.
 
 Topicet har ingen tidsbasert sletting, men Kafka kan fjerne eldre meldinger med samme meldingsnøkkel (compaction).
 Topicet gir derfor ikke en fullstendig endringshistorikk.
