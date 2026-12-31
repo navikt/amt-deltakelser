@@ -9,6 +9,7 @@ import no.nav.tiltaksarrangor.IntegrationTestBase
 import no.nav.tiltaksarrangor.melding.endring.request.LeggTilOppstartsdatoRequest
 import no.nav.tiltaksarrangor.model.Deltaker
 import no.nav.tiltaksarrangor.testutils.DeltakerContext
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpHeaders
@@ -79,6 +80,7 @@ class EndringApiTest(
     }
 
     @Test
+    @DisplayName("POST /tiltaksarrangor/deltaker/{deltakerId}/endring/legg-til-oppstartsdato - ugyldig json")
     fun `endring - ugyldig json - returnerer sanitert 400-feil`() {
         val response = mockMvc
             .post("/tiltaksarrangor/deltaker/${UUID.randomUUID()}/endring/legg-til-oppstartsdato") {
@@ -102,6 +104,7 @@ class EndringApiTest(
     }
 
     @Test
+    @DisplayName("PUT /tiltaksarrangor/deltaker/{deltakerId}/endring/legg-til-oppstartsdato - ugyldig metode")
     fun `endring - ugyldig metode - returnerer sanitert 405 med allow-header`() {
         val response = mockMvc
             .put("/tiltaksarrangor/deltaker/${UUID.randomUUID()}/endring/legg-til-oppstartsdato") {
