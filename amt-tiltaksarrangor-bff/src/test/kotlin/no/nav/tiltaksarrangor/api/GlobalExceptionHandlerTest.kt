@@ -5,13 +5,11 @@ import no.nav.amt.lib.spring.boot.client.exception.RetryableUpstreamServiceExcep
 import no.nav.amt.lib.spring.boot.client.exception.UpstreamServiceException
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
-import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.ResourceAccessException
 
 class GlobalExceptionHandlerTest {
     private val handler = GlobalExceptionHandler(includeStacktrace = false)
-    private val request = MockHttpServletRequest("GET", "/")
 
     @Test
     fun `retryable upstream error becomes 503`() {
@@ -22,7 +20,11 @@ class GlobalExceptionHandlerTest {
             cause = ResourceAccessException("connection failed"),
         )
 
-        handler.handleException(exception, request).statusCode shouldBe HttpStatus.SERVICE_UNAVAILABLE
+        val response = handler.handleRetryableUpstream(exception)
+
+        response.status shouldBe HttpStatus.SERVICE_UNAVAILABLE.value()
+        response.title shouldBe "Service Unavailable"
+        response.detail shouldBe "Nedstrømstjeneste er utilgjengelig"
     }
 
     @Test
@@ -34,6 +36,21 @@ class GlobalExceptionHandlerTest {
             cause = HttpClientErrorException(HttpStatus.BAD_REQUEST),
         )
 
-        handler.handleException(exception, request).statusCode shouldBe HttpStatus.BAD_GATEWAY
+        val response = handler.handleUpstream(exception)
+
+        response.status shouldBe HttpStatus.BAD_GATEWAY.value()
+        response.title shouldBe "Bad Gateway"
+        response.detail shouldBe "Nedstrømstjeneste svarte med feil"
+    }
+
+    @Test
+    fun `manglende domenedata returnerer 404`() {
+        val exception = NoSuchElementException("Fant ikke ressurs")
+
+        val response = handler.handleNotFound(exception)
+
+        response.status shouldBe HttpStatus.NOT_FOUND.value()
+        response.title shouldBe "Not Found"
+        response.detail shouldBe "Ressursen finnes ikke"
     }
 }
