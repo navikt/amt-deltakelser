@@ -239,7 +239,7 @@ fun Routing.registerTiltakskoordinatorDeltakerlisteApi(
             }
 
             post("/tilgang/legg-til") {
-                selfServiceTilgang
+                val _ = selfServiceTilgang
                     .leggTilTiltakskoordinatorTilgang(
                         navIdent = call.getNavIdent(),
                         deltakerlisteId = getGjennomforingId(),
@@ -249,7 +249,7 @@ fun Routing.registerTiltakskoordinatorDeltakerlisteApi(
             }
 
             post("/tilgang/fjern") {
-                selfServiceTilgang
+                val _ = selfServiceTilgang
                     .fjernTiltakskoordinatorTilgang(
                         call.getNavIdent(),
                         getGjennomforingId(),

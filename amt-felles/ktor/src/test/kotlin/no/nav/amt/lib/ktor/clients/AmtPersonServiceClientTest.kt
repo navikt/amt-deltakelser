@@ -1,9 +1,10 @@
 package no.nav.amt.lib.ktor.clients
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.lib.models.person.NavAnsatt
 import no.nav.amt.lib.models.person.NavBruker
@@ -15,7 +16,6 @@ import no.nav.amt.lib.testing.testdata.person.PersonModelsTestData.ansattInTest
 import no.nav.amt.lib.testing.testdata.person.PersonModelsTestData.enhetInTest
 import no.nav.amt.lib.testing.utils.ClientTestUtils.createMockHttpClient
 import no.nav.amt.lib.testing.utils.ClientTestUtils.mockAzureAdClient
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -33,8 +33,10 @@ class AmtPersonServiceClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -63,8 +65,10 @@ class AmtPersonServiceClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -76,7 +80,11 @@ class AmtPersonServiceClientTest {
 
         @Test
         fun `skal returnere NavAnsatt`() = runTest {
-            runHappyPathTest(expectedUrl = expectedUrl, expectedResponse = ansattInTest, block = hentNavAnsattLambda)
+            runHappyPathTest(
+                expectedUrl = expectedUrl,
+                expectedResponse = ansattInTest,
+                block = hentNavAnsattLambda,
+            )
         }
     }
 
@@ -89,8 +97,10 @@ class AmtPersonServiceClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -120,8 +130,10 @@ class AmtPersonServiceClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -151,8 +163,10 @@ class AmtPersonServiceClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -182,8 +196,10 @@ class AmtPersonServiceClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -205,25 +221,30 @@ class AmtPersonServiceClientTest {
         }
     }
 
-    companion object {
-        private const val PERSON_SVC_BASE_URL = "http://amt-person-svc"
+    private companion object {
+        const val PERSON_SVC_BASE_URL = "http://amt-person-svc"
 
-        private fun runFailureTest(
+        fun runFailureTest(
             exceptionType: KClass<out Throwable>,
             statusCode: HttpStatusCode,
             expectedUrl: String,
             expectedError: String,
             block: suspend (AmtPersonServiceClient) -> Any,
-        ) {
-            val thrown = assertThrows(exceptionType.java) {
-                runBlocking {
-                    block(createPersonServiceClient(expectedUrl, statusCode))
-                }
+        ) = runTest {
+            // Arrange
+            val personServiceClient = createPersonServiceClient(expectedUrl, statusCode)
+
+            // Act
+            val thrown = shouldThrow<Throwable> {
+                block(personServiceClient)
             }
+
+            // Assert
+            thrown shouldBeInstanceOf exceptionType
             thrown.message shouldStartWith expectedError
         }
 
-        private suspend fun <T : Any> runHappyPathTest(
+        suspend fun <T : Any> runHappyPathTest(
             expectedUrl: String,
             expectedResponse: T,
             responseBody: Any = expectedResponse,
@@ -233,7 +254,7 @@ class AmtPersonServiceClientTest {
             block(personServiceClient) shouldBe expectedResponse
         }
 
-        private fun createPersonServiceClient(
+        fun createPersonServiceClient(
             expectedUrl: String,
             statusCode: HttpStatusCode = HttpStatusCode.OK,
             responseBody: Any? = null,

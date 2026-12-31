@@ -16,15 +16,16 @@ import no.nav.amt.lib.ktor.auth.AzureAdTokenClient
 import no.nav.amt.lib.ktor.auth.exceptions.AuthenticationException
 import no.nav.amt.lib.ktor.auth.exceptions.AuthorizationException
 import no.nav.amt.lib.utils.objectMapper
+import org.junit.jupiter.params.provider.Arguments
 
 object ClientTestUtils {
     @JvmStatic
     fun failureCases() = listOf(
-        Pair(HttpStatusCode.Unauthorized, AuthenticationException::class),
-        Pair(HttpStatusCode.Forbidden, AuthorizationException::class),
-        Pair(HttpStatusCode.BadRequest, IllegalArgumentException::class),
-        Pair(HttpStatusCode.NotFound, NoSuchElementException::class),
-        Pair(HttpStatusCode.InternalServerError, IllegalStateException::class),
+        Arguments.of(HttpStatusCode.Unauthorized, AuthenticationException::class),
+        Arguments.of(HttpStatusCode.Forbidden, AuthorizationException::class),
+        Arguments.of(HttpStatusCode.BadRequest, IllegalArgumentException::class),
+        Arguments.of(HttpStatusCode.NotFound, NoSuchElementException::class),
+        Arguments.of(HttpStatusCode.InternalServerError, IllegalStateException::class),
     )
 
     fun <T> createMockHttpClient(

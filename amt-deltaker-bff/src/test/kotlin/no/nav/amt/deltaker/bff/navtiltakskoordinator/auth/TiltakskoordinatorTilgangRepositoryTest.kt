@@ -30,7 +30,7 @@ import java.util.UUID
 class TiltakskoordinatorTilgangRepositoryTest {
     private val tiltakskoordinatorTilgangRepository = TiltakskoordinatorTilgangRepository()
 
-    companion object {
+    private companion object {
         @RegisterExtension
         val dbExtension = DatabaseTestExtension()
     }
@@ -58,13 +58,17 @@ class TiltakskoordinatorTilgangRepositoryTest {
         @Test
         fun `upsert - flere åpne tilganger for samme ansatt og deltakerliste - avvises`() {
             with(TiltakskoordinatorTilgangContext()) {
-                tiltakskoordinatorTilgangRepository.upsert(tilgang).getOrThrow()
+                // Arrange
+                val lagretTilgang = tiltakskoordinatorTilgangRepository.upsert(tilgang).getOrThrow()
+                val duplikat = tilgang.copy(id = UUID.randomUUID())
 
+                // Act / Assert
                 shouldThrow<SQLException> {
                     tiltakskoordinatorTilgangRepository
-                        .upsert(tilgang.copy(id = UUID.randomUUID()))
+                        .upsert(duplikat)
                         .getOrThrow()
                 }
+                lagretTilgang.id shouldBe tilgang.id
             }
         }
     }
@@ -245,7 +249,7 @@ data class TiltakskoordinatorTilgangContext(
     val tilgangsRepository = TiltakskoordinatorTilgangRepository()
     val deltakerlisteRepository = DeltakerlisteRepository()
 
-    companion object {
+    private companion object {
         @RegisterExtension
         val dbExtension = DatabaseTestExtension()
     }

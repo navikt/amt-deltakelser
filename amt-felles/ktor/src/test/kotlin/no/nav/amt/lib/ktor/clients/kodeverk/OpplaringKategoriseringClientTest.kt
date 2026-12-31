@@ -1,8 +1,10 @@
 package no.nav.amt.lib.ktor.clients.kodeverk
 
 import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.internapi.enkeltplass.OpplaringKategoriseringResponse
@@ -10,7 +12,6 @@ import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.testing.utils.ClientTestUtils.createMockHttpClient
 import no.nav.amt.lib.testing.utils.ClientTestUtils.mockAzureAdClient
 import no.nav.amt.lib.testing.utils.CountingCache
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -27,9 +28,10 @@ class OpplaringKategoriseringClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -78,9 +80,10 @@ class OpplaringKategoriseringClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -105,29 +108,36 @@ class OpplaringKategoriseringClientTest {
         }
     }
 
-    companion object {
-        private const val KATEGORISERINGER_BASE_URL = "http://mulighetsrommet/"
+    private companion object {
+        const val KATEGORISERINGER_BASE_URL = "http://mulighetsrommet/"
 
-        private const val KATEGORISERINGER_EXPECTED_URL =
+        const val KATEGORISERINGER_EXPECTED_URL =
             "$KATEGORISERINGER_BASE_URL/api/kodeverk/opplaring/kategorisering?tiltakskode=ENKELTPLASS_ARBEIDSMARKEDSOPPLAERING"
 
-        private const val SERTIFISERINGER_EXPECTED_URL =
+        const val SERTIFISERINGER_EXPECTED_URL =
             "$KATEGORISERINGER_BASE_URL/api/kodeverk/opplaring/sertifiseringer/sok?q=term"
 
-        private fun runFailureTest(
+        fun runFailureTest(
             exceptionType: KClass<out Throwable>,
             statusCode: HttpStatusCode,
             expectedUrl: String,
             expectedErrorMessage: String,
             block: suspend (OpplaringKategoriseringClient) -> Any,
-        ) {
-            val thrown = assertThrows(exceptionType.java) {
-                runTest { block(createOpplaringKategoriseringClient(expectedUrl, statusCode)) }
+        ) = runTest {
+            // Arrange
+            val opplaringKategoriseringClient = createOpplaringKategoriseringClient(expectedUrl, statusCode)
+
+            // Act
+            val thrown = shouldThrow<Throwable> {
+                block(opplaringKategoriseringClient)
             }
+
+            // Assert
+            thrown shouldBeInstanceOf exceptionType
             thrown.message shouldStartWith expectedErrorMessage
         }
 
-        private suspend fun <T> runHappyPathTest(
+        suspend fun <T> runHappyPathTest(
             expectedUrl: String,
             expectedResponse: T,
             block: suspend (OpplaringKategoriseringClient) -> T,
@@ -145,7 +155,7 @@ class OpplaringKategoriseringClientTest {
             }
         }
 
-        private fun createOpplaringKategoriseringClient(
+        fun createOpplaringKategoriseringClient(
             expectedUrl: String,
             statusCode: HttpStatusCode = HttpStatusCode.OK,
             responseBody: Any? = null,

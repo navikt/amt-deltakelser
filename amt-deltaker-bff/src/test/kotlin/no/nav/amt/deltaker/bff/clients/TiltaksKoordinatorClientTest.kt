@@ -1,8 +1,9 @@
 package no.nav.amt.deltaker.bff.clients
 
-import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
@@ -21,7 +22,6 @@ import no.nav.amt.internapi.tiltakskoordinator.response.TiltakskoordinatorDeltak
 import no.nav.amt.lib.models.tiltakskoordinator.EndringFraTiltakskoordinator
 import no.nav.amt.lib.testing.utils.ClientTestUtils.createMockHttpClient
 import no.nav.amt.lib.testing.utils.ClientTestUtils.mockAzureAdClient
-import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -40,14 +40,16 @@ class TiltaksKoordinatorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
-                expectedExceptionType,
-                statusCode,
-                expectedUrl,
-                expectedErrorMessage,
-                getGjennomforingLambda,
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = getGjennomforingLambda,
                 expectedMethod = HttpMethod.Get,
             )
         }
@@ -68,9 +70,17 @@ class TiltaksKoordinatorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, tildelPlassLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = tildelPlassLambda,
+            )
         }
 
         @Test
@@ -100,9 +110,17 @@ class TiltaksKoordinatorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, settPaaVentelisteLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = settPaaVentelisteLambda,
+            )
         }
 
         @Test
@@ -128,14 +146,16 @@ class TiltaksKoordinatorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
-                expectedExceptionType,
-                statusCode,
-                expectedUrl,
-                expectedErrorMessage,
-                getDeltakereForGjennomforingLambda,
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = getDeltakereForGjennomforingLambda,
                 expectedMethod = HttpMethod.Post,
             )
         }
@@ -149,14 +169,16 @@ class TiltaksKoordinatorClientTest {
 
             @ParameterizedTest
             @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-            fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-                val (statusCode, expectedExceptionType) = testCase
+            fun `skal kaste riktig exception ved feilrespons`(
+                statusCode: HttpStatusCode,
+                expectedExceptionType: KClass<out Throwable>,
+            ) {
                 runFailureTest(
-                    expectedExceptionType,
-                    statusCode,
-                    expectedUrl,
-                    expectedErrorMessage,
-                    getDeltakereCountPerStatusLambda,
+                    exceptionType = expectedExceptionType,
+                    statusCode = statusCode,
+                    expectedUrl = expectedUrl,
+                    expectedError = expectedErrorMessage,
+                    block = getDeltakereCountPerStatusLambda,
                     expectedMethod = HttpMethod.Post,
                 )
             }
@@ -198,9 +220,17 @@ class TiltaksKoordinatorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, delMedArrangorLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = delMedArrangorLambda,
+            )
         }
 
         @Test
@@ -221,8 +251,8 @@ class TiltaksKoordinatorClientTest {
         val expectedErrorMessage = "Kunne ikke gi avslag i amt-deltaker."
         val avslagRequest = AvslagRequest(
             deltakerId = deltakerInTest.id,
-            EndringFraTiltakskoordinator.Avslag.Aarsak(EndringFraTiltakskoordinator.Avslag.Aarsak.Type.ANNET, null),
-            null,
+            aarsak = EndringFraTiltakskoordinator.Avslag.Aarsak(EndringFraTiltakskoordinator.Avslag.Aarsak.Type.ANNET, null),
+            begrunnelse = null,
         )
         val giAvslagLambda: suspend (TiltakskoordinatorClient) -> DeltakerOppdateringResponse =
             { client ->
@@ -235,17 +265,28 @@ class TiltaksKoordinatorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
-            runFailureTest(expectedExceptionType, statusCode, expectedUrl, expectedErrorMessage, giAvslagLambda)
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
+            runFailureTest(
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = giAvslagLambda,
+            )
         }
 
         @Test
         fun `skal returnere TiltakskoordinatorDeltakerResponse`() {
             runHappyPathTest(
-                expectedUrl,
-                DeltakerOppdateringResponse(deltaker = lagTiltakskoordinatorDeltakerResponse(id = deltakerInTest.id), feilkode = null),
-                giAvslagLambda,
+                expectedUrl = expectedUrl,
+                expectedResponse = DeltakerOppdateringResponse(
+                    deltaker = lagTiltakskoordinatorDeltakerResponse(id = deltakerInTest.id),
+                    feilkode = null,
+                ),
+                block = giAvslagLambda,
             )
         }
     }
@@ -260,14 +301,16 @@ class TiltaksKoordinatorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
-                expectedExceptionType,
-                statusCode,
-                expectedUrl,
-                expectedErrorMessage,
-                slettUlestHendelseLambda,
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = slettUlestHendelseLambda,
                 expectedMethod = HttpMethod.Delete,
             )
         }
@@ -293,14 +336,16 @@ class TiltaksKoordinatorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
-                expectedExceptionType,
-                statusCode,
-                expectedUrl,
-                expectedErrorMessage,
-                getUlesteHendelserForDeltakerLambda,
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = getUlesteHendelserForDeltakerLambda,
                 expectedMethod = HttpMethod.Get,
             )
         }
@@ -308,9 +353,9 @@ class TiltaksKoordinatorClientTest {
         @Test
         fun `skal returnere liste med uleste hendelser`() {
             runHappyPathTest(
-                expectedUrl,
-                lagUlesteHendelser(),
-                getUlesteHendelserForDeltakerLambda,
+                expectedUrl = expectedUrl,
+                expectedResponse = lagUlesteHendelser(),
+                block = getUlesteHendelserForDeltakerLambda,
                 expectedMethod = HttpMethod.Get,
             )
         }
@@ -326,14 +371,16 @@ class TiltaksKoordinatorClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) {
             runFailureTest(
-                expectedExceptionType,
-                statusCode,
-                expectedUrl,
-                expectedErrorMessage,
-                getUlesteHendelserForDeltakereLambda,
+                exceptionType = expectedExceptionType,
+                statusCode = statusCode,
+                expectedUrl = expectedUrl,
+                expectedError = expectedErrorMessage,
+                block = getUlesteHendelserForDeltakereLambda,
                 expectedMethod = HttpMethod.Post,
             )
         }
@@ -342,35 +389,38 @@ class TiltaksKoordinatorClientTest {
         fun `skal returnere kart med uleste hendelse flags`() {
             val expectedResponse = deltakerIder.associateWith { UlestHendelseFlags(erNyDeltaker = true, harOppdateringFraNav = false) }
             runHappyPathTest(
-                expectedUrl,
-                expectedResponse,
-                getUlesteHendelserForDeltakereLambda,
+                expectedUrl = expectedUrl,
+                expectedResponse = expectedResponse,
+                block = getUlesteHendelserForDeltakereLambda,
                 expectedMethod = HttpMethod.Post,
             )
         }
 
         @Test
         fun `skal returnere tomt kart når deltakerIder er tomt`() = runTest {
-            val client = createTiltaksKoordinatorClient(expectedUrl, HttpStatusCode.OK)
+            val client = createTiltaksKoordinatorClient(
+                expectedUrl = expectedUrl,
+                statusCode = HttpStatusCode.OK,
+            )
             client.getUlesteHendelserForDeltakere(emptySet()) shouldBe emptyMap()
         }
     }
 
-    companion object {
-        private const val CLIENT_BASE_URL = "http://amt-tiltakskoordinator"
-        private val gjennomforingId = UUID.randomUUID()
-        private val deltakereRequest = TiltaksKoordinatorDeltakerlisteRequest(
+    private companion object {
+        const val CLIENT_BASE_URL = "http://amt-tiltakskoordinator"
+        val gjennomforingId = UUID.randomUUID()
+        val deltakereRequest = TiltaksKoordinatorDeltakerlisteRequest(
             gjennomforingId = gjennomforingId,
         )
-        private val deltakerInTest = lagDeltakerOld()
+        val deltakerInTest = lagDeltakerOld()
 
-        private fun lagPaginatedTiltakskoordinatorDeltakere() = PaginatedResult(
+        fun lagPaginatedTiltakskoordinatorDeltakere() = PaginatedResult(
             totalCount = 1,
             pageSize = 50,
             data = listOf(lagTiltakskoordinatorDeltakerResponse()),
         )
 
-        private fun lagUlesteHendelser() = listOf(
+        fun lagUlesteHendelser() = listOf(
             UlestHendelse(
                 id = UUID.randomUUID(),
                 opprettet = LocalDateTime.now(),
@@ -387,38 +437,46 @@ class TiltaksKoordinatorClientTest {
             ),
         )
 
-        private fun runFailureTest(
+        fun runFailureTest(
             exceptionType: KClass<out Throwable>,
             statusCode: HttpStatusCode,
             expectedUrl: String,
             expectedError: String,
             block: suspend (TiltakskoordinatorClient) -> Any,
             expectedMethod: HttpMethod? = null,
-        ) {
-            val thrown = Assertions.assertThrows(exceptionType.java) {
-                runTest {
-                    block(createTiltaksKoordinatorClient(expectedUrl, statusCode, expectedMethod = expectedMethod))
-                }
+        ) = runTest {
+            // Arrange
+            val tiltakskoordinatorClient = createTiltaksKoordinatorClient(expectedUrl, statusCode, expectedMethod = expectedMethod)
+
+            // Act
+            val thrown = shouldThrow<Throwable> {
+                block(tiltakskoordinatorClient)
             }
+
+            // Assert
+            thrown shouldBeInstanceOf exceptionType
             thrown.message shouldStartWith expectedError
         }
 
-        private fun <T> runHappyPathTest(
+        fun <T> runHappyPathTest(
             expectedUrl: String,
             expectedResponse: T,
             block: suspend (TiltakskoordinatorClient) -> T,
             expectedMethod: HttpMethod? = null,
         ) = runTest {
+            // Arrange
             val deltakerClient = createTiltaksKoordinatorClient(expectedUrl, HttpStatusCode.OK, expectedResponse, expectedMethod)
 
-            if (expectedResponse == null) {
-                shouldNotThrowAny { block(deltakerClient) }
-            } else {
-                block(deltakerClient) shouldBe expectedResponse
+            // Act
+            val response = block(deltakerClient)
+
+            // Assert
+            if (expectedResponse != null) {
+                response shouldBe expectedResponse
             }
         }
 
-        private fun createTiltaksKoordinatorClient(
+        fun createTiltaksKoordinatorClient(
             expectedUrl: String,
             statusCode: HttpStatusCode = HttpStatusCode.OK,
             responseBody: Any? = null,

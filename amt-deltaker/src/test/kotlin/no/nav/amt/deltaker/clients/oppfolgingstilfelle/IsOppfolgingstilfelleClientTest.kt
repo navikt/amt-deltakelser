@@ -18,8 +18,10 @@ import kotlin.reflect.KClass
 class IsOppfolgingstilfelleClientTest {
     @ParameterizedTest
     @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-    fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) {
-        val (statusCode, expectedExceptionType) = testCase
+    fun `skal kaste riktig exception ved feilrespons`(
+        statusCode: HttpStatusCode,
+        expectedExceptionType: KClass<out Throwable>,
+    ) {
         runFailureTest(
             exceptionType = expectedExceptionType,
             statusCode = statusCode,
@@ -82,12 +84,12 @@ class IsOppfolgingstilfelleClientTest {
         )
     }
 
-    companion object {
-        private const val BASE_URL = "http://isoppfolgingstilfelle"
-        private const val EXPECTED_URL = "$BASE_URL/api/system/v1/oppfolgingstilfelle/personident"
-        private val personidentInTest = randomIdent()
+    private companion object {
+        const val BASE_URL = "http://isoppfolgingstilfelle"
+        const val EXPECTED_URL = "$BASE_URL/api/system/v1/oppfolgingstilfelle/personident"
+        val personidentInTest = randomIdent()
 
-        private fun runFailureTest(
+        fun runFailureTest(
             exceptionType: KClass<out Throwable>,
             statusCode: HttpStatusCode,
         ) {
@@ -100,7 +102,7 @@ class IsOppfolgingstilfelleClientTest {
             thrown.message shouldStartWith "Kunne ikke hente oppfølgingstilfelle fra isoppfolgingstilfelle."
         }
 
-        private suspend fun runHappyPathTest(
+        suspend fun runHappyPathTest(
             responseBody: OppfolgingstilfellePersonResponse,
             expectedResult: Boolean,
         ) {
@@ -110,7 +112,7 @@ class IsOppfolgingstilfelleClientTest {
             ).erSykmeldtMedArbeidsgiver(personidentInTest) shouldBe expectedResult
         }
 
-        private fun createIsOppfolgingstilfelleClient(
+        fun createIsOppfolgingstilfelleClient(
             statusCode: HttpStatusCode = HttpStatusCode.OK,
             responseBody: Any? = null,
         ) = IsOppfolgingstilfelleClient(

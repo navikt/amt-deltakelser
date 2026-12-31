@@ -1,8 +1,10 @@
 package no.nav.amt.deltaker.bff.clients
 
 import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import no.nav.amt.deltaker.bff.utils.TestData.lagDeltakerResponse
@@ -16,7 +18,6 @@ import no.nav.amt.lib.models.deltaker.PrisinformasjonDto.Anskaffelse
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.testing.utils.ClientTestUtils.createMockHttpClient
 import no.nav.amt.lib.testing.utils.ClientTestUtils.mockAzureAdClient
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -43,8 +44,10 @@ class EnkeltplassClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) = runTest {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) = runTest {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -78,8 +81,10 @@ class EnkeltplassClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) = runTest {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) = runTest {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -125,8 +130,10 @@ class EnkeltplassClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) = runTest {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) = runTest {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -160,8 +167,10 @@ class EnkeltplassClientTest {
 
         @ParameterizedTest
         @MethodSource("no.nav.amt.lib.testing.utils.ClientTestUtils#failureCases")
-        fun `skal kaste riktig exception ved feilrespons`(testCase: Pair<HttpStatusCode, KClass<out Throwable>>) = runTest {
-            val (statusCode, expectedExceptionType) = testCase
+        fun `skal kaste riktig exception ved feilrespons`(
+            statusCode: HttpStatusCode,
+            expectedExceptionType: KClass<out Throwable>,
+        ) = runTest {
             runFailureTest(
                 exceptionType = expectedExceptionType,
                 statusCode = statusCode,
@@ -181,17 +190,17 @@ class EnkeltplassClientTest {
         }
     }
 
-    companion object {
-        private val deltakerIdInTest = UUID.randomUUID()
-        private const val ENKELTPLASS_BASE_URL = "http://amt-deltaker"
+    private companion object {
+        val deltakerIdInTest: UUID = UUID.randomUUID()
+        const val ENKELTPLASS_BASE_URL = "http://amt-deltaker"
 
-        private const val EXPECTED_OPPRETT_KLADD_URL = "$ENKELTPLASS_BASE_URL/enkeltplass/opprett-kladd"
-        private val expectedOppdaterKladdUrl = "$ENKELTPLASS_BASE_URL/enkeltplass/oppdater-kladd/$deltakerIdInTest"
-        private val expectedUtkastUrl = "$ENKELTPLASS_BASE_URL/enkeltplass/utkast/$deltakerIdInTest"
-        private val expectedMeldPaaDirekteUrl =
+        const val EXPECTED_OPPRETT_KLADD_URL = "$ENKELTPLASS_BASE_URL/enkeltplass/opprett-kladd"
+        val expectedOppdaterKladdUrl = "$ENKELTPLASS_BASE_URL/enkeltplass/oppdater-kladd/$deltakerIdInTest"
+        val expectedUtkastUrl = "$ENKELTPLASS_BASE_URL/enkeltplass/utkast/$deltakerIdInTest"
+        val expectedMeldPaaDirekteUrl =
             "$ENKELTPLASS_BASE_URL/enkeltplass/utkast/$deltakerIdInTest/meld-paa-direkte"
 
-        private val request = EnkeltplassPameldingRequest(
+        val request = EnkeltplassPameldingRequest(
             beskrivelse = "Testbeskrivelse",
             arrangorUnderenhet = "987654322",
             startdato = LocalDate.now(),
@@ -199,26 +208,33 @@ class EnkeltplassClientTest {
             prisinformasjon = Anskaffelse(pris = 1000000),
         )
 
-        private val decoratedRequest = EnkeltplassPameldingDecoratedRequest(
+        val decoratedRequest = EnkeltplassPameldingDecoratedRequest(
             wrappedRequest = request,
             endretAvEnhet = "1234",
             endretAv = "12345",
         )
 
-        private fun runFailureTest(
+        suspend fun runFailureTest(
             exceptionType: KClass<out Throwable>,
             statusCode: HttpStatusCode,
             expectedUrl: String,
             expectedErrorMessage: String,
             block: suspend (EnkeltplassClient) -> Any,
         ) {
-            val thrown = assertThrows(exceptionType.java) {
-                runTest { block(createEnkeltplassClient(expectedUrl, statusCode)) }
+            // Arrange
+            val enkeltplassClient = createEnkeltplassClient(expectedUrl, statusCode)
+
+            // Act
+            val thrown = shouldThrow<Throwable> {
+                block(enkeltplassClient)
             }
+
+            // Assert
+            thrown shouldBeInstanceOf exceptionType
             thrown.message shouldStartWith expectedErrorMessage
         }
 
-        private suspend fun <T> runHappyPathTest(
+        suspend fun <T> runHappyPathTest(
             expectedUrl: String,
             expectedResponse: T,
             block: suspend (EnkeltplassClient) -> T,
@@ -236,7 +252,7 @@ class EnkeltplassClientTest {
             }
         }
 
-        private fun createEnkeltplassClient(
+        fun createEnkeltplassClient(
             expectedUrl: String,
             statusCode: HttpStatusCode = HttpStatusCode.OK,
             responseBody: Any? = null,
