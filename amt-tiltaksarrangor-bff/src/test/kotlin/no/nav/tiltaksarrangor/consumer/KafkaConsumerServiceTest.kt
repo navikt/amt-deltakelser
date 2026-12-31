@@ -58,6 +58,8 @@ import no.nav.tiltaksarrangor.testutils.getVurderinger
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -202,6 +204,86 @@ class KafkaConsumerServiceTest {
                 verify(exactly = 0) { deltakerRepository.insertOrUpdateDeltaker(any()) }
                 verify(exactly = 1) { deltakerRepository.deleteDeltaker(deltakerDto.id) }
             }
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = [true, false])
+        fun `innsøkt jobbklubbdeltaker lagres bare når deltakeren er delt`(deltMedArrangor: Boolean) {
+            // Arrange
+            val ctx = DeltakerDtoCtx()
+            ctx.medStatus(DeltakerStatus.Type.SOKT_INN)
+            val deltaker = ctx.deltakerDto.copy(
+                sluttdato = null,
+                erManueltDeltMedArrangor = deltMedArrangor,
+                deltakerliste = ctx.deltakerDto.deltakerliste.copy(
+                    tiltak = ctx.deltakerDto.deltakerliste.tiltak
+                        .copy(tiltakskode = Tiltakskode.JOBBKLUBB),
+                ),
+            )
+            every { deltakerRepository.getDeltaker(deltaker.id) } returns null
+
+            // Act
+            kafkaConsumerService.lagreDeltaker(
+                deltakerId = deltaker.id,
+                deltakerPayloadJson = objectMapper.writeValueAsString(deltaker),
+            )
+
+            // Assert
+            verify(exactly = if (deltMedArrangor) 1 else 0) { deltakerRepository.insertOrUpdateDeltaker(any()) }
+            verify(exactly = if (deltMedArrangor) 0 else 1) { deltakerRepository.deleteDeltaker(deltaker.id) }
+        }
+
+        @Test
+        fun `delt jobbklubbdeltaker beholdes når plass er tildelt`() {
+            // Arrange
+            val ctx = DeltakerDtoCtx()
+            ctx.medStatus(DeltakerStatus.Type.VENTER_PA_OPPSTART)
+            val deltaker = ctx.deltakerDto.copy(
+                sluttdato = null,
+                erManueltDeltMedArrangor = true,
+                deltakerliste = ctx.deltakerDto.deltakerliste.copy(
+                    tiltak = ctx.deltakerDto.deltakerliste.tiltak
+                        .copy(tiltakskode = Tiltakskode.JOBBKLUBB),
+                ),
+            )
+            every { deltakerRepository.getDeltaker(deltaker.id) } returns getDeltaker(deltaker.id)
+
+            // Act
+            kafkaConsumerService.lagreDeltaker(
+                deltakerId = deltaker.id,
+                deltakerPayloadJson = objectMapper.writeValueAsString(deltaker),
+            )
+
+            // Assert
+            verify(exactly = 1) { deltakerRepository.insertOrUpdateDeltaker(match { it.status == DeltakerStatus.Type.VENTER_PA_OPPSTART }) }
+            verify(exactly = 0) { deltakerRepository.deleteDeltaker(deltaker.id) }
+        }
+
+        @ParameterizedTest
+        @ValueSource(longs = [39L, 41L])
+        fun `delt jobbklubbdeltaker med avslag beholdes bare innenfor 40 dager`(dagerSidenAvslag: Long) {
+            // Arrange
+            val ctx = DeltakerDtoCtx()
+            ctx.medStatus(DeltakerStatus.Type.IKKE_AKTUELL, dagerSidenAvslag)
+            val deltaker = ctx.deltakerDto.copy(
+                sluttdato = null,
+                erManueltDeltMedArrangor = true,
+                deltakerliste = ctx.deltakerDto.deltakerliste.copy(
+                    tiltak = ctx.deltakerDto.deltakerliste.tiltak
+                        .copy(tiltakskode = Tiltakskode.JOBBKLUBB),
+                ),
+            )
+            every { deltakerRepository.getDeltaker(deltaker.id) } returns getDeltaker(deltaker.id)
+
+            // Act
+            kafkaConsumerService.lagreDeltaker(
+                deltakerId = deltaker.id,
+                deltakerPayloadJson = objectMapper.writeValueAsString(deltaker),
+            )
+
+            // Assert
+            verify(exactly = if (dagerSidenAvslag < 40) 1 else 0) { deltakerRepository.insertOrUpdateDeltaker(any()) }
+            verify(exactly = if (dagerSidenAvslag < 40) 0 else 1) { deltakerRepository.deleteDeltaker(deltaker.id) }
         }
 
         @Test

@@ -5,6 +5,8 @@ import no.nav.amt.deltaker.navansatt.NavAnsattService
 import no.nav.amt.deltaker.navenhet.NavEnhetService
 import no.nav.amt.deltaker.repository.DeltakerRepository
 import no.nav.amt.deltaker.veileder.DeltakerLaaseService
+import no.nav.amt.lib.models.deltakerliste.GjennomforingType
+import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakskode
 import no.nav.amt.lib.models.deltakerliste.tiltakstype.Tiltakstype
 import no.nav.amt.lib.models.tiltakskoordinator.EndringFraTiltakskoordinator
 import org.slf4j.LoggerFactory
@@ -93,25 +95,37 @@ class TiltakskoordinatorService(
         val endretAvEnhet = navEnhetService.hentEllerOpprettNavEnhet(endretAvNavEnhetId)
         val deltakere = deltakerRepository.getMany(deltakerIder)
 
-        val deltakerIdToErLaastForEndringerMap = deltakerLaaseService.erLaastForEndringerForDeltakere(
-            deltakerIdToPersonIdentMap = deltakere.associate { it.id to it.navBruker.personident },
-            gjennomforingId = deltakere.first().gjennomforing.id,
-        )
+        require(deltakere.isNotEmpty()) { "Fant ingen deltakere å oppdatere" }
 
         val deltakerlister = deltakere
             .map { it.gjennomforing.id }
             .distinct()
 
-        val tiltakskoder = deltakere
-            .map { it.gjennomforing.tiltakstype.tiltakskode }
-            .distinct()
-
-        require(deltakerlister.size == 1 && deltakerlister.first() == gjennomforingId) {
+        // Valider mot ID-en i forespørselen før vi bruker den felles gjennomføringen til regel- og låsesjekk.
+        require(deltakerlister.singleOrNull() == gjennomforingId) {
             "kan ikke endre på deltakere på flere deltakerlister samtidig. $deltakerlister"
         }
-        require(tiltakskoder.first() in Tiltakstype.kursTiltak.plus(Tiltakstype.opplaeringsTiltak)) {
-            "kan ikke endre på deltakere på tiltakskoden ${tiltakskoder.first()}"
+
+        val gjennomforing = deltakere.first().gjennomforing
+        val tiltakskode = gjennomforing.tiltakstype.tiltakskode
+
+        require(tiltakskode in Tiltakstype.kursTiltak.plus(Tiltakstype.opplaeringsTiltak)) {
+            "kan ikke endre på deltakere på tiltakskoden $tiltakskode"
         }
+        if (endringsType is EndringFraTiltakskoordinator.DelMedArrangor && tiltakskode == Tiltakskode.JOBBKLUBB) {
+            require(gjennomforing.deltakelserMaaGodkjennes) {
+                "Kan ikke dele deltakere på jobbklubb som ikke trenger godkjenning"
+            }
+            // Deltakeroversikten hos arrangøren tar bare imot deltakere på gruppegjennomføringer.
+            require(gjennomforing.gjennomforingstype == GjennomforingType.Gruppe) {
+                "Kan ikke dele deltakere på jobbklubb som ikke er en gruppegjennomføring"
+            }
+        }
+
+        val deltakerIdToErLaastForEndringerMap = deltakerLaaseService.erLaastForEndringerForDeltakere(
+            deltakerIdToPersonIdentMap = deltakere.associate { it.id to it.navBruker.personident },
+            gjennomforingId = gjennomforing.id,
+        )
 
         return deltakere.map { deltaker ->
             val erLaast = deltakerIdToErLaastForEndringerMap[deltaker.id] == true
